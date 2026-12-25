@@ -5,7 +5,8 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 def package_sources(name = "sources", sources = [], starlark = []):
     """Declares the filegroups the checks read for one package.
 
-    Creates `:sources` with the hand-written files of the package and
+    Creates `:sources` with the hand-written files of the package (shell, YAML,
+    proto, Rust, TOML and Starlark by default) and
     `:starlark` with its Starlark files.
 
     Args:
@@ -23,7 +24,7 @@ def package_sources(name = "sources", sources = [], starlark = []):
     )
     native.filegroup(
         name = name,
-        srcs = native.glob(["*.sh", "*.yml", "*.yaml"] + star_files, allow_empty = True) + sources + starlark,
+        srcs = native.glob(["*.sh", "*.yml", "*.yaml", "*.proto", "*.rs", "*.toml"] + star_files, allow_empty = True) + sources + starlark,
         visibility = ["//visibility:public"],
     )
 

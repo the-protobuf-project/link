@@ -24,7 +24,9 @@ if [ "${#files[@]}" -eq 0 ]; then
       -type f \( -name '*.sh' -o -name '*.bzl' -o -name '*.bazel' \
         -o -name '*.yml' -o -name '*.yaml' -o -name '*.go' -o -name '*.c' \
         -o -name '*.h' -o -name '*.cc' -o -name '*.cpp' -o -name '*.rs' \
-        -o -name '*.kt' -o -name '*.java' -o -name '*.py' \) -print | sort
+        -o -name '*.kt' -o -name '*.java' -o -name '*.py' \
+        -o -name '*.proto' -o -name '*.toml' -o -name '*.hpp' \
+        -o -name '*.kts' -o -name '*.cmake' -o -name CMakeLists.txt \) -print | sort
   )
 fi
 
