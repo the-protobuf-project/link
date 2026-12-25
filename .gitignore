@@ -1,0 +1,10 @@
+# Bazel output and lockfile (see README: the lockfile differs across Bazel 8 and 9)
+bazel-*
+MODULE.bazel.lock
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

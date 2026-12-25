@@ -1,0 +1,58 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("@buildifier_prebuilt//:rules.bzl", "buildifier_test")
+load(":defs.bzl", "line_limit_test", "package_sources")
+
+package(default_visibility = ["//visibility:public"])
+
+package_sources()
+
+exports_files(["check_line_count.sh"])
+
+bzl_library(
+    name = "defs",
+    srcs = ["defs.bzl"],
+    deps = ["@rules_shell//shell:rules_bzl"],
+)
+
+# Hand-written files of every package; add a package's :sources here.
+SOURCES = [
+    "//:sources",
+    "//tools:sources",
+    "//vectors:sources",
+]
+
+STARLARK = [
+    "//:starlark",
+    "//tools:starlark",
+    "//vectors:starlark",
+]
+
+line_limit_test(
+    name = "line_limit_test",
+    srcs = SOURCES,
+)
+
+# Formatting of every Starlark file.
+buildifier_test(
+    name = "format_test",
+    size = "small",
+    srcs = STARLARK,
+    lint_mode = "",
+    mode = "diff",
+)
+
+# Doc comments: buildifier lint docstring warnings are errors.
+buildifier_test(
+    name = "docstring_test",
+    size = "small",
+    srcs = STARLARK,
+    lint_mode = "warn",
+    lint_warnings = [
+        "module-docstring",
+        "function-docstring",
+        "function-docstring-header",
+        "function-docstring-args",
+        "function-docstring-return",
+    ],
+    mode = "check",
+)

@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bazel:
+    name: bazel test (Bazel ${{ matrix.bazel }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bazel: ["8.9.0", "9.4.0"]
+    env:
+      USE_BAZEL_VERSION: ${{ matrix.bazel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        run: bazelisk test //...
+
+  line-limit:
+    name: 200-line limit without Bazel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tools/check_line_count.sh
+
+  actionlint:
+    runs-on: ubuntu-latest
+    env:
+      ACTIONLINT_VERSION: "1.7.7"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run actionlint
+        run: |
+          bash <(curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/v$ACTIONLINT_VERSION/scripts/download-actionlint.bash") "$ACTIONLINT_VERSION" "$RUNNER_TEMP"
+          "$RUNNER_TEMP/actionlint" -color
+
+  kiln:
+    name: kiln lint of proto/
+    runs-on: ubuntu-latest
+    env:
+      KILN_VERSION: v0.3.0
+      KILN_SHA256: 8a01554aaa0487ec98bb17f1bebf97e5b183263a739358d1bd10e62eb61cdf09
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for protos
+        id: protos
+        run: |
+          if [ -d proto ] && [ -n "$(find proto -name '*.proto' -print -quit)" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install kiln
+        if: steps.protos.outputs.found == 'true'
+        run: |
+          base="https://github.com/the-protobuf-project/kiln/releases/download/$KILN_VERSION"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/kiln-$KILN_VERSION-linux-amd64.tar.gz"
+          echo "$KILN_SHA256  kiln-$KILN_VERSION-linux-amd64.tar.gz" | sha256sum --check
+          mkdir -p bin && tar -xzf "kiln-$KILN_VERSION-linux-amd64.tar.gz" -C bin kiln
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Lint
+        if: steps.protos.outputs.found == 'true'
+        run: kiln -D warnings -I proto proto

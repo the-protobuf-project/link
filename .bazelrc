@@ -1,0 +1,4 @@
+# MODULE.bazel.lock is written differently by Bazel 8 and 9, so it is not used.
+# Every dependency is pinned to an exact version in MODULE.bazel instead.
+common --lockfile_mode=off
+test --test_output=errors

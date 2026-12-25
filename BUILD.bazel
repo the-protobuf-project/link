@@ -1,0 +1,9 @@
+load("//tools:defs.bzl", "package_sources")
+
+package(default_visibility = ["//visibility:public"])
+
+# Files of the root package, including the workflow, for the tools/ checks.
+package_sources(
+    sources = [".github/workflows/ci.yml"],
+    starlark = ["MODULE.bazel"],
+)

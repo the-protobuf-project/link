@@ -1,0 +1,11 @@
+load("//tools:defs.bzl", "package_sources")
+
+package(default_visibility = ["//visibility:public"])
+
+package_sources()
+
+# Test vectors. Another module can depend on this through local_path_override.
+filegroup(
+    name = "vectors",
+    srcs = ["placeholder.txt"],
+)
