@@ -117,6 +117,8 @@ suspend fun phone(scope: CoroutineScope, context: Context, device: BluetoothDevi
 ## 2. The C contract (tpp/link.h, sketch)
 Every public name is here. All times are uint64_t milliseconds from a monotonic caller clock. No function allocates,
 blocks, or calls the operating system.
+Build option TPP_LINK_COUNTERS (default 1): with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with zeros,
+and the state is smaller (spec.md section 13, Limits and size budget). A conformance run needs the counters.
 
 ~~~c
 #ifndef TPP_LINK_H
@@ -204,7 +206,8 @@ typedef struct tpp_link_config {
     const uint8_t *codecs;               /* Codec ids this side decodes and encodes, most preferred first; copied. */
     void *user;                          /* Passed to every callback below. */
     int32_t (*on_message)(void *user, const tpp_link_message *m);  /* A publish arrived; result becomes the ACK status. */
-    int32_t (*on_request)(void *user, const tpp_link_request *r);  /* A call arrived; reply now or later with tpp_link_reply. */
+    int32_t (*on_request)(void *user, const tpp_link_request *r);  /* A call arrived; reply now or later with tpp_link_reply. If a reply
+                                                                   was accepted before it returns, the result is ignored (spec.md section 7.3). */
     void    (*on_event)(void *user, const tpp_link_event *e);      /* Session and flow events (TPP_LINK_EV_*). */
     uint32_t (*nonce)(void *user);       /* NULL, or a fresh non-zero nonce for each restart of the handshake. */
     uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding */
@@ -550,7 +553,9 @@ Messages and calls). Retrying after UNAVAILABLE is the application's decision.
 
 Handler results: on_message and on_request return OK, BUSY (final ACK BUSY: refused now, the peer sends it again),
 NO_HANDLER, UNKNOWN_ID, UNSUPPORTED or INVALID_ARGUMENT (ACK MALFORMED). Any other value is a bug: the answer is
-MALFORMED and handler_bad_result counts it. A NULL callback answers NO_HANDLER. A retired id is a local mark outside the core
+MALFORMED and handler_bad_result counts it. A NULL callback answers NO_HANDLER. If tpp_link_reply for the call was accepted before on_request returns, the result is ignored and the
+final status is OK; a result other than OK is counted in handler_bad_result (spec.md section 7.3, Delivery of each kind). A retired id is
+a local mark outside the core
 (spec.md section 9, Payload, codec ids, names and schema): the handler, in generated dispatch code, returns UNKNOWN_ID for
 one, and the sending code rejects it the same way (spec.md section 6.7, Backpressure). A reply after the deadline: the entry was
 freed at expiry and the handler was told (EV_CALL_EXPIRED), so tpp_link_reply returns NOT_FOUND ("no such call"), as after
