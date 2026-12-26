@@ -1075,14 +1075,14 @@ All memory is given by the caller at init; nothing grows at run time.
 | Fragments and reassembly | <= 1.5 KB |
 | Session, ACKs, timers, scheduler | <= 3.0 KB |
 | Messages and calls | <= 1.5 KB |
-| Whole C core | <= 8 KB, no .data |
+| Whole C core | <= 8 KB, no .data (measured 18509 bytes without streaming on Cortex-M4 at -Os: the 8 KB target is not met; open) |
 | Stack below any entry point | <= 256 bytes, no recursion |
 
 These budgets are for a build without streaming and security. The two features add the following. The streaming figure is what the C core measured; the security figures are estimates that are not measured:
 
 | Feature | Code | Notes |
 |---|---|---|
-| Streaming (measured) | the whole C core is 18815 to 21427 bytes of text on Cortex-M4 at -Os, so streaming adds 2612 bytes (the earlier estimate was 1.2 to 1.8 KB); 0 without it | no new buffer; state below |
+| Streaming (measured) | the whole C core is 18509 to 21447 bytes of text on Cortex-M4 at -Os, so streaming adds 2938 bytes (the earlier estimate was 1.2 to 1.8 KB); 72 bytes without it (the four public streaming functions that answer UNSUPPORTED, and the stream_window check) | no new buffer; state below |
 | Security, Link's own code | about 2 to 3 KB; 0 without it | state: about 230 bytes more per link |
 | Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the 256 bytes of the core |
 
