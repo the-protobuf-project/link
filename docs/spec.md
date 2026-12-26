@@ -87,8 +87,8 @@ Final status:
 | 5 | NOT_OPEN | application channel before the receiver is receive-ready (it has not yet processed the sender's SETUP with status OK, section 5.4). NOT_OPEN is final: the sender does not send the message again. Exception: a continuation fragment (offset > 0) is never answered NOT_OPEN; with no slot it gets BUSY (section 5.4) |
 | 6 | NO_HANDLER | known id, nobody registered |
 | 7 | MALFORMED | bad message header; also a SECURE message of the wrong length |
-| 8 | AUTH | the Noise read of a SECURE message failed: a wrong pre-shared key, or an altered handshake message or HELLO field (section 10.3). It answers no other message; a sender maps it by section 7.5, and for a SECURE message by section 8.6 |
-| 9-15 | reserved | never sent; a final ACK that carries 9..15 is a valid packet (only a progress ACK checks the status nibble); a sender treats a received 9..15 as a permanent failure (section 7.5) |
+| 8 | AUTH | the Noise read of a SECURE message failed: a wrong pre-shared key, or an altered handshake message or HELLO field (section 10.3). It is the answer to a SECURE message only, never to a message that has a completion: the sender of a SECURE message maps it by section 8.6, and a sender that receives a final ACK 8 for any other message treats it like the reserved statuses 9..15 (section 7.5) |
+| 9-15 | reserved | never sent; a final ACK that carries 9..15 is a valid packet (only a progress ACK checks the status nibble); a sender treats a received 9..15, and a received 8 for a message that is not SECURE, as a permanent failure (section 7.5) |
 
 Every final status, BUSY included, consumes the sequence number (section 5.2). The one exception is an unknown channel, which has no state (section 5.1).
 
@@ -112,7 +112,7 @@ A HELLO with any field outside these ranges is dropped silently (BAD_HELLO). The
 
 Every HELLO that a side sends with one nonce MUST carry the same bytes 1 and 10 to 17 (versions, max_packet, max_message, frag_window, capabilities, names_count): only the E flag and echo_nonce change between them. A side that needs another value starts a new attempt with a new nonce (section 8.1). A protected session binds these bytes into its handshake (section 10.3).
 
-stream_window is settable at run time, from 0 to the compile-time maximum of the build (at most 15; 0 in a build without streaming); a value above the maximum is rejected. It is the value of the HELLOs of the next attempt, since one nonce keeps its bytes (above). stream_window is frozen with the other peer sizes at ESTABLISHED (section 8.1). Streaming is usable in a session when both sides sent W >= 1. Otherwise a local send of an ITEM, an END or an RITEM is refused locally with UNSUPPORTED and nothing is sent (sections 6.7 and 7.7), and a build without streaming (W = 0) answers a stream kind that arrives anyway UNSUPPORTED (section 5.4 step 4). W adds no byte: HELLO stays 18 bytes. A SETUP TLV for the window was rejected: it adds 3 bytes to SETUP, which then no longer fits one 20-byte packet, and 15 items are enough because each item may be as large as max_message.
+stream_window is part of the configuration given when the link is created (section 13): a run-time value from 0 to the compile-time maximum of the build (at most 15; 0 in a build without streaming); a larger value is an invalid argument. It is the value of every HELLO of the link, since one nonce keeps its bytes (above). A runtime MAY offer a call that changes it later; a new value then applies from the next nonce, and the HELLOs of the current nonce keep the old one. stream_window is frozen with the other peer sizes at ESTABLISHED (section 8.1). Streaming is usable in a session when both sides sent W >= 1. Otherwise a local send of an ITEM, an END or an RITEM is refused locally with UNSUPPORTED and nothing is sent (sections 6.7 and 7.7), and a build without streaming (W = 0) answers a stream kind that arrives anyway UNSUPPORTED (section 5.4 step 4). W adds no byte: HELLO stays 18 bytes. A SETUP TLV for the window was rejected: it adds 3 bytes to SETUP, which then no longer fits one 20-byte packet, and 15 items are enough because each item may be as large as max_message.
 
 ### 3.5 What a receiver does with a packet, in order
 
@@ -141,7 +141,7 @@ The 20 drop reasons of every build, and 4 more in a build with security (24). A 
 - NO_CHANNEL (DATA or ACK for a channel this side does not have).
 - UNSOLICITED_ACK (an ACK that matches nothing in flight, or a progress ACK when both sides are RELIABLE).
 - BAD_ACK (progress offset beyond what was sent, or at or above total_len).
-- PROTOCOL (ACKREQ missing on any of the eight kinds that need it: REQUEST, REPLY, CANCEL, ITEM, END, RITEM, GRANT and RGRANT; or wrong on a channel 0 opcode, or a best-effort fragment on channel 0, section 5.4 step 2).
+- PROTOCOL (ACKREQ missing on a kind that needs it: REQUEST, REPLY and CANCEL, and at a side whose own stream_window is 1 or more also ITEM, END, RITEM, GRANT and RGRANT; at a side with stream_window 0 the kinds 4 to 8 are unknown kinds and are never PROTOCOL; or wrong on a channel 0 opcode, or a best-effort fragment on channel 0, section 5.4 step 2).
 - In a build with security, four more, all from section 3.7; an off side of such a build counts none of them (section 10.2): PLAIN (a plain DATA or ACK packet that a required side does not process), NO_KEYS (a SEALED packet received by a required side that is not keyed), REPLAY (a SEALED packet whose counter was seen or is below the replay window) and AUTH (a SEALED packet whose tag failed).
 
 The other counters:
@@ -358,9 +358,9 @@ A message is judged twice. At admission (the whole packet, or the first fragment
 At admission:
 
 1. Channel: a channel this side does not have is handled by section 5.1.
-2. ACKREQ: on channels 1..15 REQUEST, REPLY, CANCEL, ITEM, END, RITEM, GRANT and RGRANT MUST have ACKREQ. On channel 0 SETUP, PING and SECURE (section 8.5) MUST have ACKREQ and CLOSE MUST NOT; a best-effort fragment on channel 0 (first or continuation) is not allowed. A violation: drop silently (PROTOCOL); no seq rule runs. This check precedes section 5.2.
+2. ACKREQ: on channels 1..15 REQUEST, REPLY and CANCEL MUST have ACKREQ, and so MUST ITEM, END, RITEM, GRANT and RGRANT at a side whose own stream_window is 1 or more. At a side with stream_window 0 the kinds 4 to 8 are unknown kinds, as before streaming existed: this rule does not look at them and step 4 handles them, a best-effort one too (no ACK is sent; it is counted REFUSED_UNSUPPORTED). On channel 0 SETUP, PING and SECURE (section 8.5) MUST have ACKREQ and CLOSE MUST NOT; a best-effort fragment on channel 0 (first or continuation) is not allowed. A violation: drop silently (PROTOCOL); no seq rule runs. This check precedes section 5.2.
 3. State: channel 0 needs ESTABLISHED or OPEN. Channels 1..15 need that this side has processed the peer's SETUP with status OK ("receive-ready"); otherwise answer NOT_OPEN. A side accepts application messages from that moment on, even if its own SETUP is not acknowledged yet, and sends application messages only in OPEN. The peer is OPEN only after this side acknowledged the peer's SETUP, so a correct peer never gets NOT_OPEN; NOT_OPEN is the answer before that point.
-4. Kind: an unknown or reserved kind or control opcode (the kinds 4 to 8 too, when this side's stream_window is 0, section 7.7), or a second SETUP (section 8.5): answer UNSUPPORTED.
+4. Kind: an unknown or reserved kind or control opcode (the kinds 4 to 8 too, with or without ACKREQ, when this side's stream_window is 0, section 7.7), or a second SETUP (section 8.5): answer UNSUPPORTED.
 5. Message header (section 7.1): any error (truncated header, bad or non-minimal varint, a field outside its range of section 7.1, CANCEL, END, GRANT or RGRANT with payload, a first fragment with no payload byte after its header): answer MALFORMED. These are not BAD_VARINT or TRUNCATED.
 6. After step 5: a first fragment whose payload is longer than total_len: drop silently (BAD_FRAGMENT); no sequence state is touched (section 3.5 step 5).
 7. Size: payload length (whole) or total_len (fragmented) above own max_message, or above 64 on channel 0: answer TOO_LARGE. Channel 0 is limited by 64 only, never by max_message.
@@ -561,15 +561,14 @@ The REPLY is an ordinary acknowledged message of the callee, kept in its transmi
 | final ACK UNKNOWN_ID or NO_HANDLER | UNIMPLEMENTED |
 | final ACK BUSY after the 8 resends | RESOURCE_EXHAUSTED |
 | final ACK TOO_LARGE or MALFORMED | INVALID_ARGUMENT |
-| final ACK AUTH (8) | UNAUTHENTICATED |
-| final ACK 9..15 (reserved) | INTERNAL |
+| final ACK 8..15 (reserved) | INTERNAL |
 | final ACK NOT_OPEN | FAILED_PRECONDITION |
 | final ACK UNSUPPORTED | UNIMPLEMENTED |
 | deadline expired | DEADLINE_EXCEEDED |
 | cancel by the application | CANCELLED |
 | session lost | UNAVAILABLE |
 
-An acknowledged publish maps its final statuses by the same table (OK completes it with OK); so does a PING; so does a stream message of a call (section 7.7).
+An acknowledged publish maps its final statuses by the same table (OK completes it with OK); so does a PING; so does a stream message of a call (section 7.7). Status 8 is AUTH only as the answer to a SECURE message (section 3.3); it is never the answer to a message that has a completion, so for those it is a reserved status like 9..15 and the row above applies. A call never completes with UNAUTHENTICATED because of a final ACK.
 
 Status numbers in a REPLY are those of google.rpc.Code: 0 OK, 1 CANCELLED, 2 UNKNOWN, 3 INVALID_ARGUMENT, 4 DEADLINE_EXCEEDED, 5 NOT_FOUND, 6 ALREADY_EXISTS, 7 PERMISSION_DENIED, 8 RESOURCE_EXHAUSTED, 9 FAILED_PRECONDITION, 10 ABORTED, 11 OUT_OF_RANGE, 12 UNIMPLEMENTED, 13 INTERNAL, 14 UNAVAILABLE, 15 DATA_LOSS, 16 UNAUTHENTICATED.
 
@@ -589,7 +588,7 @@ Conditions: the stale-copy bound of section 5.2 holds (it covers DATA and ACK co
 
 A streaming call is a call (section 7.4) in which a side also sends items. The ITEMs of the caller, closed by one END, are the request stream; the RITEMs of the callee are the reply stream. The kinds and their headers are in section 7.1. Every call, streaming or not, begins with one REQUEST and ends with one REPLY, a CANCEL, its deadline or the loss of the session. The core does not know method classes: a unary call is a call in which nobody sends an item.
 
-**Window.** W is the stream_window of a side (HELLO capabilities, section 3.4), 0..15. 0: this side has no streaming. 1..15: the number of items of one stream that this side accepts beyond those it has consumed. The peer's W is one of the peer sizes of section 8.1 and is frozen at ESTABLISHED. Streaming is usable in a session when both sides sent W >= 1. When it is not usable, a local send of an ITEM, an END or an RITEM is rejected UNSUPPORTED (section 6.7) and nothing is sent; a typed layer refuses a call to a streaming method in the same way before it sends the REQUEST (the core cannot: it does not know method classes). A side with W = 0 answers the kinds 4 to 8 UNSUPPORTED (section 5.4 step 4); a sender that ignored W sees that answer as a failure (below). HELLO and SETUP get no new byte. A window above 15 would need a SETUP TLV, which adds 3 bytes to a SETUP that fills one 20-byte packet already; 15 items are enough, because each item may be as large as max_message.
+**Window.** W is the stream_window of a side (HELLO capabilities, section 3.4), 0..15. 0: this side has no streaming. 1..15: the number of items of one stream that this side accepts beyond those it has consumed. The peer's W is one of the peer sizes of section 8.1 and is frozen at ESTABLISHED. Streaming is usable in a session when both sides sent W >= 1. When it is not usable, a local send of an ITEM, an END or an RITEM is rejected UNSUPPORTED (section 6.7) and nothing is sent; a typed layer refuses a call to a streaming method in the same way before it sends the REQUEST (the core cannot: it does not know method classes). A side with W = 0 treats the kinds 4 to 8 as unknown kinds: it answers them UNSUPPORTED (section 5.4 step 4), and a best-effort one, which the ACKREQ rule of step 2 does not look at, gets no ACK and is counted REFUSED_UNSUPPORTED; a sender that ignored W sees that answer as a failure (below). HELLO and SETUP get no new byte. A window above 15 would need a SETUP TLV, which adds 3 bytes to a SETUP that fills one 20-byte packet already; 15 items are enough, because each item may be as large as max_message.
 
 **Credit.** Each stream direction of a call has a sender and a receiver. For the request stream the sender is the caller and the limit travels in GRANT (callee to caller); for the reply stream the sender is the callee and the limit travels in RGRANT (caller to callee). The call entry of each side keeps the counters of the end it plays. All counters are u8, modulo 256.
 
@@ -610,7 +609,7 @@ A streaming call is a call (section 7.4) in which a side also sends items. The I
 
 A grant is an acknowledged message, so none is lost or duplicated inside a session, and a cumulative value makes a repeat harmless. Rejected: (a) no credit, only BUSY and the resend of section 6.6: no cost while the receiver keeps up, but a slow receiver costs a full resend of every item at 100 to 3200 ms steps and the stream dies at the 9th send; Link never defers a final ACK (section 5.4), so there is no other way to hold a sender back. (b) Additive grants: they need a running delta and merge less easily than "the newest limit". (c) Credit in bytes: the cost of the receiver is a slot of max_message, so the item is the unit.
 
-**END and the entry-built messages.** END closes the request stream. It is sent once, after the last ITEM: it waits for the channel's position behind the ITEM, so it is never ahead of it. An ITEM or a second END sent after END is an invalid argument at its sender, and at its receiver it is MALFORMED (section 5.4 step 8). END, GRANT and RGRANT are built from the call entry when they are taken and need no transmit slot, like a CANCEL. They take the channel's in-flight position for acknowledged messages when it is free and reserve it when another message holds it; the rules of section 7.4 for a CANCEL apply, with "the message of the call that holds the position" (a REQUEST, ITEM, RITEM, END, GRANT or RGRANT) where they say "the REQUEST". While such a message waits for a channel, an acknowledged send of the application on that channel returns WOULD_BLOCK. The order among those that wait is in section 5.5: a CANCEL, then the grants, then an END. An ITEM or RITEM is an ordinary message in a transmit slot; so is the REPLY.
+**END and the entry-built messages.** END closes the request stream. It is sent once, after the last ITEM: it waits for the channel's position behind the ITEM, so it is never ahead of it. An ITEM or a second END sent after END is an invalid argument at its sender, and at its receiver it is MALFORMED (section 5.4 step 8). END, GRANT and RGRANT are built from the call entry when they are taken and need no transmit slot, like a CANCEL. They take the channel's in-flight position for acknowledged messages when it is free and reserve it when another message holds it; the rules of section 7.4 for a CANCEL apply, with "the message of the call that holds the position" (a REQUEST, ITEM, RITEM, END, GRANT or RGRANT) where they say "the REQUEST". So an END or a grant that is queued while the position is free is returned by the next call that asks for bytes, exactly as a CANCEL is (pending ACKs go first, section 5.5); the call does not answer "nothing to send" while it waits. While such a message waits for a channel, an acknowledged send of the application on that channel returns WOULD_BLOCK. The order among those that wait is in section 5.5: a CANCEL, then the grants, then an END. An ITEM or RITEM is an ordinary message in a transmit slot; so is the REPLY.
 
 Grants, END, CANCEL and REPLY never need credit, so the protocol cannot wait on credit for ever. Two applications that each wait to send before they consume can still block each other; this holds for any windowed stream. A stream holds its channel's in-flight position while an item is in flight, so other acknowledged messages of that channel wait (WOULD_BLOCK): a long stream SHOULD have a channel of its own.
 
@@ -1057,7 +1056,7 @@ Every size has a compile-time maximum. Three limits are kept apart:
 | CODECS entries | 8 | 8 |
 | name table entries | 0 | 12256 |
 | frag_window | 8 | 255 |
-| stream_window (HELLO capabilities bits 7-4) | 4 with streaming, 0 without; settable at run time from 0 to the compile-time maximum of the build | 15 |
+| stream_window (HELLO capabilities bits 7-4) | 4 with streaming, 0 without; part of the configuration given when the link is created: 0 to the compile-time maximum of the build, a larger value is an invalid argument | 15 |
 | usable size of a protected session | at least 41 (20 + the 21 of a SEALED packet) | section 4.2 |
 | pre-shared key, key_id | 32 bytes, 0..255 | fixed in v1 |
 | replay window (counters) | 64 | fixed in v1 |
@@ -1079,11 +1078,11 @@ All memory is given by the caller at init; nothing grows at run time.
 | Whole C core | <= 8 KB, no .data |
 | Stack below any entry point | <= 256 bytes, no recursion |
 
-These budgets are for a build without streaming and security. The two features add, as estimates that are not measured:
+These budgets are for a build without streaming and security. The two features add the following. The streaming figure is what the C core measured; the security figures are estimates that are not measured:
 
 | Feature | Code | Notes |
 |---|---|---|
-| Streaming | about 1.2 to 1.8 KB on Cortex-M4 at -Os; 0 without it | no new buffer; state below |
+| Streaming (measured) | the whole C core is 18815 to 21427 bytes of text on Cortex-M4 at -Os, so streaming adds 2612 bytes (the earlier estimate was 1.2 to 1.8 KB); 0 without it | no new buffer; state below |
 | Security, Link's own code | about 2 to 3 KB; 0 without it | state: about 230 bytes more per link |
 | Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the 256 bytes of the core |
 
@@ -1114,12 +1113,12 @@ The budgets are fixed numbers (the last two columns of the table below).
 | Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 492 | 632 | 512 | 652 |
 | Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 340 | 480 | 352 | 492 |
 
-**With streaming (estimates, not measured).** Each issued call and each served call keeps 8 more bytes (sent, limit, received, consumed, granted, flags, padding): I is 28 and S is 16, so max_calls x (I + S) uses 44 bytes a call pair. Nothing else grows, and no buffer is added. The defaults (4 + 4 calls) add 64 bytes, the small device 32.
+**With streaming (measured by the C core, 32-bit target).** An issued call entry is 20 to 28 bytes (I: 20 without streaming, 28 with it), a served call entry 8 to 16 bytes (S: 8 without, 16 with), and the kept block (the configuration kept) 64 to 72 bytes (72 with streaming, because it holds the two item handlers). Each entry keeps 8 more bytes (sent, limit, received, consumed, granted, flags, padding), so max_calls x (I + S) uses 44 bytes a call pair. Nothing else grows, and no buffer is added. The defaults (4 + 4 calls) add 64 bytes for the entries and 8 for the kept block, the small device 32 and 8. The sums below apply the formula above to these sizes; the budgets are the ones the C core holds itself to.
 
 | Case, with streaming | Sum without counters | Sum with counters | Budget without counters | Budget with counters |
 |---|---|---|---|---|
-| Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 556 | 696 | 576 | 716 |
-| Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 372 | 512 | 384 | 524 |
+| Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 564 | 704 | 576 | 716 |
+| Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 380 | 520 | 384 | 524 |
 
 **With security (estimate, not measured).** About 230 bytes more per link: two 32-byte keys, the two counters, the replay window (the highest counter and a 64-bit map), and for the handshake the hash, the chaining key and the ephemeral key of 32 bytes each, and a few flags. A build with security also keeps 4 more counters (39 x u32 = 156 bytes, 16 more). Both are added to a figure above for a build that has the feature.
 
@@ -1221,7 +1220,7 @@ Replied is not visible to the application: the call is complete (section 7.4, wh
 |---|---|---|---|---|
 | REQUEST final ACK OK | Waiting | n/a | free | send the CANCEL |
 | REQUEST final ACK BUSY | resend as new message (section 6.6) | n/a | free; no resend | do not resend; free the entry; send no CANCEL |
-| REQUEST final ACK other (AUTH: UNAUTHENTICATED; 9..15: INTERNAL) | complete with the status of section 7.5; free; no CANCEL | n/a | free | do not resend; free the entry; send no CANCEL |
+| REQUEST final ACK other (8..15: INTERNAL) | complete with the status of section 7.5; free; no CANCEL | n/a | free | do not resend; free the entry; send no CANCEL |
 | ITEM, END or RGRANT final ACK OK | n/a | nothing more; the next message of the call may take the position | free | send the CANCEL |
 | ITEM, END or RGRANT final ACK BUSY | n/a | resend as new message (section 6.6; an END or an RGRANT is built again when taken); the 9th send answered BUSY: complete with RESOURCE_EXHAUSTED, then as for "other" | free; no resend | do not resend; send the CANCEL |
 | ITEM, END or RGRANT final ACK other | n/a | complete with the status of section 7.5; Cancelling, and the CANCEL goes (section 7.4) | free | do not resend; send the CANCEL |
@@ -1736,7 +1735,7 @@ The call took 12 packets and 57 bytes: 27 from A to B and 30 from B to A. Each i
 2. Packet type 3 is SEALED (it was reserved and dropped as BAD_TYPE). A build without security still drops it as BAD_TYPE (section 3.7).
 3. DATA kinds 4 ITEM and 5 END are defined on channels 1..15, and 6 RITEM, 7 GRANT and 8 RGRANT are new (they were reserved); 9..15 stay reserved. A build without streaming answers 4..8 UNSUPPORTED, as before (section 7.1).
 4. Channel 0 opcode 3 is SECURE (it was reserved). A build without security answers it UNSUPPORTED, as before (section 8.5).
-5. The final ACK status 8 is AUTH (it was reserved); 9..15 stay reserved (section 3.3).
+5. The final ACK status 8 is AUTH (it was reserved), but only as the answer to a SECURE message; for every other message a received 8 is still treated as reserved, like 9..15, and completes a call with INTERNAL (sections 3.3 and 7.5).
 6. In a protected session only: the SETUP of each side has seq 1, not 0 (seq 0 is its SECURE message), and every DATA and ACK packet but those of the handshake travels inside a SEALED packet (sections 3.7 and 8.5).
 7. DATA and ACK flag bit 3 and SETUP TLV 0x86 are no longer earmarked for security: bit 3 is plainly reserved (RESERVED_FLAG) and 0x86 stays a reserved critical type that v1 answers UNSUPPORTED (sections 3.2 and 8.5).
 
