@@ -571,7 +571,14 @@ no native crash, no native packaging. Two layers:
 | Threads | one owner | any coroutine may call |
 
 Link (coroutines): behaviour
-- Transport fault: a send that throws, or an event stream that ends or throws, is transport down, and the application gets a notice. WOULD_BLOCK does not exist for a Kotlin transport: send suspends.
+- Transport fault: a send that throws, an event stream that ends or throws, or a refused size (below) is transport down and ends the session at once, and the application gets a notice; the next Up starts a new session. WOULD_BLOCK does not exist for a Kotlin transport: send suspends.
+- Up while up is an implied Down followed by the Up: the session is lost with TRANSPORT_DOWN and a new one starts.
+- Received or UnitSize outside an Up .. Down is passed to the core in stream order (a CLOSED core drops packets); Link does not police the transport.
+- A unit the core made for an earlier connection is dropped by Link and never written into a later connection.
+- An Up or UnitSize with a size the core refuses is a transport fault.
+- The reason of a Down is the transport's own (for BLE a typed failure); Link does not report it; the application reads it from its transport.
+- A transport emits Down only for a connection for which it emitted Up.
+- The core is built with the mtu of the facts; an Up or UnitSize with the size the core already has changes nothing; another size is set before transport up.
 - Every send that waits in Link's queue fails with UNAVAILABLE at a session loss, at a local close and at a transport fault, a best-effort publish too. Nothing is kept for the next session.
 - The timeout of call counts from the call to Link, also while it waits for a slot. With none left it ends DEADLINE_EXCEEDED and nothing is sent.
 - subscribe: one bounded queue per collector (default 16). The result is OK when at least one queue took the message, BUSY when all are full, NO_HANDLER with no collector. The owner never waits for a collector.
@@ -673,7 +680,7 @@ typedef struct tpp_link_transport_ops {
 C++: concept Transport { facts(); send(span) -> Status; receive(span) -> Result<size_t>; }, with up, down and a changed
 mtu as the methods up, down and mtu_changed(mtu, now) of Link (pump calls up and down when the transport has connected()). Kotlin: interface Transport with val facts, suspend fun
 send(unit: ByteArray), val events: Flow<TransportEvent> and close(). A Kotlin Transport gives Link ONE ordered stream of events, because
-separate flows (connected, mtu, incoming) cannot keep their order on a real dispatcher: Up(unit size), UnitSize(n), Unit(bytes) and
+separate flows (connected, mtu, incoming) cannot keep their order on a real dispatcher: Up(unitSize), UnitSize(size), Received(bytes) and
 Down(reason). A unit is delivered only between an Up and the next Down; the unit size of an Up or UnitSize holds for every unit sent
 after it. send(unit) suspends until the transport took the unit; it returns normally when the connection ended meanwhile (the Down
 event tells Link); it throws only for a fault of the transport object itself. The stream ends only at close().
