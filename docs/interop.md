@@ -3,7 +3,7 @@
 Two Link runtimes (one in C, one in Kotlin, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
 traffic; each peer holds one link and does only what a command line tells it. Everything is text on the peer's stdin and stdout, so a
 peer can be written from this page alone. There are two profiles: lockstep (sections 1 to 5: the orchestrator owns the clock) and real time over
-UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository (api.md sections 2 and 7 give the
+UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin (api.md sections 2 and 7 give the
 API a peer wraps; spec.md section 7.6 gives the checks).
 
 ## 1. Lines
@@ -76,10 +76,10 @@ command 'bogus'"), with no rc, no ok, no event, and no change of state. The peer
 not a result code, is answered the same: the whole answer is one "err REASON" (the events of that command are dropped) and the peer stays alive.
 A command the link refuses is not malformed: it gets "rc -6" (for example NOT_OPEN) and ok.
 
-## 4. What the orchestrator does (host/interop)
+## 4. What the orchestrator does (link/tests/interop of runtime-cpp)
 
 1. Starts the two command lines (--a, --b) with posix_spawn, reads the banners, sends init and up (T = 1000) to both.
-2. Runs the traffic of host/soak (seeded schedule: bursts, 40 per cent acknowledged publishes, 30 best effort, 30 calls, 1..200 bytes, three channels, ids 32 + counter mod 256, first payload
+2. Runs the traffic of link/tests/soak of runtime-cpp (seeded schedule: bursts, 40 per cent acknowledged publishes, 30 best effort, 30 calls, 1..200 bytes, three channels, ids 32 + counter mod 256, first payload
    byte = counter / 256, a body fixed by the seed so that every byte is checked).
 3. Each peer's units go through the bad link of the soak (profile mild, harsh or reorder-heavy: drop, repeat, reorder, delay, corrupt, drawn from the seed) and come out as rx commands to the
    other peer. At each instant it repeats until nothing moves: start due messages, tick a peer whose deadline is due, poll until none, ask deadline. Then it jumps to the earliest of: peer
@@ -96,7 +96,7 @@ while its result is open, and a peer need not check.
 
 ## 5. Running it
 
-    bazel run //host/interop:interop -- --a CMD --b CMD --seeds N --first-seed S --messages M --profile mild|harsh|reorder-heavy|all
+    bazel run //link/tests/interop:interop -- --a CMD --b CMD --seeds N --first-seed S --messages M --profile mild|harsh|reorder-heavy|all
         --mtu N --restarts 0|1 --trace FILE --until K [--udp [--rate N] [--bound MS] [--window N]]
 
 CMD is a command line split at white space (no quoting), default: the C peer next to the orchestrator. --mtu is the unit size with the CRC

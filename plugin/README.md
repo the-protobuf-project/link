@@ -90,7 +90,7 @@ Errors only this target has, each naming the service:
 - A member name is the name of a codec parameter.
 - A payload is above 65535 bytes.
 
-The golden files are compiled, linted (ktlint, detekt) and run end to end by `runtime-kotlin/gen`.
+The golden files are compiled, linted (ktlint, detekt) and run end to end by `link/tests/generated` of runtime-kotlin.
 Details: `../docs/generator.md` section 7.4.
 
 ## Parameters
@@ -119,7 +119,7 @@ RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
 kiln plugin test                             # testdata/thermometer under kiln and protoc
 ```
 
-The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //gen/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
+The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //link/tests/generated/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 
 The compile test (tests/compile.rs) builds every golden .c, .h and .hpp of tests/cases and testdata with
 `-std=c11 -Wall -Wextra -Wpedantic -Werror` (also c17 and c23, syntax only) and C++ with `-std=c++20` and the same warnings,
@@ -128,7 +128,7 @@ case may have `golden/stderr.txt`: the plugin's warnings.
 
 The golden cases need `protoc` (`PROTOC`, default /opt/homebrew/bin/protoc). The end-to-end test needs clang and a
 git checkout of the runtime (`LINK_RUNTIME_CPP`, default ../../runtime-cpp); when the checkout is missing the test fails
-with the path it looked at, unless `LINK_E2E_SKIP=1`, which prints "e2e SKIPPED: ..." and passes: it takes `git archive HEAD src`, builds
+with the path it looked at, unless `LINK_E2E_SKIP=1`, which prints "e2e SKIPPED: ..." and passes: it takes `git archive HEAD link/include link/src`, builds
 the C and C++ of the thermometer against it in a temporary directory, runs two programs over an in-memory pair of links,
 and removes the directory. nanopb is replaced by a stand-in header in `tests/e2e/include`.
 `tests/cases/thermometer_facts/facts.json` is the output of kiln 0.3.0 for that proto, except the aip.resource of the
@@ -136,7 +136,7 @@ Reading method, which was written by hand to cover a resource.
 
 ## What a later Bazel rule needs
 
-plugin/BUILD.bazel exists already, only to export the Kotlin golden files (`exports_files`) to runtime-kotlin//gen.
+plugin/BUILD.bazel exists already, only to export the Kotlin golden files (`exports_files`) to link/tests/generated of runtime-kotlin.
 
 - The workspace ignores `plugin/target` (`../.bazelignore`): cargo copies nothing with BUILD files into the tree.
 - A `rust_binary` named protoc-gen-link over `src/main.rs` with a `rust_library` over `src/**`; no crate_universe,

@@ -700,8 +700,8 @@ Link (coroutines): behaviour
 - Received or UnitSize outside an Up .. Down is passed to the core in stream order (a CLOSED core drops packets); Link
   does not police the transport.
 - A unit the core made for an earlier connection is dropped by Link and never written into a later connection.
-- The reason of a Down is the transport's own (for BLE a typed failure); Link does not report it; the application reads
-  it from its transport.
+- The reason of a Down is the transport's own (for BLE a BluetoothDown that holds a GattFailure); Link does not report
+  it; the application reads it from its transport.
 - A transport emits Down only for a connection for which it emitted Up.
 - Unit size. The core is built with the mtu of the facts, the unit size at the start. Link keeps the size it last gave
   the core, and an Up or a UnitSize with that size changes nothing. Otherwise:
@@ -754,18 +754,26 @@ Link (coroutines): behaviour
   throw LinkClosed. A session-only close is not offered in v1.
 - The would_block counter also counts Link's own retries.
 
-Android BLE is two modules of runtime-kotlin: ble (the BLE central as a Transport over an abstract Gatt, no Android
-class) and ble-android (the Android binding and the scanner), the only Android-specific code. Kotlin 2.5.0 and
-kotlinx.coroutines 1.11.0 are the versions chosen in the research notes.
+Android BLE is three packages of runtime-kotlin, under android/bluetooth:
+- dev.tpp.android.bluetooth.gatt: a GATT client that knows nothing of Link and has no Android class (GattClient,
+  GattConfig, GattClock, GattProfile, GattClientEvent, GattFailure, and the Gatt interface it runs over).
+- dev.tpp.android.bluetooth.platform: the binding of that client to android.bluetooth (AndroidGatt and the scanner
+  GattScanner).
+- dev.tpp.android.bluetooth.link: Link over the GATT client (BleLinkTransport, LinkProfile, LinkScanner, and the object
+  Bluetooth with connect and use, section 1.4).
 
-- minSdk 33, targetSdk 37. The module uses only the API 33 forms of the GATT calls: writeCharacteristic(characteristic,
-  value, writeType), writeDescriptor(descriptor, value) and onCharacteristicChanged(gatt, characteristic, value). They
-  do not exist on API 31 and 32, so a minSdk of 31 would need a second code path with deprecated calls. The permission
-  names are those of API 31 (BLUETOOTH_CONNECT, and BLUETOOTH_SCAN with neverForLocation for the scanner).
+Only platform and link use Android classes. Kotlin 2.5.0 and kotlinx.coroutines 1.11.0 are the versions chosen in the
+research notes.
+
+- minSdk 33, targetSdk 37. The platform package uses only the API 33 forms of the GATT calls:
+  writeCharacteristic(characteristic, value, writeType), writeDescriptor(descriptor, value) and
+  onCharacteristicChanged(gatt, characteristic, value). They do not exist on API 31 and 32, so a minSdk of 31 would
+  need a second code path with deprecated calls. The permission names are those of API 31 (BLUETOOTH_CONNECT, and
+  BLUETOOTH_SCAN with neverForLocation for the scanner).
 - connectGatt, by API level: from API 37 the form that takes a BluetoothGattConnectionSettings and an Executor
   (transport LE, no autoConnect, the automatic MTU exchange off because the transport has its own MTU step); on API 33
   to 36 connectGatt(context, false, callback, TRANSPORT_LE). In the SDK of API 37 every form that takes a Context is
-  deprecated, but below API 37 it is the only one: it is the one deprecated call of the module (one function, with a
+  deprecated, but below API 37 it is the only one: it is the one deprecated call of the package (one function, with a
   suppression and a comment). Every other call is the API 33 form and not deprecated.
 
 ## 6. Errors and what the user sees
@@ -884,11 +892,11 @@ Adding a transport:
 5. Run the conformance vectors over it with the memory pair and the bad link (they take the facts as settings),
    then add the binding's own test.
 
-BLE central: behaviour
+BLE central: behaviour (BleLinkTransport over the GattClient of dev.tpp.android.bluetooth.gatt)
 - A notification that arrives between the CCCD write and its completion is held and delivered after the transport is up.
 - Transport down also at a CCCD write that disables notifications and at a service change.
-- Unit size: min(ATT_MTU - 3, BleConfig.maxUnit), at least 20. The cap maxUnit (20..514, default 244) is "what the stack
-  allows"; spec.md section 4.6 lets a transport report a smaller size than ATT_MTU - 3, never below 20.
+- Unit size: min(ATT_MTU - 3, GattConfig.maxUnit), at least 20. The cap maxUnit (20..514, default 244) is "what the
+  stack allows"; spec.md section 4.6 lets a transport report a smaller size than ATT_MTU - 3, never below 20.
   - Every connection starts at 20, whatever the one before it had. The transport then asks for the ATT MTU maxUnit + 3
     (the MTU step, between the discovery and the CCCD write); a refused or unanswered request is not a failure, and the
     size stays.
@@ -990,7 +998,7 @@ feature is added that cannot be described in these terms without losing its mean
 |---|---|---|
 | C standard | C11 source that also compiles as C17 and C23; the library sets no -std flag (OPEN) | Needs _Alignas and _Static_assert, so C99-only compilers are out. Fixing one -std would force it on every user build. |
 | C++ standard | C++20 for tpp/link.hpp (OPEN) | Concepts, std::span, designated initialisers. C++17 needs a span backport and a trait instead of a concept; some ESP-IDF and Arduino toolchains default lower and need a flag. |
-| Names | C prefix tpp_link_ and TPP_LINK_; C++ namespace tpp::link; Kotlin package dev.tpp.link; Bazel module tpp_link (OPEN) | "link" alone collides with POSIX link(). The prefix is part of the ABI and cannot change inside a major version. Decide before the first release. |
+| Names | C prefix tpp_link_ and TPP_LINK_; C++ namespace tpp::link; Kotlin packages dev.tpp.link and dev.tpp.android.bluetooth; Bazel module tpp_link (OPEN) | "link" alone collides with POSIX link(). The prefix is part of the ABI and cannot change inside a major version. Decide before the first release. |
 | Licence | Apache-2.0, as runtime-go and runtime-rs (OPEN) | Permitted on a device; gives a patent grant. |
 | nanopb options file | Written by hand for the generated example until buffers derives it (generator.md) (OPEN) | Outside this file; listed so the list is complete. |
 | Tested frameworks | ESP-IDF, Arduino, PlatformIO, Zephyr, bare CMake (OPEN) | Promise only what has a CI job that builds the example. None is tested yet. Arduino forces sources under src/ (already the layout). |
