@@ -121,7 +121,7 @@ event lines (6.3) whole and flushed as they happen. A restart is the orchestrato
 
 `CMD --udp LOCAL_PORT PEER_PORT` is the whole command line (the orchestrator adds the words to the command of --a or --b). The peer binds a
 non-blocking UDP socket to 127.0.0.1:LOCAL_PORT and sends every unit to 127.0.0.1:PEER_PORT (a datagram from any other address is dropped).
-It prints the banner first and may read stdin only after that. An argument it does not understand: exit code 2.
+It prints the banner first and may read stdin only after that. The command line is exactly `--udp LOCAL_PORT PEER_PORT` (decimal, each 1..65535), optionally followed by `--bad PROFILE`. No argument at all is the lockstep profile (for a peer that has both); anything else (`--bad` alone or first, port 0 or above 65535, a word missing or extra, an unknown profile, `--udp` twice) prints a usage line on stderr, no banner, and exits 2. The C peer also takes the test option `--fault F` before `--udp`; it is not part of the profile.
 
 `--bad mild|harsh|reorder-heavy` is optional: the C peer spoils the units it sends with the bad link of the soak (profile as in section 4, a
 seed drawn from SEED and ROLE), because loopback UDP loses nothing. The orchestrator adds it unless it was run with `--profile none`. A peer that
@@ -136,18 +136,18 @@ both (`--udp LOCAL PEER`, the two ports swapped, and `--bad PROFILE` unless --pr
 
 T is a number that the peer parses and ignores (the orchestrator writes 0); the peer passes its own clock to the link. The words and their syntax are those of sections 1 and 2; a malformed line
 (a command of the lockstep profile too) is answered by one line `err REASON` and changes nothing. UNIT is the datagram size: the socket sends and accepts datagrams of at most UNIT bytes (a longer one
-is dropped, never cut). A command other than init and quit before a successful init is answered by `err not initialised`. An init that fails (the runtime refuses it, or no socket) is answered by
-`err REASON` and leaves the peer as it was; a second init after a good one is `err already initialised`.
+is dropped by the peer, never cut or handed up: wrap a transport that hands it up whole). A command other than init and quit before a successful init is answered by `err not initialised`. An init that fails (the runtime refuses it, or no socket) is answered by
+`err REASON` and leaves the peer as it was; a second init after a good one is `err already initialised`, after a close too (a restart is a kill).
 
 | command | what the peer does |
 |---|---|
-| init | builds the link as in section 2, opens the socket, calls transport_up with the next nonce, starts the loop of 6.4 |
+| init | builds the link as in section 2, opens the socket, calls transport_up with the next nonce, starts the loop of 6.4. FLAGS other than 1 is `err REASON` and no link (a UDP socket has boundaries and nothing else). The peer accepts every channel 1..CHANNELS-1 and every id 32..31+IDS (the orchestrator sends 1..3 and 32..287) |
 | publish, call, ping | calls publish, call or ping of the link; if the link answers WOULD_BLOCK or NOT_OPEN the peer keeps the command and tries again |
-| cancel | cancels the call that TAG started; the call ends with its own result line. If the call is still waiting to be taken, the cancel waits too |
-| reply | answers the served call; a reply the link refuses for good (the call expired or the session ended) is dropped without a line |
-| close | tpp_link_close with reason 0; the open results end UNAVAILABLE as in section 2 |
+| cancel | cancels the call that TAG started; the call ends with `result TAG 1 -` (CANCELLED). If it is still waiting to be taken, the cancel waits too (or the peer ends the call at once with the same line and never sends it: both allowed). A cancel that names no open call (unknown tag, a publish, a ping, a call that ended) does nothing and prints nothing |
+| reply | answers the served call; STATUS is 0..16 (the orchestrator sends only 0; a larger one is outside the profile); a reply the link refuses for good (the call expired or the session ended) is dropped without a line |
+| close | tpp_link_close with reason 0; the open results end UNAVAILABLE as in section 2. There is no up here: the link stays closed for good. What waits, and every later publish, call or ping, ends at once: acknowledged publish and ping `done TAG 14`, call `result TAG 14 -`, best-effort publish `refused TAG -6` (the one refusal that is NOT_OPEN). The orchestrator sends no close |
 | counters | prints `counters V1 .. V10` (section 3) |
-| quit | prints `counters ...` and then `bye`, and exits with code 0 (the end of stdin does the same) |
+| quit | prints `counters ...` and then `bye`, and exits with code 0 (the end of stdin does the same); before init the counters line is ten zeros |
 
 ### 6.3 Lines the peer prints
 
@@ -157,7 +157,7 @@ Each line is written whole and flushed when it happens (the orchestrator kills t
 | line | meaning |
 |---|---|
 | sent TAG | a best-effort publish was taken by the link (it has no other ending line) |
-| refused TAG RC | the link refused the publish, call or ping with RC (-2 .. -13 of api.md section 2) and it is over; not WOULD_BLOCK, not NOT_OPEN |
+| refused TAG RC | the link refused the publish, call or ping with RC (-2 .. -13 of api.md section 2) and it is over; not WOULD_BLOCK, not NOT_OPEN (but see close in 6.2) |
 | err REASON | a malformed command, or an init that failed (nothing changed) |
 | counters V1 .. V10, bye | on the counters command; at the end, `counters` and then `bye` |
 
@@ -165,6 +165,12 @@ So every publish, call and ping command ends in exactly one of: **sent**, **done
 send, first come first served, as a suspending API does. NOT_OPEN (the session is not open yet, or was lost) is treated the same, so that nothing is refused for being early. The order is kept per
 channel (a command waits behind the earlier ones of its channel, not behind those of another channel; pings have a queue of their own). The orchestrator treats any refusal as a failure of the
 run, except UNSUPPORTED for a call, which it counts as skipped.
+
+Rules for the queue (both ways below are allowed; the ledger decides):
+
+- Behind: until the link has taken the earlier command (the C peer), or until it has ended (the Kotlin peer; it gives up pipelining calls). The ledger needs this: acknowledged publishes and calls of one channel and direction are delivered in command order within a session (best effort is a stream of its own, pings are none), so a later command must never be taken before an earlier one of its channel.
+- Again: after every wake of the loop and after CAN_SEND, at the latest every 5 ms; a ping needs only ESTABLISHED or OPEN. DEADLINE_MS of a call counts from the moment the link takes it (C) or from the command (Kotlin: what is left goes to the link, DEADLINE_EXCEEDED 4 when nothing is left); the bound of 6.5 covers both.
+- Session lost: a waiting command stays for the next session (the C peer) or ends UNAVAILABLE (the Kotlin peer: `done TAG 14`, `result TAG 14 -`; its best-effort publishes stay). The ledger asks for exactly one ending line per acknowledged publish, call and ping, any status, and `sent` for a best-effort publish (a refusal fails the run), all within the bound.
 
 ### 6.4 The loop of a peer
 
@@ -177,6 +183,8 @@ the waiting commands again, in order. The time passed to the link is millisecond
 For Kotlin with coroutines: one coroutine owns the link and loops on `select { commands.onReceive; datagrams.onReceive; onTimeout(next_deadline - now) }`; reader coroutines feed it unbounded
 channels and never call the link; one function writes each whole line plus LF and flushes, called only from the owner coroutine inside the callbacks (the order of the lines is the order of the
 callbacks); a `suspend fun publish` that waits for the link is a queue per channel in the owner coroutine, offered again after each wake and after the CAN_SEND event.
+
+The ledger depends on one order of lines: the event OPEN line of a session comes before the first message or request line of that session (it counts sessions by OPEN lines and files each delivery under the last OPEN it read). No other order between lines is checked. A peer whose runtime reports events, messages and requests through different paths (flows, channels, handler coroutines) must restore that order, for example by writing every line from one thread or one queue in the order of the callbacks.
 
 ### 6.5 What the orchestrator does
 
@@ -221,10 +229,10 @@ Lockstep profile (sections 1 to 5):
 
 Real-time profile (section 6), in addition to items 1 and 4 (the tag table also tells a best-effort publish, which ends with sent):
 
-8. Accept `--udp LOCAL_PORT PEER_PORT`: bind 127.0.0.1:LOCAL_PORT, send to 127.0.0.1:PEER_PORT, UNIT-byte datagrams; exit 2 for any option you do not know (`--bad`).
+8. Accept `--udp LOCAL_PORT PEER_PORT`: bind 127.0.0.1:LOCAL_PORT, send to 127.0.0.1:PEER_PORT, UNIT-byte datagrams; exit 2 for any other command line (6.1).
 9. Implement only the commands of 6.2, with the T word parsed and ignored; no rc, no ok; `err REASON` for a bad line. After init bring the transport up yourself with the nonce series
    of section 2 and run your own loop: socket, timer from next_deadline, tick, receive, poll_send. Read the monotonic clock; never pass 0.
 10. Print each event line whole, flushed, as its callback runs, plus sent TAG and refused TAG RC: one ending line per publish, call and ping. On WOULD_BLOCK or NOT_OPEN keep the command
-   and offer it again (per channel, in order); never block the reader of stdin on the link; drop waiting replies when the session is lost.
-11. quit (or the end of stdin): print counters and bye, exit 0. Keep no state between processes: a restart is a kill and a fresh start.
+   and offer it again (per channel, in order); never block the reader of stdin on the link; drop waiting replies when the session is lost; after close end every command at once (6.2).
+11. quit (or the end of stdin): print counters (ten zeros before init) and bye, exit 0. Keep no state between processes: a restart is a kill and a fresh start.
 12. Try it: "interop --udp --a 'java -jar peer.jar' --b peer --profile none --seeds 3 --messages 500"; then --restarts 1, then --mtu 24; then --profile mild once your peer implements --bad.
