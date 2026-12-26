@@ -265,8 +265,8 @@ HELLO counts for every cause that asked for it) and is checked.
   gives (section 4 above).
 - Time that goes back (spec 1, api.md 2): a `now` smaller than the last one is taken as the last one (clamped, nothing runs again). The
   format forbids it (`now` and `clock` never go back, section 2; `tools/check_vectors.sh` enforces it), so no vector covers this rule.
-- The first nonce 0 (`up 00000000`): the file can write it, but `up` has no result in the format (the harness requires OK), and the
-  decisions disagree on the result (a 0 is replaced by 1, or INVALID_ARGUMENT, api.md 2); no vector writes it.
+- The first nonce 0 (`up 00000000`): transport up with nonce 0 returns INVALID_ARGUMENT in both APIs (api.md sections 2 and 5.2) and the first
+  nonce is never replaced; no vector covers it, because the step `up` must return OK.
 - 8.7 (state at the callback): "the state has already changed when the completions and SESSION_LOST are reported". A `state`
   line is read after the whole step, so it cannot show the state at the moment of a callback, and the format has no step that
   calls publish, call or ping from a callback (NOT_OPEN). No case checks it. A runtime could be asked to record the state with

@@ -210,7 +210,7 @@ typedef struct tpp_link_config {
     int32_t (*on_request)(void *user, const tpp_link_request *r);  /* A call arrived; reply now or later with tpp_link_reply. If a reply
                                                                    was accepted before it returns, the result is ignored (spec.md section 7.3). */
     void    (*on_event)(void *user, const tpp_link_event *e);      /* Session and flow events (TPP_LINK_EV_*). */
-    uint32_t (*nonce)(void *user);       /* NULL, or a fresh non-zero nonce for each restart of the handshake. */
+    uint32_t (*nonce)(void *user);       /* NULL (as a source that gives 0, section 6.3), or a fresh non-zero nonce for each restart of the handshake. */
     uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding */
     uint32_t max_packet;                 /* Largest packet this side can receive, >= 20; advertised in HELLO; sizes the buffers. */
     uint32_t mtu;                        /* Transport unit at start. Datagram binding with the CRC trailer: the whole unit, trailer included,
@@ -621,7 +621,8 @@ slot's next_offset is a gap (drop_gap) and later fragments find no slot (drop_no
 | No common codec, or established but not open (a SETUP was refused; the application decides, for example tpp_link_close with reason 2) | EV_NO_CODEC or EV_NOT_OPEN; publish with a payload returns NO_CODEC, or NOT_OPEN (an empty payload and a CANCEL are exempt); the session still opens when only a codec is missing | CodecMismatch; LinkState.Established |
 
 Nonce on restart: transport_up takes the first nonce. For each later handshake on the same transport connection the
-core asks config.nonce and applies the rule of spec.md section 8.1 to the value. Use the callback where the platform has a
+core asks config.nonce and applies the rule of spec.md section 8.1 to the value. A NULL nonce source counts as a source that gives 0, so that rule yields the previous own nonce plus 1, skipping
+the forbidden values (0, the previous own nonce, the peer nonce last seen). Use the callback where the platform has a
 random source, and where it has none, give nonce a counter that survives a restart, as the spec requires.
 
 ## 7. The transport interface
