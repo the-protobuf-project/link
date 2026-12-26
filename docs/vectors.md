@@ -28,6 +28,7 @@ name, and a case checks it.
 | `vectors/crc_binding.linkvec` | 39 | Section 4.3 and 15 on a datagram binding with the CRC trailer. |
 | `vectors/stream.linkvec` | 41 | The stream binding of 4.4: the extra 00, chunks, resynchronisation, Fmax, the frame 01. |
 | `vectors/streaming.linkvec` | 354 | Streaming calls (7.7, 5.4, 6.7, 14.4, 14.5, 15, X8): ITEM, END, RITEM, GRANT, RGRANT, credit, BUSY, admission, failure, cancel, loss. |
+| `vectors/security.linkvec` | 181 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 
 ### What each file holds
 
@@ -59,7 +60,9 @@ name, and a case checks it.
 
 **`streaming.linkvec`** (354 cases, written by `gen_strm.py` and the modules `gen_strm_*.py`). Section 7.7 and the rows of 14.4, 14.5 for streams; section 15 and X8 as link cases, each side as the link under test (every byte string of X8 and of section 15 is asserted by `lk_strm_check.py` before the file is written): the two walk-throughs of 15 (a slow consumer, a CANCEL while an ITEM is in flight; also with a deadline and with a BUSY), the four method shapes of the convention table, credit rules 1 to 6 (WOULD_BLOCK at the limit and CAN_SEND on a grant, the grant threshold for W = 1, 2, 3, 4 and 15 for both roles, a newer limit that replaces a grant not yet taken, a grant value that is ignored, an item outside the window: MALFORMED and nothing stored, counters past 255 in two streams of 300 items with W = 4, consume() after the call ended and its arguments), the messages built from the call entry (an END behind an ITEM in flight, the order CANCEL, grants, END on one channel, WOULD_BLOCK for the application meanwhile, CAN_SEND as a hint), BUSY (the resend of an ITEM, RITEM, END and of a grant with the limit of that moment, the 9th BUSY of each kind), admission 5.4 step 8 for the five kinds in every state of 14.4 and 14.5 (OK and nothing delivered), ITEM after END, a second END, payload in END, GRANT and RGRANT, a header cut short, call_id 0, a missing ACKREQ (PROTOCOL), a fragmented item (and a fragmented one that is refused at its first fragment), an item above max_message, every result of the item handler, the kinds 9 to 15, NOT_OPEN; `stream_window` 0 on either side (the local sends and the incoming kinds 4 to 8: UNSUPPORTED) and the HELLO byte 15 for W = 0 to 15; the local rejection order of 6.7 for item, end and ritem; the failure of a stream message at its sender (every final status; caller: the completion of 7.5 and the CANCEL; callee: STREAM_FAILED and a reply()); cancel(), a deadline and a REPLY while stream messages are queued, in flight or waiting for a BUSY resend (the seq given back, Replied, no resend); a session lost during a stream by every cause, and the new session that counts again from 0.
 
-The case counts (1108 cases in all) are those of the files after the step `clock` was added; `tools/check_vectors.sh` prints the current ones.
+**`security.linkvec`** (181 cases). The protected session of sections 3.7, 8.6 and 10 and X1, X2 sealed (see "Protected sessions" below). Layout of 10.10 with A and with B as the link under test, every byte (4 cases); every refusal of 10.3 at the responder and at the initiator, the refusal status in the final ACK of the own SECURE message, an unexpected SECURE message, BUSY and retransmission of a SECURE message, setup_timeout during the handshake (55 cases); the PLAIN rule of 3.7 for a required side not keyed and keyed, and the d = 255 copy of a SECURE message (30); off against required, both as the link under test (10); the checks 1 to 8 of 3.7 in order, a bad tag, a HELLO or SEALED packet inside, and the replay window (23); sending: the counters of both directions, a packet sent again sealed with a new counter, `send_counter FFFFFFFE` and the loss with the cause SECURITY, the next session (10); unit 41, the unit floor at 40, a peer `max_packet` of 40, `set_mtu` 40 and 41, fragmented SECURE messages and a 40-byte publish at unit 41 (19); the CRC and the stream binding (18); sealed X1, X2, PING and CLOSE (12). The generators are `gen_sec.py` and `gen_sec_*.py`, the helpers `lk_seal*.py` (all crypto only through `lk_noise.py`).
+
+The case counts are those of the files after the step `clock` was added; `tools/check_vectors.sh` prints the current ones.
 
 Case names are the prefix of what they test (`bad_varint_*`, `stale_seq_*`, `crc_*`, ...); the `ref` line of every case names the
 section of the spec that decides it.
@@ -212,6 +215,25 @@ These additions to "linkvec 1" are used only by `streaming.linkvec`; a harness t
 
 The helpers are `lk_strm` (the packets, the credit counters and the Pair with a stream_window), `lk_strm_check` (X8 and section 15 asserted)
 and `gen_strm_sc`, `gen_strm_sc2` (the script of one call), `gen_strm_lib`; `gen_strm_*` hold the cases.
+
+### Protected sessions
+
+Added for `security.linkvec`; nothing here changes a file without `security=required`. The crypto of the files is made by `vectors/tools/lk_noise.py`, `lk_noise_run.py`, `lk_x25519.py` and `lk_chacha.py` only; `lk_seal_check.py` checks the prologue and the two hashes printed in 10.10.
+
+- Link keys (`link` line): `security=off|required` [off], `key_id=N` [0] (0 to 255), `keys=ID:KEY,...` [none] (ID decimal 0 to 255, KEY 64 hex digits, no spaces).
+  A link without the three keys is a build with security off; it drops SEALED as BAD_TYPE in every state (10.2).
+- `ephemeral KEY` (64 hex digits): one more X25519 private key for the key-pair source of the crypto interface (10.4); the keys form a queue and each is
+  used once, when the core asks for a key pair. A case fails when the queue is empty at the moment of the request. The step only sets, it enters nothing.
+- `send_counter HEX8`: the next SEALED packet this side builds takes this counter (3.7, the sender); legal only while the side is keyed. It only sets.
+- Events: `got event SECURITY_REFUSED arg=STATUS` (STATUS: UNSUPPORTED, UNKNOWN_ID, MALFORMED, AUTH, TOO_LARGE; once per session, 8.6, 10.3),
+  `got event SECURITY_DIFFERS` (no argument, 8.2), and `got event SESSION_LOST arg=SECURITY` (the counter FFFFFFFF would be needed, 3.7, 8.7).
+- Counters: the four names PLAIN, NO_KEYS, REPLAY and AUTH (3.6) join the 35 above, 39 in all; a build with security off counts none of them.
+  The files write them after the handshake of a required link; a counter that is not written is not checked.
+- Every sealed `tx` and `rx` is preceded by one comment line `# tx counter N, inner HEX` (or `# rx ...`): the counter as a decimal number and the inner packet
+  in hex. The step itself stays `tx HEX` or `rx HEX` (two words), so a harness reads the comment only as a help. Sealed packets are never
+  the same twice (a retransmission has a new counter); a case that retransmits sets RETRANSMITS by hand, because it cannot tell them from new packets.
+- A handshake macro (`hello_*`, `estab_*`, `keyed_*`, `open_*`) begins with the `ephemeral` steps of its session. Link A is the Noise responder (its nonce is the
+  smaller), link B the initiator; the ephemeral keys are those of RFC 7748 6.1 (Alice for the initiator, Bob for the responder) in the first session; the second session uses two keys of `lk_seal.py` (bytes 7i+3 and 11i+5).
 
 ### Function cases (no link, for the frame layer)
 
