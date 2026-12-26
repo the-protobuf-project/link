@@ -21,6 +21,7 @@ import gen_strm_loc  # noqa: E402
 import gen_strm_loss  # noqa: E402
 import gen_strm_fail  # noqa: E402
 import gen_strm_long  # noqa: E402
+import gen_strm_reply  # noqa: E402
 import gen_strm_shape  # noqa: E402
 import gen_strm_walk  # noqa: E402
 import gen_strm_stop  # noqa: E402
@@ -44,7 +45,8 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_loc.after_end, gen_strm_loc.not_found, gen_strm_loc.not_open, gen_strm_loc.middle, gen_strm_loc.wrong_table,
           gen_strm_fail.caller_fails, gen_strm_fail.callee_fails,
           gen_strm_stop.queued_item, gen_strm_stop.behind_item, gen_strm_stop.item_busy, gen_strm_stop.busy_wait,
-          gen_strm_stop.callee_queued, gen_strm_stop.callee_pending, gen_strm_stop.callee_busy, gen_strm_loss.session_lost]
+          gen_strm_stop.callee_queued, gen_strm_stop.callee_pending, gen_strm_stop.callee_busy, gen_strm_loss.session_lost,
+          gen_strm_reply.in_flight]
 
 
 def build():

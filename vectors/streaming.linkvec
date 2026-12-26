@@ -14844,3 +14844,75 @@ case lost_peer_restart_callee
   count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
 end
 
+case reply_item_in_flight_can_send_at_ack
+  ref 6.7, 7.4, 14.4: the REPLY finds the ITEM in flight: completed, no CAN_SEND; CAN_SEND at the final ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  item call=1 payload=02 -> WOULD_BLOCK
+  tx -
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  rx 203001
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case reply_end_in_flight_can_send_at_ack
+  ref 6.7, 7.4, 14.4: the REPLY finds the END in flight: completed, no CAN_SEND; CAN_SEND at the final ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  rx 203001
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case reply_rgrant_in_flight_can_send_at_ack
+  ref 6.7, 7.4, 14.4: the REPLY finds the RGRANT in flight: completed, no CAN_SEND; CAN_SEND at the final ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  rx 203001
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
