@@ -252,6 +252,8 @@ When the ATT MTU, or what the stack allows, changes, the transport reports the n
 
 The binding sets RELIABLE, so it follows section 4.1 for Write Without Response and for Notify alike; a BLE binding that cannot do this MUST NOT set RELIABLE. For section 4.1 the stack has taken a unit when it reports that it accepted the write or the notification for sending (its completion report), not when the call that starts it returns; one write or notification is open at a time. A completion report of a failure is a transport down.
 
+The transport down that section 4.1 asks for, when the binding cannot hand a received unit to Link, does not need the connection to end: a binding that owns the connection may end it, and a binding that only borrows a stack it must not disconnect keeps the connection and, while the central's subscription still stands, may report transport up again once it can receive, without a new subscription. The session then starts anew with a new nonce (section 8), which is how the central learns of it.
+
 Pairing. Link v1 needs none: the protocol runs on a link that is not encrypted, and the Security row is a SHOULD for the product, not a condition of Link. A product that requires an encrypted link for the characteristics gets the subscription only after the link is encrypted, so transport up is reported only after the subscription succeeded (row Transport up), never before (section 10).
 
 ## 5. Channels, sequence numbers and sending order
