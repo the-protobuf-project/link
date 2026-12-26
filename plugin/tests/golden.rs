@@ -97,4 +97,5 @@ macro_rules! cases {
 }
 
 cases!(thermometer, thermometer_facts, facts_bad, facts_partial, removed, rename, bounds, unbounded, oversized, lock_edited, lock_stale);
+cases!(kotlin_names, kotlin_keyword);
 cases!(empty_msgs, empty_warn, empty_topic_rule, empty_call_rule, empty_glob);

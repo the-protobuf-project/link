@@ -2,6 +2,7 @@
 
 mod build;
 mod hints;
+pub mod kotlin;
 pub mod schema;
 pub mod sizes;
 
@@ -85,6 +86,10 @@ pub struct Service {
     pub c_prefix: String,
     /// C++ namespace a::b.
     pub cpp_namespace: String,
+    /// Kotlin package of the generated file (set when the target kotlin is on).
+    pub kotlin_package: String,
+    /// Kotlin name of the object and the file (set when the target kotlin is on).
+    pub kotlin_name: String,
     /// Live methods in file order.
     pub items: Vec<Item>,
 }

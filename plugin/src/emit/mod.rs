@@ -1,9 +1,11 @@
-//! The emitters, one per target: c, cpp and contract. They only spell names; the Model decided everything else.
+//! The emitters, one per target: c, cpp, contract and kotlin. They only spell names; the Model decided everything else.
 
 pub mod c_header;
 pub mod c_source;
 pub mod contract;
 pub mod cpp;
+pub mod kotlin;
+pub mod kotlin_table;
 
 use crate::model::{Item, MessageRef, Service};
 use crate::opts::{Opts, Role};

@@ -3,6 +3,15 @@
 use super::Item;
 use crate::config::Config;
 
+/// The aip.method_class guessed from a method name: get, list, create, update, delete or custom.
+pub fn class(name: &str) -> &'static str {
+    ["Get", "List", "Create", "Update", "Delete"]
+        .iter()
+        .zip(["get", "list", "create", "update", "delete"])
+        .find(|(p, _)| name.starts_with(**p))
+        .map_or("custom", |(_, c)| c)
+}
+
 /// The warning for a call that returns google.protobuf.Empty and that no rule of link.yaml names, or None.
 ///
 /// Such a method is an acknowledged call from host to device by default, which is the wrong direction for a sensor

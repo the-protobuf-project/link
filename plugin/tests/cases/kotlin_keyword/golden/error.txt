@@ -1,0 +1,1 @@
+--link_out: acme.object.v1.Gauge: kotlin: "object" is a Kotlin keyword and cannot be part of a package or a name; set kotlin_package or kotlin_name for this service in link.yaml

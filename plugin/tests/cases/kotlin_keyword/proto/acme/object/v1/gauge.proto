@@ -1,0 +1,12 @@
+syntax = "proto3";
+package acme.object.v1;
+import "buf/validate/validate.proto";
+
+// The package of this proto has a Kotlin keyword in it, and link.yaml does not name a package.
+service Gauge {
+  rpc Set(Level) returns (Level);
+}
+
+message Level {
+  uint32 value = 1 [(buf.validate.field).uint32 = {lte: 1000}];
+}

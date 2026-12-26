@@ -1,0 +1,9 @@
+"""Bazel package of the generator: its Kotlin golden files, for the tests of another module (runtime-kotlin//gen).
+
+The plugin itself is built with cargo (README.md); only its Kotlin output is exported here.
+"""
+
+package(default_visibility = ["//visibility:public"])
+
+# The files of different cases declare the same names, so a test compiles each case on its own.
+exports_files(glob(["tests/cases/*/golden/**/*.kt"]))

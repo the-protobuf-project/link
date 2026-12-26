@@ -1,7 +1,7 @@
 //! The whole run: request in, response out.
 
 use crate::config::{self, Config};
-use crate::emit::{Ctx, c_header, c_source, contract, cpp};
+use crate::emit::{Ctx, c_header, c_source, contract, cpp, kotlin};
 use crate::facts::{self, Facts};
 use crate::model;
 use crate::opts::{self, LockMode};
@@ -56,6 +56,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                     files.push((format!("{stem}.link.c"), c_source::source(&ctx)));
                 }
                 "cpp" => files.push((format!("{stem}.link.hpp"), cpp::header(&ctx))),
+                "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),
                 "contract" if s.name == m.services[0].name => {
                     let name = if single { stem.clone() } else { "link".into() };
                     files.push((format!("{name}.link.json"), contract::contract(&ctx)));

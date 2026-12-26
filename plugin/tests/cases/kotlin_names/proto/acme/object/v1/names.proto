@@ -1,0 +1,27 @@
+syntax = "proto3";
+package acme.object.v1;
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+
+// Two services in one file; the first one has a nested payload and a method whose name is a Kotlin keyword.
+service Gauge {
+  // Publishes a level, and the device waits for the acknowledgement.
+  rpc Level(Outer.Inner) returns (google.protobuf.Empty);
+  // Resets the gauge.
+  rpc Reset(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc Object(Outer.Inner) returns (Outer.Inner);
+}
+
+// The second service names its file and package in link.yaml.
+service Valve {
+  rpc Open(Setting) returns (Setting);
+}
+
+message Outer {
+  message Inner {
+    uint32 value = 1 [(buf.validate.field).uint32 = {lte: 1000}];
+  }
+}
+message Setting {
+  string label = 1 [(buf.validate.field).string.max_len = 8];
+}

@@ -38,6 +38,24 @@ pub fn short(full: &str, package: &str) -> String {
     rest(full, package).replace('.', "")
 }
 
+/// True for a Kotlin or C style identifier: a letter or _, then letters, digits and _.
+pub fn is_ident(s: &str) -> bool {
+    s.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// True when the name is a hard keyword of Kotlin: it cannot be a package segment or a name without backticks, which
+/// ktlint and detekt refuse.
+pub fn is_kt_keyword(s: &str) -> bool {
+    const HARD: &str = "as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while";
+    HARD.split(' ').any(|k| k == s)
+}
+
+/// The name of a method or message as a Kotlin member: the first letter in lower case (SetInterval is setInterval).
+pub fn lower_camel(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect())
+}
+
 /// A C identifier made of a prefix and a name, in upper case.
 pub fn upper(s: &str) -> String {
     s.to_uppercase()

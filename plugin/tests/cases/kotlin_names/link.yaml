@@ -1,0 +1,15 @@
+version: v1
+max_message: 256
+services:
+  - match: "acme.object.v1.Gauge"
+    kotlin_package: acme.gauge
+  - match: "acme.object.v1.Valve"
+    kotlin_package: acme.valves
+    kotlin_name: ValveTable
+methods:
+  - match: "acme.object.v1.Gauge.Level"
+    kind: topic
+    direction: device_to_host
+    delivery: acknowledged
+  - match: "acme.object.v1.Gauge.Reset"
+    kind: call

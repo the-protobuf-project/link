@@ -1,7 +1,7 @@
 # protoc-gen-link
 
 The protoc plugin of Link. It reads a CodeGeneratorRequest, resolves the Link table (ids, channels, deadlines, payload
-sizes), keeps `link.lock`, and writes typed C and C++ wrappers and a JSON contract. The design and every rule it
+sizes), keeps `link.lock`, and writes typed C, C++ and Kotlin code and a JSON contract. The design and every rule it
 implements are in `../docs/generator.md`. It has no dependencies; the crate builds with cargo alone.
 
 ## Build
@@ -50,11 +50,37 @@ A rule that names the method with its full name (no wildcard) silences the warni
 
 A payload of size 0 (Empty, a message with no fields) keeps `..._MAX_SIZE 0u`, but the generated C declares no zero-length array: its scratch buffer is one byte.
 
+## The kotlin target
+
+`target=kotlin` (also `c+kotlin+contract`) writes one file per service, `PACKAGE/NAMELink.kt`, for the typed layer of
+runtime-kotlin (`dev.tpp.link`): an object with the ids, channels, deadlines, digests (d(0)..d(n) and the schema digest, the
+same numbers as the c target), the largest payload per direction and `config(base)`, which fills the part of `LinkConfig`
+that depends on the contract; and a generic class with a `Topic` or `Method` value per item. It emits no message classes and no
+codec: the class takes one `Codec<T>` for each payload type from you, so it compiles without protobuf-kotlin.
+
+```kotlin
+// with protobuf-kotlin (or protobuf-java): a Codec for each message, written once
+object ReadingCodec : Codec<Reading> {
+    override fun encode(value: Reading): ByteArray = value.toByteArray()
+    override fun decode(bytes: ByteArray): Reading =
+        try { Reading.parseFrom(bytes) } catch (e: InvalidProtocolBufferException) { throw DecodeFailed(cause = e) }
+}
+val codecs = ThermometerLinkCodecs(ReadingCodec, SetIntervalRequestCodec, SetIntervalResponseCodec)
+val link = Link(scope, ThermometerLink.config(LinkConfig(maxPacket = 244)), transport, clock, nonces)
+link.publish(codecs.reading, reading)                     // or link.subscribe(codecs.reading)
+val reply = link.call(codecs.setInterval, request, 2.seconds)
+```
+
+Keys of link.yaml: `services[].kotlin_package` (default: the proto package plus `.link`) and `services[].kotlin_name` (default:
+the service name plus `Link`). `role` and `c_include` do not change the Kotlin file. A Kotlin keyword in the package or the
+name is an error (set `kotlin_package`). The golden files are compiled, linted (ktlint, detekt) and run end to end by
+`runtime-kotlin/gen`. Details: `../docs/generator.md` section 7.4.
+
 ## Parameters
 
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, joined with + (a comma is read only before a token without =) | required |
+| target | c, cpp, contract, kotlin, joined with + (a comma is read only before a token without =) | required |
 | config | path of link.yaml | none |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -68,13 +94,15 @@ CodeGeneratorRequest is an error on stderr and exit code 1; every other error is
 ## Tests
 
 ```sh
-cargo test                                   # golden, compile, wire, request, facts, lock, config, digest, end to end (no unit tests in src/)
+cargo test                                   # golden, kotlin, compile, wire, request, facts, lock, config, digest, end to end (no unit tests in src/)
 LINK_UPDATE=1 cargo test --test golden       # rewrite tests/cases/*/golden; read the diff
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
 RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
 ./check_line_count.sh                        # no source or test file above 200 lines
 kiln plugin test                             # testdata/thermometer under kiln and protoc
 ```
+
+The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //gen/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 
 The compile test (tests/compile.rs) builds every golden .c, .h and .hpp of tests/cases and testdata with
 `-std=c11 -Wall -Wextra -Wpedantic -Werror` (also c17 and c23, syntax only) and C++ with `-std=c++20` and the same warnings,
@@ -90,6 +118,8 @@ and removes the directory. nanopb is replaced by a stand-in header in `tests/e2e
 Reading method, which was written by hand to cover a resource.
 
 ## What a later Bazel rule needs
+
+plugin/BUILD.bazel exists already, only to export the Kotlin golden files (`exports_files`) to runtime-kotlin//gen.
 
 - The workspace ignores `plugin/target` (`../.bazelignore`): cargo copies nothing with BUILD files into the tree.
 - A `rust_binary` named protoc-gen-link over `src/main.rs` with a `rust_library` over `src/**`; no crate_universe,

@@ -1,6 +1,7 @@
 //! link.yaml (generator.md 2.4): strict parsing and first-match rules.
 
 use crate::glob::matches;
+use crate::keys::ident;
 use crate::yaml::{Node, V, parse as yaml};
 
 /// What a method is.
@@ -36,6 +37,10 @@ pub struct ServiceRule {
     pub c_prefix: Option<String>,
     /// C++ namespace a::b.
     pub cpp_namespace: Option<String>,
+    /// Kotlin package a.b.c of the generated file.
+    pub kotlin_package: Option<String>,
+    /// Kotlin name of the object and the file: NAME is NAME.kt and the object NAME.
+    pub kotlin_name: Option<String>,
 }
 
 /// A rule for methods; its line is kept for messages.
@@ -142,11 +147,13 @@ pub fn parse(src: &str) -> Result<Config, String> {
         _ => vec![],
     };
     for (i, s) in list("services").iter().enumerate() {
-        keys(s, &["match", "c_prefix", "cpp_namespace"], &format!("services[{i}]"))?;
+        keys(s, &["match", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name"], &format!("services[{i}]"))?;
         c.services.push(ServiceRule {
             pat: text(s, "match", &[])?.unwrap_or_default(),
             c_prefix: text(s, "c_prefix", &[])?,
             cpp_namespace: text(s, "cpp_namespace", &[])?,
+            kotlin_package: ident(s, "kotlin_package", true)?,
+            kotlin_name: ident(s, "kotlin_name", false)?,
         });
     }
     for (i, m) in list("methods").iter().enumerate() {

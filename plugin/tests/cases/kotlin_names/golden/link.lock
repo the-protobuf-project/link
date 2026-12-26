@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: topic
+    name: acme.object.v1.Gauge.Level
+    input: acme.object.v1.Outer.Inner
+    output: google.protobuf.Empty
+    hash: 434934d0
+    digest: 0f841460
+  - id: 33
+    kind: call
+    name: acme.object.v1.Gauge.Object
+    input: acme.object.v1.Outer.Inner
+    output: acme.object.v1.Outer.Inner
+    hash: c815070b
+    digest: 5e07938f
+  - id: 34
+    kind: call
+    name: acme.object.v1.Gauge.Reset
+    input: google.protobuf.Empty
+    output: google.protobuf.Empty
+    hash: ffdb5f1b
+    digest: 80d2a540
+  - id: 35
+    kind: call
+    name: acme.object.v1.Valve.Open
+    input: acme.object.v1.Setting
+    output: acme.object.v1.Setting
+    hash: 32c234d0
+    digest: 9180ed57

@@ -11,7 +11,7 @@ protoc-gen-link reads one or more proto services and writes typed Link code: an 
 | Typed C and C++ wrappers over the runtime API | Any runtime logic: the runtimes never import generated code |
 | link.lock assignment and check | The nanopb .options file (Buffers will own it, proposal 0029) |
 | Prefix digests and schema digest | Streaming methods (an error in v1) |
-| contract target: the resolved Model as JSON | Kotlin target (waits for the Kotlin runtime; it will read the contract JSON or share the Rust Model) |
+| contract target: the resolved Model as JSON | Kotlin message classes and codecs: the Kotlin target takes the codecs from the caller (section 7.4) |
 
 Independence rule: every runtime stays usable by hand. A table of ids, written by hand, with one constant digest, must work. The generator removes typing and mistakes; it adds no feature the runtime needs.
 
@@ -63,7 +63,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 ### 2.3 Parameters
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract; several targets are joined with + (target=c+cpp+contract) | required |
+| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin) | required |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -92,6 +92,8 @@ Strict: an unknown key anywhere is an error naming the key and line. Rules match
 | services[].match | glob on service full name | | |
 | services[].c_prefix | identifier | snake_case of service name plus _link | prefix of every C symbol |
 | services[].cpp_namespace | a::b | package segments plus link | |
+| services[].kotlin_package | a.b.c | the proto package plus .link (link when there is no package) | package of the Kotlin file, and its directory (7.4); a segment must not be a Kotlin keyword |
+| services[].kotlin_name | identifier | the service name as written plus Link | name of the Kotlin object and of the file NAME.kt; must not be a Kotlin keyword |
 | methods[].match | glob on method full name | required | |
 | methods[].kind | topic, call, skip | call | skip = no id, no code |
 | methods[].direction | as above | per kind default | |
@@ -334,7 +336,8 @@ A prefix is detected only by length, not by search: two locks that share entries
 | --- | --- | --- |
 | c | NAME.link.h, NAME.link.c | macros for ids and sizes; the prefix digest table; a fill function for the tpp_link_config fields of the table; typed publish, call and reply functions as static inline over tpp/link_typed.h; one dispatch function per service for on_message and on_request; handler typedefs; codec bind struct. No malloc, no mutable globals, C11, no -std set |
 | cpp | NAME.link.hpp | header-only: constexpr Topic and Method values with ids and channels, constexpr digests and sizes; no exceptions, no RTTI, no heap |
-| contract | NAME.link.json | the Model: sorted keys, 2-space indent, hex digests, no spans, no timestamps; for other emitters (Kotlin later) |
+| contract | NAME.link.json | the Model: sorted keys, 2-space indent, hex digests, no spans, no timestamps; for other emitters |
+| kotlin | PACKAGE/NAME.kt per service | an object with ids, channels, digests, sizes and a LinkConfig function, and a generic class with the Topic and Method values over caller-given codecs (7.4) |
 
 Output names. NAME is chosen per service. When the run has one service, NAME is the path of its proto file without .proto (acme/thermo/v1/thermo). When the run has several services, in one file or in several, each service has NAME = the directory of its file plus the service name as written (acme/thermo/v1/Thermometer), so no two of them share a file. The contract target writes one file for the whole run, with every service in it: NAME.link.json of the one service, or link.link.json in the root of the output when there are several. link.lock is a further output in update mode, in the root of the output (9.2); in check mode no lock is written.
 
@@ -542,6 +545,91 @@ The include and the type names. The header includes the payload header of every 
 
 The caller gives the numbers to the link as in api.md 1.2: `.names = {.count = kTableSize, .digest = kNamesDigest}` and `.schema_digest = kSchemaDigest`. Id 34 is removed: the generated header lists the removed ids (kRetired) and the caller passes each to link.retire (api.md section 5.1), so the link rejects a send of it and answers it UNKNOWN_ID, not NO_HANDLER (spec.md section 9.3, Names); the core keeps no table of them. The CodecFor<T> specialisations are not generated (the payload encoders are out of scope, section 1); nanopb or Buffers adapters supply them. Ids are plain constexpr values, not template arguments, so a topic or method value carries its id and channel together with its types, and the by-hand version writes the same line with the numbers typed by hand.
 
+### 7.4 Kotlin: generated
+Target kotlin writes one file per service, for the typed layer of the Kotlin runtime (package dev.tpp.link of runtime-kotlin: Topic, Method, Codec, and the extensions publish, subscribe, call and serve; LinkConfig of dev.tpp.link.core). The Model decides everything, as for c and cpp: what is a topic and what a method (the kind of the item), the ids, channels, deadlines and sizes. There is no second reading of the proto, and no payload code.
+
+Output path: the package as directories, then NAME.kt; with the defaults acme/thermo/v1/link/ThermometerLink.kt. The package is services[].kotlin_package, else the proto package plus .link; NAME is services[].kotlin_name, else the service name plus Link. The file is the same under kiln, protoc and buf, and link.lock is the same with and without this target.
+
+Generated ThermometerLink.kt (shortened, from the golden file of tests/cases/thermometer):
+
+```kotlin
+// GENERATED by protoc-gen-link. DO NOT EDIT. Source: acme/thermo/v1/thermo.proto
+package acme.thermo.v1.link
+
+import dev.tpp.link.Codec
+import dev.tpp.link.Method
+import dev.tpp.link.Topic
+import dev.tpp.link.core.LinkConfig
+
+public object ThermometerLink {
+    public const val NAMES_COUNT: Int = 3
+    public val NAMES_DIGESTS: List<UInt> = listOf(0x00000000u, 0x09e263a3u, 0x38efee64u, 0x14bbbe7fu)
+    public const val SCHEMA_DIGEST: UInt = 0xbca9afe5u
+    public const val CHANNELS_NEEDED: Int = 3
+    public const val HOST_TO_DEVICE_MAX_SIZE: Int = 4
+    public const val DEVICE_TO_HOST_MAX_SIZE: Int = 10
+    public const val MAX_MESSAGE: Int = 10
+    public const val RETIRED_ID_34: Int = 34
+    public val RETIRED: List<Int> = listOf(RETIRED_ID_34)
+    public const val READING_ID: Int = 32            // topic Reading
+    public const val READING_CHANNEL: Int = 1
+    public const val SET_INTERVAL_ID: Int = 33       // call SetInterval
+    public const val SET_INTERVAL_CHANNEL: Int = 2
+    public const val SET_INTERVAL_DEADLINE_MS: Int = 2000
+
+    public fun config(base: LinkConfig = LinkConfig()): LinkConfig =
+        base.copy(channels = maxOf(base.channels, CHANNELS_NEEDED), maxMessage = MAX_MESSAGE, namesCount = NAMES_COUNT,
+                  namesDigests = NAMES_DIGESTS, schemaDigest = SCHEMA_DIGEST, codecs = listOf(1))
+}
+
+public class ThermometerLinkCodecs<TReading : Any, TSetIntervalRequest : Any, TSetIntervalResponse : Any>(
+    readingCodec: Codec<TReading>,
+    setIntervalRequestCodec: Codec<TSetIntervalRequest>,
+    setIntervalResponseCodec: Codec<TSetIntervalResponse>,
+) {
+    public val reading: Topic<TReading> = Topic(ThermometerLink.READING_ID, ThermometerLink.READING_CHANNEL, readingCodec)
+    public val setInterval: Method<TSetIntervalRequest, TSetIntervalResponse> = Method(/* id, channel, both codecs */)
+}
+```
+
+(The golden file has a KDoc comment on every public name, and the lines are wrapped as ktlint wants them.) What the caller writes, with protobuf-kotlin or any other codec that implements Codec:
+
+```kotlin
+val codecs = ThermometerLinkCodecs(ReadingCodec, IntervalCodec, IntervalCodec)   // each is a Codec<T> of the caller
+val link = Link(scope, ThermometerLink.config(LinkConfig(maxPacket = 244)), transport, clock, nonces)
+link.publish(codecs.reading, Reading(...))
+val echoed = link.call(codecs.setInterval, Interval(2000), ThermometerLink.SET_INTERVAL_DEADLINE_MS.milliseconds)
+```
+
+| Emitted | Rule |
+| --- | --- |
+| NAMES_COUNT, NAMES_DIGESTS, SCHEMA_DIGEST | n, d(0)..d(n) as the list LinkConfig.namesDigests takes, and the schema digest: the same numbers as the c target (tests/kotlin.rs compares them in every case) |
+| CHANNELS_NEEDED | as c and cpp: the highest channel of the run plus one |
+| HOST_TO_DEVICE_MAX_SIZE, DEVICE_TO_HOST_MAX_SIZE, MAX_MESSAGE | the largest payload of each direction (a request travels in the direction of its item, a reply the other way); MAX_MESSAGE is the larger of the two and at least 1, because LinkConfig.maxMessage is 1..65535 (more is an error of the generator) |
+| RETIRED, RETIRED_ID_n | the ids of removed entries; the Kotlin Link has no retire call yet, so they are only listed. Each id has its own const because detekt takes a number inside listOf for a magic number |
+| NAME_ID, NAME_CHANNEL | each live item, NAME the upper case of the snake_case method name (as the C macros) |
+| NAME_DEADLINE_MS | each call, in ms |
+| NAME_ACKNOWLEDGED | each topic that link.yaml makes acknowledged: pass it as the acknowledged argument of publish |
+| config(base) | base with channels (at least CHANNELS_NEEDED), maxMessage, namesCount, namesDigests, schemaDigest and codecs = [1] (protobuf) set; every other field (packet size, timers, slots) is the caller's |
+| NAMELinkCodecs class | one type parameter T plus the message name and one constructor parameter MESSAGEcodec per payload type of the service (the same set as the C codec struct: each input and each call reply, google.protobuf.Empty included); one val per item in lower camel case: Topic<T> or Method<Q, R>. A name that is a Kotlin keyword gets Topic or Method after it (objectMethod). The class is not emitted for a service with no items |
+
+Size of a file. A service gets its own file, and a file grows by about 13 lines for each call, so a service of more than about 10 methods gives a file above 200 lines (the thermometer: 99 lines for two). The limit of 200 lines is for hand-written files; the generator does not split one service over several files. A list of digests that does not fit in 110 characters is written one number per line.
+
+Roles. The parameter role changes nothing: a Topic or a Method serves the side that publishes, calls, subscribes or serves; the Kotlin runtime decides by which function it is given to.
+
+Not emitted, and why:
+| Not emitted | Why |
+| --- | --- |
+| Message classes and codecs | out of scope for every target (section 1). The file names no payload class and imports none, so it compiles without protobuf-kotlin; the caller passes a Codec for each type, and the generated class infers the types from them. This also means the Kotlin file has no kotlin_include: nothing to import |
+| A subscribe, serve or call wrapper per method | the extensions of dev.tpp.link already take the Topic and Method values; a second layer would copy them |
+| Per-message size constants | the C and C++ files carry them for buffers; the Kotlin runtime allocates by itself, and the two directions are enough to size the link |
+| A call to retire the removed ids | the Kotlin Link has none; RETIRED waits for it |
+| A package or name that is a Kotlin keyword | an error naming the service (the proto package acme.object.v1 needs kotlin_package, because backticks fail ktlint package-name and detekt VariableNaming) |
+
+Errors only this target has (all name the service, in the order of section 3, after the lock): a Kotlin keyword in the package or the name; two services with the same file (set kotlin_package or kotlin_name for one); two payload types of a service with the same simple name; an item whose member name is the name of a codec parameter; a payload above 65535 bytes. link.yaml checks the shape of kotlin_package and kotlin_name (identifiers, with dots in a package) with its line number.
+
+Lint. The golden files pass the settings of runtime-kotlin as they are: kotlinc with warnings as errors and explicit API mode, ktlint (ktlint_official) and detekt with the committed detekt.yml, KDoc on every public name included. Nothing is excluded or suppressed. runtime-kotlin/gen compiles the Kotlin golden files of every case against //link (one library per case, because the cases declare the same names), runs ktlint and detekt on them, and runs the golden file of tests/cases/thermometer end to end: two links over an in-memory pair, a publish and a call, with hand-written codecs. The files reach it through the Bazel package link/plugin (exports_files of the golden .kt files), not by copying; a cargo test checks that every golden .kt is listed in gen/BUILD.bazel when that checkout is next to this one.
+
 ## 8. Buffer sizes, nanopb and Buffers
 Max encoded size per message, computed in model/sizes from the buf.validate bounds (the same bounds as aip.bounds). Tag = varint of number x 8 + wire type: 1 byte for numbers up to 15, 2 up to 2047. The length prefix of a length-delimited value is a varint of its size. A bound that is given twice (len and max_len, gt and gte) counts as the tighter one; an exclusive bound counts as the inclusive one next to it (lt 10 is lte 9). Presence does not change a size: singular, optional and required fields count the same. The size of a message does not include the length prefix it gets when it is a field of another message, and does not include unknown fields.
 
@@ -602,6 +690,7 @@ CI runs check mode on every pull request. The job that generates code uses check
 | Lock | cases for first run, append, removal, rename with and without renamed_from, kind change, collision, limit, edited digest, stale check |
 | Digest | unit tests with the numbers of 5.3 and 5.4 (the golden values; there is no other script) |
 | Errors | one case per row of the error tables in section 3 and 5, comparing the message text |
+| Kotlin | tests/kotlin.rs: the digests and the count of every Kotlin golden file equal those of the c target, link.lock does not change with the target, no .kt without it; runtime-kotlin/gen compiles and lints the golden .kt files and runs the thermometer end to end (7.4) |
 | Compile | every golden .c, .h and .hpp of tests/cases and testdata compiles: C with -std=c11 -Wall -Wextra -Wpedantic -Werror (and c17, c23 as syntax checks), C++ with -std=c++20 and the same warnings, over a snapshot of the runtime and stand-in payload headers (tests/compile.rs); LINK_E2E_SKIP=1 skips it without the runtime checkout |
 | Warnings | the Empty-default warning is in golden/stderr.txt of empty_warn and empty_glob (printed); empty_topic_rule and empty_call_rule have none |
 | Cases | library (proto2, proto3, editions 2023 and 2024), thermometer, bounds (every row of section 8) |

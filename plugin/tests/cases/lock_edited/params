@@ -1,1 +1,1 @@
-target=c,config=link.yaml
+target=c,kotlin,config=link.yaml

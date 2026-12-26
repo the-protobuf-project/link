@@ -18,14 +18,6 @@ struct Cand {
     rule: Option<usize>,
 }
 
-fn class(name: &str) -> &'static str {
-    ["Get", "List", "Create", "Update", "Delete"]
-        .iter()
-        .zip(["get", "list", "create", "update", "delete"])
-        .find(|(p, _)| name.starts_with(**p))
-        .map_or("custom", |(_, c)| c)
-}
-
 fn mref(req: &Request, sz: &mut Sizer, full: &str) -> MessageRef {
     let file = req.messages.iter().find(|m| m.full_name == full).map(|m| m.file.clone()).unwrap_or_default();
     let package = req.files.iter().find(|f| f.name == file).map(|f| f.package.clone()).unwrap_or_default();
@@ -49,6 +41,8 @@ fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<String>
             doc: s.doc.clone(),
             c_prefix: rule.and_then(|r| r.c_prefix.clone()).unwrap_or(format!("{}_link", snake(&s.name))),
             cpp_namespace: ns,
+            kotlin_package: String::new(),
+            kotlin_name: String::new(),
             items: vec![],
         });
         for m in &s.methods {
@@ -101,7 +95,7 @@ fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<String>
                 output: MessageRef { full_name: m.output.clone(), ..blank },
                 idempotent: m.idempotency > 0,
                 read_only: m.idempotency == 1,
-                method_class: class(&m.name).into(),
+                method_class: super::hints::class(&m.name).into(),
                 resource: None,
                 derived: vec!["doc", "idempotent", "method_class", "read_only", "resource"],
             };
@@ -185,7 +179,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         svcs[c.svc].items.push(c.item);
     }
     let digests = lock::chain(entries.iter().map(|e| e.hash));
-    Ok(Model {
+    let mut model = Model {
         services: svcs,
         entries,
         digests,
@@ -195,5 +189,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         warnings,
         lock_text,
         facts: facts.present,
-    })
+    };
+    super::kotlin::finish(&mut model, cfg, opts)?;
+    Ok(model)
 }

@@ -1,1 +1,1 @@
-target=contract,config=link.yaml
+target=contract,kotlin,config=link.yaml

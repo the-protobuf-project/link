@@ -42,3 +42,26 @@ fn parameters() {
     assert_eq!((p.targets, p.facts.as_deref()), (vec!["c".into(), "cpp".into(), "contract".into()], Some("f.json")));
     assert!(opts::parse("target=go").unwrap_err().contains("unknown target"));
 }
+
+#[test]
+fn kotlin_keys_of_a_service_rule() {
+    let c =
+        config::parse("version: v1\nservices:\n  - match: a.b.S\n    kotlin_package: acme.valves\n    kotlin_name: ValveTable\n").unwrap();
+    let r = c.service("a.b.S").unwrap();
+    assert_eq!((r.kotlin_package.as_deref(), r.kotlin_name.as_deref()), (Some("acme.valves"), Some("ValveTable")));
+    let e = config::parse("version: v1\nservices:\n  - match: a.b.S\n    kotlin_package: acme..valves\n").unwrap_err();
+    assert_eq!(e, "link.yaml line 4: kotlin_package must be a package name (identifiers separated by dots), found \"acme..valves\"");
+    let e = config::parse("version: v1\nservices:\n  - match: a.b.S\n    kotlin_name: a.B\n").unwrap_err();
+    assert_eq!(e, "link.yaml line 4: kotlin_name must be an identifier, found \"a.B\"");
+    assert!(
+        config::parse("version: v1\nservices:\n  - match: a.b.S\n    kotlin_pkg: x\n").unwrap_err().contains("unknown key \"kotlin_pkg\"")
+    );
+}
+
+#[test]
+fn kotlin_is_a_target() {
+    assert_eq!(opts::parse("target=c+kotlin+contract").unwrap().targets, ["c", "kotlin", "contract"]);
+    assert_eq!(opts::parse("target=kotlin,config=x.yaml").unwrap().targets, ["kotlin"]);
+    assert_eq!(opts::parse("target=java").unwrap_err(), "unknown target \"java\" (c, cpp, contract, kotlin)");
+    assert!(opts::parse("config=x").unwrap_err().contains("(c, cpp, contract, kotlin)"));
+}

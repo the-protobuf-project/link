@@ -12,6 +12,7 @@ pub mod feat;
 pub mod generate;
 pub mod glob;
 pub mod json;
+pub mod keys;
 pub mod lock;
 pub mod model;
 pub mod names;
