@@ -1206,12 +1206,12 @@ A packet whose seq differs from the slot's seq is treated as having no slot (sec
 ### 14.4 Caller side of a call
 
 <p align="center">
-  <img src="assets/caller.svg" alt="A call waits for its REPLY; the REPLY may come before the REQUEST's ACK, and a deadline or a cancel ends the call early." width="900">
+  <img src="assets/caller.svg" alt="A call waits for its REPLY, may send and receive stream items meanwhile; the REPLY may come before the REQUEST's ACK, and a deadline, a cancel or a failed stream message ends the call early." width="900">
 </p>
 
-The diagram shows the usual ways through a call; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table.
+The diagram shows the main streaming paths as one dashed loop; "done" is the end, not a state, and the table is the complete definition. A lost session ends every state; that and the BUSY cases are in the table.
 
-Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()). The rows from "ITEM, END or RGRANT final ACK OK" down are for streaming calls (section 7.7); the diagram shows the path of a call in which nobody sends an item. "In flight" means that a packet of the message was taken and it has no final ACK.
+Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()). The rows from "ITEM, END or RGRANT final ACK OK" down are for streaming calls (section 7.7). "In flight" means that a packet of the message was taken and it has no final ACK.
 
 | Event | Issued | Waiting | Replied | Cancelling |
 |---|---|---|---|---|
@@ -1238,10 +1238,10 @@ On cancel(), on a deadline expiry and on a REPLY, the messages of the call that 
 ### 14.5 Callee side of a call
 
 <p align="center">
-  <img src="assets/callee.svg" alt="A REQUEST is delivered, handled once and answered; it ends early when it is refused, times out, is cancelled or expires." width="900">
+  <img src="assets/callee.svg" alt="A REQUEST is delivered and handled once, the handler may exchange stream items meanwhile, and the call ends with a REPLY; it ends early when it is refused, times out, is cancelled or expires." width="900">
 </p>
 
-The diagram shows how a call is served; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table. The rows from "ITEM admitted" down are for streaming calls (section 7.7); the diagram shows the path of a call in which nobody sends an item.
+The diagram shows how a call is served, with the main streaming paths as one dashed loop; "done" is the end, not a state, and the table is the complete definition. A lost session ends every state; that and the BUSY cases are in the table. The rows from "ITEM admitted" down are for streaming calls (section 7.7).
 
 | Event | Reserved | Handling | Replying |
 |---|---|---|---|
