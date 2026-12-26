@@ -2,10 +2,11 @@ load("//tools:defs.bzl", "package_sources")
 
 package(default_visibility = ["//visibility:public"])
 
-package_sources()
+# The generator scripts under tools/ are checked for the 200-line limit as well.
+package_sources(sources = glob(["tools/*.py"]))
 
 # Test vectors. Another module can depend on this through local_path_override.
 filegroup(
     name = "vectors",
-    srcs = ["placeholder.txt"],
+    srcs = glob(["*.linkvec"]),
 )

@@ -1,5 +1,6 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@buildifier_prebuilt//:rules.bzl", "buildifier_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":defs.bzl", "line_limit_test", "package_sources")
 
 package(default_visibility = ["//visibility:public"])
@@ -30,6 +31,15 @@ STARLARK = [
 line_limit_test(
     name = "line_limit_test",
     srcs = SOURCES,
+)
+
+# Syntax of every .linkvec file against the format (docs/vectors.md).
+sh_test(
+    name = "check_vectors_test",
+    size = "small",
+    srcs = ["check_vectors.sh"],
+    args = ["$(rootpaths //vectors)"],
+    data = ["//vectors"],
 )
 
 # Formatting of every Starlark file.
