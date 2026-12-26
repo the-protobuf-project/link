@@ -71,7 +71,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 | role | device, host, both | both |
 | c_include | include line for the nanopb or Buffers header of the payload types, per file, as proto=header pairs | derived: foo/bar.proto becomes foo/bar.pb.h |
 
-Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
+Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 and v0.4.5 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
 
 Unknown parameters are errors. Under kiln they are passed with -C link.KEY=VALUE (9.1); under protoc as --link_opt or the part before the colon in --link_out.
 
@@ -694,7 +694,9 @@ CI runs check mode on every pull request. The job that generates code uses check
 | Kotlin | tests/kotlin.rs: the digests and the count of every Kotlin golden file equal those of the c target, link.lock does not change with the target, no .kt without it; link/tests/generated of runtime-kotlin compiles and lints the golden .kt files and runs the thermometer end to end (7.4) |
 | Compile | every golden .c, .h and .hpp of tests/cases and testdata compiles: C with -std=c11 -Wall -Wextra -Wpedantic -Werror (and c17, c23 as syntax checks), C++ with -std=c++20 and the same warnings, over a snapshot of the runtime and stand-in payload headers (tests/compile.rs); LINK_E2E_SKIP=1 skips it without the runtime checkout |
 | Warnings | the Empty-default warning is in golden/stderr.txt of empty_warn and empty_glob (printed); empty_topic_rule and empty_call_rule have none |
-| Cases | library (proto2, proto3, editions 2023 and 2024), thermometer, bounds (every row of section 8) |
+| Cases | thermometer, bounds (proto3, proto2 and edition 2023 files; every row of section 8), and the editions cases of section 11 (ed2023_presence, ed2023_enums, ed2023_delimited, ed2023_delimited_file, ed2023_oneof, ed2023_equal with its twin proto3_equal, ed2023_error, ed2024_visibility, ed2024_features) |
+| Compilers | tests/compilers.rs: every case under protoc and under kiln, output byte equal; facts of the Context against facts of a file; services in edition 2023 and 2024 files. A missing compiler skips with a message, LINK_COMPARE_REQUIRE=1 fails; PROTOC and LINK_KILN name the programs |
+| Editions, lint | tests/editions.rs: the editions claim of a response; tests/lint.rs: the edition cases under kiln -D warnings (11.4) |
 
 No spans, no timestamps, sorted maps in every output; .gitattributes pins eol=lf for protos and goldens.
 
@@ -733,3 +735,40 @@ Targets build text with plain string writers split by section; no template engin
 | 10.5 | One lock per run covers all services of the run; per-service locks? | one lock per run; a project with several devices uses one lock per device protocol, selected by separate runs |
 | 10.6 | Runtime names (tpp_link_*, tpp::link, codec struct, tpp_link_publish_msg, tpp_link_reply_msg) | api.md decides; generated code follows |
 | 10.7 | A topic is written as a unary method returning google.protobuf.Empty | yes in v1, because link.yaml marks it with kind: topic and the proto stays plain; alternative: events as messages, proposal 0024, where a topic would not need a fake response type |
+
+## 11. Editions and compilers
+Checked on 2026-12-27 with protoc 37.0 and kiln v0.4.5 (built from the tag), 0.3.0, 0.2.0 and 0.1.0.
+
+### 11.1 Which editions
+Every response, an error one too, says supported_features = 3 (FEATURE_PROTO3_OPTIONAL and FEATURE_SUPPORTS_EDITIONS), minimum_edition = EDITION_PROTO2 (998) and maximum_edition = EDITION_2024 (1001). An error response without the claim made protoc print "has not been updated to support editions yet" in place of the real error; tests/editions.rs holds the claim and the golden case ed2023_error holds the real text. protoc 37.0 and kiln accept proto2, proto3, edition 2023 and edition 2024 files, with the service in the edition file as well (tests/compilers.rs writes such files).
+
+### 11.2 What each feature means for the generated code
+The plugin reads the descriptors, not kiln's IR, and resolves features itself: the defaults of the syntax or edition, then the file, then the field (an enum takes its own enum_type; the other features have no message target, so a message's features reach nothing but json_format, which is ignored). Neither protoc nor kiln resolves them in the request.
+
+| Feature or syntax | What the plugin does | Schema digest (5.4) | Largest size (section 8) |
+| --- | --- | --- | --- |
+| field_presence EXPLICIT (default of 2023 and 2024, proto2 optional, proto3 optional) | cardinality optional | yes | none |
+| field_presence IMPLICIT (proto3 default) | cardinality singular | yes | none |
+| field_presence LEGACY_REQUIRED (proto2 required) | cardinality singular and flag required | yes | none |
+| a message field, a oneof member | optional whatever the file says | yes | a oneof counts its largest member once |
+| enum_type CLOSED / OPEN | E line says closed or open; a closed enum needs explicit presence | yes | by the declared values, open or closed |
+| repeated_field_encoding EXPANDED / PACKED | flag expanded; proto2 repeated numbers are expanded | yes | one tag for each element, or one tag, one length and the elements |
+| message_encoding DELIMITED (group) | flag delimited; a map field never has it, whatever the file says: a map value is length prefixed | yes | a start and an end tag in place of the length prefix |
+| utf8_validation, json_format, enforce_naming_style | ignored | no | none |
+| symbol visibility (2024 local, export, default_symbol_visibility) | ignored: protoc and kiln refuse a use of a local message from another file, so the plugin never meets one | no | none |
+
+The digest follows the wire format and no more: a file in edition 2023 with the features of a proto3 file has the same ids, names digest, schema digest, link.lock and generated code as the proto3 file (the cases ed2023_equal and proto3_equal have equal golden trees, and a test compares them). Where a feature changes the wire format (presence, closed enums, DELIMITED, EXPANDED) the schema digest changes, so a peer that reads the field another way does not pass the handshake. A closed enum differs from an open one in the digest only: Link does not decode, the codec does.
+
+### 11.3 Compilers and the lowest kiln
+| Question | Answer |
+| --- | --- |
+| protoc | 37.0 runs every case, edition 2023 and 2024 included |
+| kiln | v0.4.5 passes every case. Lowest version: v0.1.0, the first tag, passes tests/compilers.rs (28 cases with protoc and kiln byte equal, facts of the Context equal to facts of a file, services in edition 2023 and 2024 files). kiln plugin test needs v0.2.0: v0.1.0 asks for a Go module |
+| What the plugin reads from kiln | the parameters (-C link.KEY=VALUE, joined with commas) and, with facts=context, the Context (field 536870911): its facts_format (field 4, kiln.facts.v1) and facts (field 5), from which the five method keys aip.method_class, aip.idempotent, aip.read_only, aip.resource and aip.summary. It does not read the IR, the files ranges or kiln_version |
+| Changes from 0.3.0 to v0.4.5 | none in name or shape of what is read. The facts gained aip.pagination (methods), aip.wire_required (fields) and aip.parents (resources), which are not read. The Context is the same in both |
+| Still as in 0.3.0 | a relative path in a parameter is not found by kiln plugin test (its working directory is a temporary one); kiln run directly opens it relative to its working directory |
+
+Under protoc nothing is attached, so facts=context is an error there; facts=PATH with a file made by kiln --emit=facts gives the same output as facts=context under kiln (tests/compilers.rs).
+
+### 11.4 Lint of the test protos
+The cases ed2023_* and proto3_equal pass kiln -D warnings with no rule turned off (tests/lint.rs). core::0191::proto-version asks every file for proto3; kiln leaves it out for a file that extends google.protobuf.FeatureSet, so each edition 2023 payload file defines a feature of its own (LampFeatures, unused) and the service sits in a proto3 file. kiln v0.4.5 does not compile such an extension in an edition 2024 file ("mismatched types", "unexpected message extension name"; protoc does), so ed2024_visibility and ed2024_features report that one rule, and tests/lint.rs names it. A service in an edition file cannot pass at all, so tests/compilers.rs writes those files at run time. The older cases test what the AIP rules refuse: Empty replies for topics, uint32 and fixed types (bounds), RPC names such as Set or Object (kotlin_names, kotlin_keyword), names kept in link.lock; making them pass would change what they test, and they are not linted.
