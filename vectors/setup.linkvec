@@ -257,6 +257,42 @@ macro open_f8
   state OPEN
 end
 
+macro estab_nb2
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010200
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010200
+  tx 12000001060300000000000204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_nb0
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010000
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010000
+  tx 12000001060000000000000204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sb
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
 case setup_before_receive_ready_not_open
   ref 5.4 step 3, 8.3: before the peer's SETUP is processed: NOT_OPEN
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -985,5 +1021,132 @@ case setup_timeout_and_peer_setup_same_time_unacked
   tx -
   deadline 10500
   count SESSIONS_LOST=1 SESSIONS_OPENED=0 NOT_ESTABLISHED=1 RETRANSMITS=2
+end
+
+case setup_names_no_digest_peer_shorter
+  ref 8.5, 9.3: no digest for k = 2: my SETUP has k = own n = 3, digest 0; NAMES_DIFFER
+  link names=3 schema=BCA9AFE5
+  run estab_nb2
+  rx 200000
+  rx 1200000106020064EEEF380204E5AFA9BC030101
+  got event NAMES_DIFFER
+  got event OPEN arg=0
+  state OPEN
+  tx 200000
+  tx -
+  publish ch=1 id=32 ack=0 payload=01 -> UNKNOWN_ID
+  tx -
+end
+
+case setup_names_no_digest_peer_empty
+  ref 9.3: m = 0 and no digest at all: k = 0, digest 0 (not k = own n); no event
+  link names=3 schema=BCA9AFE5
+  run estab_nb0
+  rx 200000
+  rx 12000001060000000000000204E5AFA9BC030101
+  got event OPEN arg=0
+  state OPEN
+  tx 200000
+  tx -
+  publish ch=1 id=32 ack=0 payload=01 -> UNKNOWN_ID
+  tx -
+end
+
+case setup_second_setup_in_established_no_refusal
+  ref 8.5, 8.6: a second SETUP answered UNSUPPORTED: no event, setup_timeout goes on (SETUP_TIMEOUT at 10000)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run estab_a
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  tx -
+  rx 120001010603007FBEBB140204E5AFA9BC030101
+  tx 200401
+  count REFUSED_UNSUPPORTED=1
+  tx -
+  state ESTABLISHED
+  now 1999
+  tx -
+  now 2000
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  now 5999
+  tx -
+  now 6000
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  now 9999
+  tx -
+  state ESTABLISHED
+  now 10000
+  got event SESSION_LOST arg=SETUP_TIMEOUT
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  deadline 10500
+  count SESSIONS_LOST=1 RETRANSMITS=2 SESSIONS_OPENED=0
+end
+
+case setup_ninth_busy_reports_nothing
+  ref 6.6, 8.5, 8.6: BUSY for the 9th send of my SETUP (12700): nothing reported; SETUP_TIMEOUT at 20000
+  link setup_timeout=20000 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run estab_sb
+  rx 200100
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 120001010603007FBEBB140204E5AFA9BC030101
+  rx 200101
+  tx -
+  now 299
+  tx -
+  now 300
+  tx 120002010603007FBEBB140204E5AFA9BC030101
+  rx 200102
+  tx -
+  now 699
+  tx -
+  now 700
+  tx 120003010603007FBEBB140204E5AFA9BC030101
+  rx 200103
+  tx -
+  now 1499
+  tx -
+  now 1500
+  tx 120004010603007FBEBB140204E5AFA9BC030101
+  rx 200104
+  tx -
+  now 3099
+  tx -
+  now 3100
+  tx 120005010603007FBEBB140204E5AFA9BC030101
+  rx 200105
+  tx -
+  now 6299
+  tx -
+  now 6300
+  tx 120006010603007FBEBB140204E5AFA9BC030101
+  rx 200106
+  tx -
+  now 9499
+  tx -
+  now 9500
+  tx 120007010603007FBEBB140204E5AFA9BC030101
+  rx 200107
+  tx -
+  now 12699
+  tx -
+  now 12700
+  tx 120008010603007FBEBB140204E5AFA9BC030101
+  rx 200108
+  tx -
+  now 19999
+  tx -
+  state ESTABLISHED
+  now 20000
+  got event SESSION_LOST arg=SETUP_TIMEOUT
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  deadline 20500
+  count SESSIONS_LOST=1 RETRANSMITS=0 SESSIONS_OPENED=0
 end
 

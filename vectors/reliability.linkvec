@@ -259,6 +259,40 @@ macro open_a_names3_nonce287454105
   state OPEN
 end
 
+macro open_a_ack_timeout5000_names3_reliable0_retries3
+  up 11223344
+  tx 00114433221100000000F400000408000300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104000300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408000300
+  rx 0111D4C3B2A144332211F400000104000300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_a_ack_timeout1500_names3_retries4
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case ack_progress_receive_fw1
   ref 6.2: window 1: a progress ACK after every 1 accepted fragment(s), none for the last
   link frag_window=1 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -2145,5 +2179,99 @@ case close_in_established_queues_close
   tx -
   count PACKETS_IN=2 PACKETS_OUT=4 RETRANSMITS=0
   count SESSIONS_OPENED=0 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_configured_above_cap_progress
+  ref 6.4, 6.5: ack_timeout 5000 is above the cap 3200: it does not shrink; 3 retransmissions
+  link ack_timeout=5000 retries=3 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run open_a_ack_timeout5000_names3_reliable0_retries3
+  nonce 11223355
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 5000
+  now 5000
+  tx 1210002001
+  count RETRANSMITS=1
+  tx -
+  deadline 10000
+  now 10000
+  tx 1210002001
+  count RETRANSMITS=2
+  tx -
+  deadline 15000
+  now 15000
+  tx 1210002001
+  count RETRANSMITS=3
+  tx -
+  deadline 20000
+  now 20000
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count RETRANSMITS=3 SESSIONS_LOST=1
+  tx 00115533221100000000F400000408000300
+  tx -
+  deadline 20500
+  count PACKETS_IN=4 PACKETS_OUT=9 RETRANSMITS=3
+  count SESSIONS_OPENED=1 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_configured_reliable_cap_8000
+  ref 6.4, 6.5: both RELIABLE, ack_timeout 1500: 1500, 3000, 6000, then the cap 8000 (not 3200)
+  link ack_timeout=1500 retries=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_ack_timeout1500_names3_retries4
+  nonce 11223355
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 1500
+  now 1500
+  tx 1210002001
+  count RETRANSMITS=1
+  tx -
+  deadline 4500
+  now 4500
+  tx 1210002001
+  count RETRANSMITS=2
+  tx -
+  deadline 10500
+  now 10500
+  tx 1210002001
+  count RETRANSMITS=3
+  tx -
+  deadline 18500
+  now 18500
+  tx 1210002001
+  count RETRANSMITS=4
+  tx -
+  deadline 26500
+  now 26500
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count RETRANSMITS=4 SESSIONS_LOST=1
+  tx 00115533221100000000F400000408010300
+  tx -
+  deadline 27000
+  count PACKETS_IN=4 PACKETS_OUT=10 RETRANSMITS=4
+  count SESSIONS_OPENED=1 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case ack63_final_before_first_packet_taken
+  ref 6.3: a final ACK for a message with no packet taken yet: UNSOLICITED_ACK; the real ACK completes it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  rx 201000
+  count UNSOLICITED_ACK=1
+  tx 1210002001
+  deadline 2000
+  tx -
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

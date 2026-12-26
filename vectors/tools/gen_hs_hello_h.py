@@ -67,7 +67,29 @@ def restarts(v):
             r.tx(r.hello_me(0, 0)), "deadline 1500", "state HELLO"])
 
 
+def pending(v):
+    """8.2: a HELLO that only the stray rule asked for leaves the repeat timer and its deadline as they are (also while pending)."""
+    p = L.pa("a")
+    h0, stray = p.hello_me(0, 0), L.P.data(1, L.P.PUBLISH, 0, L.PUB + b"\x01", True)
+    v.case("hs_stray_hello_leaves_repeat_deadline", "8.2, 6.5: a stray at 300 makes a HELLO pending: the deadline stays 600, "
+           "before and after its tx", p,
+           [L.up(p.nonce), "now 100", p.tx(h0), "deadline 600", "now 300", p.rx(stray), count(NOT_ESTABLISHED=1), "deadline 600",
+            p.tx(h0), "tx -", "deadline 600", "now 599", "tx -", "now 600", p.tx(h0), "tx -", "deadline 1600", "state HELLO"])
+
+
+def held_peer_nonce(v):
+    """8.1: the peer nonce 'last seen' is the one the core holds: a new state HELLO holds none, so the old one is no reason to correct."""
+    p = L.pa("a")
+    nb = p.pr["nonce"]
+    q, r = L.renew(p, L.NEW[0]), L.renew(p, nb)
+    v.case("hs_nonce_replaced_in_hello_old_peer_nonce_used", "8.1, 8.2 step 1: after a loss the state HELLO holds no peer nonce: "
+           "the source gives the old one and it is used", p,
+           [L.nonce(L.NEW[0]), L.nonce(nb), v.run(p, "open"), "now 1000", p.rx(L.CLOSE), L.lost("CLOSE_RECEIVED"),
+            "state HELLO", q.tx(q.hello_me(0, 0)), q.rx(q.hello_me(0, 0)), count(BAD_HELLO=1), "tx -", "deadline 1500",
+            "now 1500", r.tx(r.hello_me(0, 0)), "deadline 2500", "state HELLO"])
+
+
 def extra(v):
     """All cases of this part."""
-    for f in (forgotten, restarts):
+    for f in (forgotten, restarts, pending, held_peer_nonce):
         f(v)

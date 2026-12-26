@@ -486,7 +486,7 @@ The six rules:
    reply and ping, which run no timers; the other entry points (receive, tick, poll_send, set_mtu, deinit, transport_up, transport_down,
    close) return BAD_STATE. When the completions and
    SESSION_LOST are reported, the state has already changed (HELLO or CLOSED): a publish, call or ping made from such a callback is refused
-   with NOT_OPEN. The order at every entry point: (1) the handle checks and TPP_LINK_E_BAD_STATE (dead handle, or inside a callback for the entry points that are not allowed there); (2) the due timers run; (3) the arguments are checked, and an INVALID_ARGUMENT leaves everything else unchanged. The order of local rejections of publish and call in spec.md section 6.7 is kept: it is what step (3) and the later steps do. One link has one owner thread; no locking.
+   with NOT_OPEN. The order at every entry point: (1) the handle checks and TPP_LINK_E_BAD_STATE (dead handle, or inside a callback for the entry points that are not allowed there); (2) the due timers run; (3) the arguments are checked, and an INVALID_ARGUMENT leaves everything else unchanged. For tpp_link_get_peer_info and tpp_link_get_counters, which run no timers, the dead-handle check (BAD_STATE) also comes before the check of the out pointer (INVALID_ARGUMENT). The order of local rejections of publish and call in spec.md section 6.7 is kept: it is what step (3) and the later steps do. One link has one owner thread; no locking.
 6. Every length read from the wire is checked before use (list below). A bad value drops the packet or answers it with a
    status, and raises a counter. It never causes a write outside a buffer, an allocation, or a loop longer than the packet.
 
@@ -635,7 +635,7 @@ A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair.
 | boundaries | Units arrive whole or not at all. If false, Link adds the stream frame. |
 | integrity | Corrupt units are not delivered. If false (or ordered is false), Link adds the CRC trailer. |
 | ordered | Never delivers a unit after one sent later. |
-| reliable | While connected, every unit arrives; a binding that sets it never loses a taken unit (see send). If false on either side, Link adds progress ACKs and the fragment window. |
+| reliable | While connected, every unit arrives; a binding that sets it never loses a taken unit (see send). The RELIABLE bit of HELLO is reliable AND ordered (spec.md section 3.4); if it is clear on either side, Link adds progress ACKs and the fragment window. |
 | connected | Has the events up and down; nothing is sent on the wire for it. |
 | send(unit) | Hand over one unit: OK, WOULD_BLOCK (the stack refused it) or a negative error. A unit that poll_send returned is taken (spec.md section 1): the driver keeps a unit its stack refuses and sends it later, before it asks the core for another (spec.md section 4.1). |
 | receive | Pass units (or stream chunks) to tpp_link_receive. |

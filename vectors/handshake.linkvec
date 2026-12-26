@@ -1845,3 +1845,47 @@ case hs_nonce_own_nonce_in_hello_zero
   state HELLO
 end
 
+case hs_stray_hello_leaves_repeat_deadline
+  ref 8.2, 6.5: a stray at 300 makes a HELLO pending: the deadline stays 600, before and after its tx
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  now 100
+  tx 00114433221100000000F400000408010300
+  deadline 600
+  now 300
+  rx 1210002001
+  count NOT_ESTABLISHED=1
+  deadline 600
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 600
+  now 599
+  tx -
+  now 600
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1600
+  state HELLO
+end
+
+case hs_nonce_replaced_in_hello_old_peer_nonce_used
+  ref 8.1, 8.2 step 1: after a loss the state HELLO holds no peer nonce: the source gives the old one and it is used
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  nonce A1B2C3D4
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  rx 001101AA665500000000F400000408010300
+  count BAD_HELLO=1
+  tx -
+  deadline 1500
+  now 1500
+  tx 0011D4C3B2A100000000F400000408010300
+  deadline 2500
+  state HELLO
+end
+
