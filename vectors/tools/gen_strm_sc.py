@@ -36,11 +36,21 @@ class Sc:
         """v: the Vec; p: the link under test; call: the call_id; dl: the deadline of the REQUEST in ms."""
         self.v, self.p, self.call, self.dl, self.size = v, p, call, dl, size
         self.caller = p.role == "A"
-        self.seq, self.steps, self.flag = {"c": 0, "e": 0}, [], False
+        self.seq, self.steps, self.g = {"c": 0, "e": 0}, [], {"flag": False}   # g is shared by the calls of one link
         self.snd, self.rcv = S.Sender(p.pr["stream_window"]), S.Receiver(p.cfg["stream_window"])
         self.k_out, self.k_in = (S.ITEM, S.RITEM) if self.caller else (S.RITEM, S.ITEM)
         self.k_gout, self.k_gin = (S.RGRANT, S.GRANT) if self.caller else (S.GRANT, S.RGRANT)
         self.side = "caller" if self.caller else "callee"
+
+    @property
+    def flag(self):
+        """The CAN_SEND flag of 6.7: set by a send that returned WOULD_BLOCK, cleared by the event."""
+        return self.g["flag"]
+
+    @flag.setter
+    def flag(self, value):
+        """Set or clear the flag."""
+        self.g["flag"] = value
 
     def o(self, *steps):
         """Append steps (nested lists allowed)."""
@@ -89,6 +99,10 @@ class Sc:
     def open(self, pl=b"", acked=True):
         """To OPEN, then the REQUEST (caller: call, taken, acknowledged; callee: received, delivered, answered)."""
         self.o(self.v.run(self.p, "open", not self.caller))
+        return self.start(pl, acked)
+
+    def start(self, pl=b"", acked=True):
+        """The REQUEST of this call (the link is OPEN)."""
         r = self.m(P.REQUEST, pl)
         if self.caller:
             self.o("call ch=%d id=%d deadline=%d payload=%s -> OK call=%d" % (CH, IDENT, self.dl, hx(pl), self.call))

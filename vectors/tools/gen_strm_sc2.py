@@ -1,0 +1,36 @@
+"""Sx, Sc with several calls on one link, the grant built when taken and the BUSY schedule of spec 6.6 (for streaming)."""
+
+from gen_strm_sc import Sc
+
+DELAYS = [100, 200, 400, 800, 1600, 3200, 3200, 3200]   # 6.6: the delay before each of the 8 resends, from the BUSY ACK
+
+
+class Sx(Sc):
+    """A call of a link that has more calls; they share the steps, the sequence numbers and the CAN_SEND flag."""
+
+    def sibling(self, call, dl=None):
+        """Another call of the same link and channel (same Vec, steps, seq and flag)."""
+        t = Sx(self.v, self.p, call, dl or self.dl, self.size)
+        t.steps, t.seq, t.g = self.steps, self.seq, self.g
+        return t
+
+    def blocked(self, step):
+        """A send step whose result is WOULD_BLOCK (in the text of the step): the CAN_SEND flag is set (6.7); nothing is sent."""
+        self.o(step, "tx -")
+        self.flag = True
+
+    def take_now(self):
+        """The limit of a grant built now (7.7 rule 4): the current limit; granted becomes that value."""
+        self.rcv.granted, self.rcv.pending = self.rcv.limit(), False
+        return self.rcv.granted
+
+    def busy_schedule(self, first, make, sends=9, t=0):
+        """The first message was taken at t: the peer answers BUSY, after 100, 200, 400 ... ms (6.6) make() builds it again
+        (a new seq) and it is taken; so on until the message has been sent 'sends' times. Returns (last Msg, its time)."""
+        m = first
+        for delay in DELAYS[:sends - 1]:
+            self.acked(m, 1)
+            self.o("now %d" % (t + delay - 1), "tx -", "now %d" % (t + delay))
+            t += delay
+            m = self.tx(make())
+        return m, t

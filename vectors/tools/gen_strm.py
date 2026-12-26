@@ -9,8 +9,10 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import gen_strm_busy  # noqa: E402
 import gen_strm_credit  # noqa: E402
 import gen_strm_credit2  # noqa: E402
+import gen_strm_entry  # noqa: E402
 import gen_strm_lib  # noqa: E402
 import gen_strm_long  # noqa: E402
 import gen_strm_shape  # noqa: E402
@@ -22,7 +24,10 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_shape.shapes, gen_strm_credit.at_limit, gen_strm_credit.no_credit_needed, gen_strm_credit.threshold,
           gen_strm_credit.consume_many, gen_strm_credit2.replaced, gen_strm_credit2.ignored, gen_strm_credit2.outside_window,
           gen_strm_credit2.consume_ended, gen_strm_credit2.consume_arguments,
-          gen_strm_long.received, gen_strm_long.sent]
+          gen_strm_long.received, gen_strm_long.sent, gen_strm_entry.end_behind, gen_strm_entry.can_send_hint,
+          gen_strm_entry.grant_before_end, gen_strm_entry.cancel_grant_end, gen_strm_entry.callee_grant_waits,
+          gen_strm_entry.grant_replaced_behind_item, gen_strm_entry.grant_behind_request,
+          gen_strm_busy.resend_item, gen_strm_busy.resend_end, gen_strm_busy.resend_grant, gen_strm_busy.ninth]
 
 
 def build():

@@ -7875,3 +7875,771 @@ case long_send_callee
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=74 CALLS_EXPIRED=0
 end
 
+case end_behind_item_in_flight
+  ref 7.7: the END reserves the position behind the ITEM in flight and goes at its final ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  end call=1 -> OK
+  tx -
+  rx 203001
+  tx 1235020100
+  rx 203002
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case end_behind_item_queued
+  ref 7.7: ITEM accepted and END accepted before any tx: the ITEM first, the END is never ahead of it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  end call=1 -> OK
+  tx 123401010001
+  tx -
+  rx 203001
+  tx 1235020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case end_takes_free_position
+  ref 6.7, 7.7: an END that waits holds the position: WOULD_BLOCK; ITEM or second END: INVALID_ARGUMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  item call=1 payload=01 -> INVALID_ARGUMENT
+  end call=1 -> INVALID_ARGUMENT
+  call ch=3 id=34 deadline=5000 payload=- -> WOULD_BLOCK
+  tx -
+  tx 1235010100
+  rx 203001
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case end_can_send_is_a_hint
+  ref 6.7, 7.7: CAN_SEND at the ITEM's ACK, the END holds the position: WOULD_BLOCK again; CAN_SEND at the END's
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  end call=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  rx 203001
+  got event CAN_SEND
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  tx 1235020100
+  rx 203002
+  got event CAN_SEND
+  publish ch=3 id=32 ack=1 payload=01 -> OK
+  tx 1230032001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case order_grant_then_end_end_first
+  ref 5.5, 7.7: ITEM in flight, END and a pending RGRANT wait: the RGRANT, then the END
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  item call=1 payload=02 -> OK
+  tx 123401010002
+  end call=1 -> OK
+  consume side=caller call=1 n=1 -> OK
+  tx -
+  rx 203001
+  tx 123802010003
+  rx 203002
+  tx 1235030100
+  rx 203003
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case order_grant_then_end_consume_first
+  ref 5.5, 7.7: ITEM in flight, END and a pending RGRANT wait: the RGRANT, then the END
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  item call=1 payload=02 -> OK
+  tx 123401010002
+  consume side=caller call=1 n=1 -> OK
+  end call=1 -> OK
+  tx -
+  rx 203001
+  tx 123802010003
+  rx 203002
+  tx 1235030100
+  rx 203003
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case order_cancel_grant_end
+  ref 5.5: waiting on channel 3: the CANCEL of call 1, the RGRANT of call 2, the END of call 3, in that order
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=2
+  tx 1231012202008827
+  rx 203001
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=3
+  tx 1231022203008827
+  rx 203002
+  rx 123600020001
+  got ritem call=2 payload=01
+  tx 203000
+  item call=3 payload=02 -> OK
+  tx 123403030002
+  end call=3 -> OK
+  consume side=caller call=2 n=1 -> OK
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx -
+  rx 203003
+  tx 1233040100
+  rx 203004
+  tx 123805020003
+  rx 203005
+  tx 1235060300
+  rx 203006
+  tx -
+  state OPEN
+  count PACKETS_IN=12 PACKETS_OUT=12 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case callee_grant_waits_behind_ritem
+  ref 7.7, 14.5: GRANT behind the RITEM in flight; reply() is WOULD_BLOCK until it is acknowledged
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  ritem call=1 payload=02 -> OK
+  tx 123600010002
+  consume side=callee call=1 n=1 -> OK
+  reply call=1 status=0 payload=- -> WOULD_BLOCK
+  tx -
+  rx 203000
+  got event CAN_SEND
+  tx 123701010003
+  reply call=1 status=0 payload=- -> WOULD_BLOCK
+  tx -
+  rx 203001
+  got event CAN_SEND
+  reply call=1 status=0 payload=- -> OK
+  tx 123202010000
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case grant_waits_replaced_behind_item
+  ref 7.7 rule 4: two consumes behind an ITEM in flight: one RGRANT, limit 4, at the ITEM's ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010000
+  got ritem call=1 payload=00
+  tx 203000
+  rx 123601010001
+  got ritem call=1 payload=01
+  tx 203001
+  item call=1 payload=09 -> OK
+  tx 123401010009
+  consume side=caller call=1 n=1 -> OK
+  consume side=caller call=1 n=1 -> OK
+  tx -
+  rx 203001
+  tx 123802010004
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case grant_waits_behind_request
+  ref 7.4, 7.7: RITEM delivered in Issued; the RGRANT waits for the REQUEST's final ACK OK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx -
+  rx 203000
+  tx 123801010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_resend_item_caller
+  ref 6.6, 7.7: caller: ITEM answered BUSY: after 100 ms the same item, the next seq; the channel blocks
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203102
+  item call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 123403010002
+  rx 203003
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case busy_resend_item_callee
+  ref 6.6, 7.7: callee: ITEM answered BUSY: after 100 ms the same item, the next seq; the channel blocks
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203101
+  ritem call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 123602010002
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case busy_resend_end
+  ref 6.6, 7.7: END answered BUSY: sent again after 100 ms, seq 3; the position is held meanwhile
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203101
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 1235020100
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case busy_resend_grant_same_limit_caller
+  ref 6.6, 7.7: caller: grant answered BUSY, none more: sent again with limit 3
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010000
+  got ritem call=1 payload=00
+  tx 203000
+  rx 123601010001
+  got ritem call=1 payload=01
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010003
+  rx 203101
+  now 50
+  now 99
+  tx -
+  now 100
+  tx 123802010003
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_resend_grant_newer_limit_caller
+  ref 6.6, 7.7: caller: grant answered BUSY, 1 more taken: sent again with limit 4
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010000
+  got ritem call=1 payload=00
+  tx 203000
+  rx 123601010001
+  got ritem call=1 payload=01
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010003
+  rx 203101
+  now 50
+  consume side=caller call=1 n=1 -> OK
+  now 99
+  tx -
+  now 100
+  tx 123802010004
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_resend_grant_same_limit_callee
+  ref 6.6, 7.7: callee: grant answered BUSY, none more: sent again with limit 3
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010000
+  got item call=1 payload=00
+  tx 203001
+  rx 123402010001
+  got item call=1 payload=01
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010003
+  rx 203100
+  now 50
+  now 99
+  tx -
+  now 100
+  tx 123701010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_resend_grant_newer_limit_callee
+  ref 6.6, 7.7: callee: grant answered BUSY, 1 more taken: sent again with limit 4
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010000
+  got item call=1 payload=00
+  tx 203001
+  rx 123402010001
+  got item call=1 payload=01
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010003
+  rx 203100
+  now 50
+  consume side=callee call=1 n=1 -> OK
+  now 99
+  tx -
+  now 100
+  tx 123701010004
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_ninth_item_caller
+  ref 6.6, 14.4: the 9th ITEM answered BUSY: RESOURCE_EXHAUSTED, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=100000 payload=- -> OK call=1
+  tx 123100220100A08D06
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203101
+  now 99
+  tx -
+  now 100
+  tx 123402010001
+  rx 203102
+  now 299
+  tx -
+  now 300
+  tx 123403010001
+  rx 203103
+  now 699
+  tx -
+  now 700
+  tx 123404010001
+  rx 203104
+  now 1499
+  tx -
+  now 1500
+  tx 123405010001
+  rx 203105
+  now 3099
+  tx -
+  now 3100
+  tx 123406010001
+  rx 203106
+  now 6299
+  tx -
+  now 6300
+  tx 123407010001
+  rx 203107
+  now 9499
+  tx -
+  now 9500
+  tx 123408010001
+  rx 203108
+  now 12699
+  tx -
+  now 12700
+  tx 123409010001
+  rx 203109
+  got result call=1 status=8 payload=-
+  tx 12330A0100
+  rx 20300A
+  tx -
+  state OPEN
+  count PACKETS_IN=15 PACKETS_OUT=15 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_ninth_end_caller
+  ref 6.6, 14.4: the 9th END answered BUSY: RESOURCE_EXHAUSTED, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=100000 payload=- -> OK call=1
+  tx 123100220100A08D06
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203101
+  now 99
+  tx -
+  now 100
+  tx 1235020100
+  rx 203102
+  now 299
+  tx -
+  now 300
+  tx 1235030100
+  rx 203103
+  now 699
+  tx -
+  now 700
+  tx 1235040100
+  rx 203104
+  now 1499
+  tx -
+  now 1500
+  tx 1235050100
+  rx 203105
+  now 3099
+  tx -
+  now 3100
+  tx 1235060100
+  rx 203106
+  now 6299
+  tx -
+  now 6300
+  tx 1235070100
+  rx 203107
+  now 9499
+  tx -
+  now 9500
+  tx 1235080100
+  rx 203108
+  now 12699
+  tx -
+  now 12700
+  tx 1235090100
+  rx 203109
+  got result call=1 status=8 payload=-
+  tx 12330A0100
+  rx 20300A
+  tx -
+  state OPEN
+  count PACKETS_IN=15 PACKETS_OUT=15 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_ninth_rgrant_caller
+  ref 6.6, 14.4: the 9th RGRANT answered BUSY: RESOURCE_EXHAUSTED, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=100000 payload=- -> OK call=1
+  tx 123100220100A08D06
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010003
+  rx 203101
+  now 99
+  tx -
+  now 100
+  tx 123802010003
+  rx 203102
+  now 299
+  tx -
+  now 300
+  tx 123803010003
+  rx 203103
+  now 699
+  tx -
+  now 700
+  tx 123804010003
+  rx 203104
+  now 1499
+  tx -
+  now 1500
+  tx 123805010003
+  rx 203105
+  now 3099
+  tx -
+  now 3100
+  tx 123806010003
+  rx 203106
+  now 6299
+  tx -
+  now 6300
+  tx 123807010003
+  rx 203107
+  now 9499
+  tx -
+  now 9500
+  tx 123808010003
+  rx 203108
+  now 12699
+  tx -
+  now 12700
+  tx 123809010003
+  rx 203109
+  got result call=1 status=8 payload=-
+  tx 12330A0100
+  rx 20300A
+  tx -
+  state OPEN
+  count PACKETS_IN=17 PACKETS_OUT=17 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_ninth_ritem_callee
+  ref 6.6, 14.5: the 9th RITEM answered BUSY: STREAM_FAILED, then reply() carries the status
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 123100220100A08D06
+  got request ch=3 id=34 call=1 deadline=100000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203100
+  now 99
+  tx -
+  now 100
+  tx 123601010001
+  rx 203101
+  now 299
+  tx -
+  now 300
+  tx 123602010001
+  rx 203102
+  now 699
+  tx -
+  now 700
+  tx 123603010001
+  rx 203103
+  now 1499
+  tx -
+  now 1500
+  tx 123604010001
+  rx 203104
+  now 3099
+  tx -
+  now 3100
+  tx 123605010001
+  rx 203105
+  now 6299
+  tx -
+  now 6300
+  tx 123606010001
+  rx 203106
+  now 9499
+  tx -
+  now 9500
+  tx 123607010001
+  rx 203107
+  now 12699
+  tx -
+  now 12700
+  tx 123608010001
+  rx 203108
+  got event STREAM_FAILED arg=1 status=8
+  tx -
+  reply call=1 status=8 payload=- -> OK
+  tx 123209010008
+  rx 203009
+  tx -
+  state OPEN
+  count PACKETS_IN=15 PACKETS_OUT=15 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case busy_ninth_grant_callee
+  ref 6.6, 14.5: the 9th GRANT answered BUSY: STREAM_FAILED, then reply() carries the status
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 123100220100A08D06
+  got request ch=3 id=34 call=1 deadline=100000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010003
+  rx 203100
+  now 99
+  tx -
+  now 100
+  tx 123701010003
+  rx 203101
+  now 299
+  tx -
+  now 300
+  tx 123702010003
+  rx 203102
+  now 699
+  tx -
+  now 700
+  tx 123703010003
+  rx 203103
+  now 1499
+  tx -
+  now 1500
+  tx 123704010003
+  rx 203104
+  now 3099
+  tx -
+  now 3100
+  tx 123705010003
+  rx 203105
+  now 6299
+  tx -
+  now 6300
+  tx 123706010003
+  rx 203106
+  now 9499
+  tx -
+  now 9500
+  tx 123707010003
+  rx 203107
+  now 12699
+  tx -
+  now 12700
+  tx 123708010003
+  rx 203108
+  got event STREAM_FAILED arg=1 status=8
+  tx -
+  reply call=1 status=8 payload=- -> OK
+  tx 123209010008
+  rx 203009
+  tx -
+  state OPEN
+  count PACKETS_IN=17 PACKETS_OUT=17 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
