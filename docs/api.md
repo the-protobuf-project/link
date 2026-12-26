@@ -878,7 +878,7 @@ Adding a transport:
 1. Decide the six facts from the medium's own documentation. When unsure, claim less.
 2. Write send, receive, up, down and, where the unit size can change, the mtu report: about a screen of code; keep a
    unit the stack refuses. The core and the spec do not change.
-3. Device code goes in src/tpp/link/transports/<name>/ as its own build target; host-only code goes outside src/.
+3. Add it as link/drivers/<name>/ of the runtime repository, its own build target.
    Nothing is linked unless the application picks it.
 4. Add a binding row to spec.md section 4, Transports (facts, framing, mtu rule, service ids or topic layout).
 5. Run the conformance vectors over it with the memory pair and the bad link (they take the facts as settings),
@@ -940,9 +940,9 @@ Paths are relative to the root of each repository: runtime-go and runtime-rs, bo
 
 | Existing (Go / Rust) | Link | Deliberate difference, and why |
 |---|---|---|
-| Contract at the module root: streams/streams.go (Streams, Publisher, Subscriber, Manager) / streams/src/core/contract.rs | src/tpp/link.h and spec.md | The contract is a C header, the one thing every language binds to. Another language reads spec.md and the vectors instead of a trait. |
-| Shared logic once: streams/core/ (envelope.go, headers.go, subject.go) / streams/src/provider/ | src/tpp/link/core/ (packet, fragments, session, calls) | Same idea. "core" means shared logic in Go and the contract in Rust; Link keeps the contract in link.h and the logic in core/. |
-| One directory per backend: streams/mqtt/, streams/kafka/ / streams/src/drivers/mqtt/ | src/tpp/link/transports/<name>/ | A transport is a few functions, not a client library. |
+| Contract at the module root: streams/streams.go (Streams, Publisher, Subscriber, Manager) / streams/src/core/contract.rs | link/include/tpp/link.h and spec.md | The contract is a C header, the one thing every language binds to. Another language reads spec.md and the vectors instead of a trait. |
+| Shared logic once: streams/core/ (envelope.go, headers.go, subject.go) / streams/src/provider/ | link/src/tpp/link/core/ (packet, fragments, session, calls) | Same idea. "core" means shared logic in Go and the contract in Rust; Link keeps the contract in link.h and the logic in core/. |
+| One directory per backend: streams/mqtt/, streams/kafka/ / streams/src/drivers/mqtt/ | link/drivers/<name>/ | A transport is a few functions, not a client library. |
 | The caller owns the client: streams/redis/redis.go Use(rdb) / streams/src/drivers/README.md, "Ownership" | The caller owns transport, memory and clock | Link goes further: it owns no memory, time or thread either. |
 | Pay for what you pick: one Go package per backend / Cargo features in streams/Cargo.toml, default = [] | One build target per transport, no default | Same rule. On a device it is also a size rule. |
 | Honest capabilities: streams/capabilities.go (Durable, Capability, Require), ErrUnsupported in streams/streams.go / StreamError::Unsupported in streams/src/error.rs | The six transport facts, UNSUPPORTED, WOULD_BLOCK | A missing fact is turned on by Link or reported; a full queue is an error, not a hidden buffer. |

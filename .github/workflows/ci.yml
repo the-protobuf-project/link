@@ -1,5 +1,5 @@
 # CI of the link repository: Bazel tests, the 200-line limit, the vector checks, actionlint and kiln lint.
-# No remote exists yet: workflows are linted locally with actionlint only.
+# The plugin job checks out runtime-cpp too; while that repository is private, the job needs a token that can read it.
 name: CI
 
 on:
@@ -61,7 +61,7 @@ jobs:
       cancel-in-progress: true
     env:
       RUST_VERSION: "1.100.1"
-      # The e2e test reads the runtime from here (default: an absolute path of one machine).
+      # The e2e test reads the runtime from here (default: the checkout beside link).
       LINK_RUNTIME_CPP: ${{ github.workspace }}/runtime-cpp
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     defaults:
@@ -72,7 +72,6 @@ jobs:
         with:
           path: link
       # The e2e test runs "git archive HEAD" of the runtime, laid out beside link like in runtime-cpp's host-tests.
-      # PLACEHOLDER slug, to confirm: the-protobuf-project/runtime-cpp (same convention as host-tests.yml there).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: the-protobuf-project/runtime-cpp

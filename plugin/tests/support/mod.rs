@@ -30,12 +30,12 @@ pub fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
 }
 
-/// Extracts `src` of the runtime checkout (LINK_RUNTIME_CPP) at HEAD into work/runtime and returns that directory.
+/// Extracts link/include and link/src of the runtime checkout (LINK_RUNTIME_CPP, else ../../runtime-cpp) at HEAD, merged,
+/// into work/runtime/src and returns work/runtime.
 /// Without the checkout the test `name` panics, or, with LINK_E2E_SKIP=1, prints "SKIPPED" and this returns None.
 pub fn runtime_snapshot(name: &str, work: &Path) -> Option<PathBuf> {
-    let runtime = PathBuf::from(
-        env::var("LINK_RUNTIME_CPP").unwrap_or("/Users/srikanthkandarp/Projects/personal/the-protobuf-project/embedded/runtime-cpp".into()),
-    );
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../runtime-cpp");
+    let runtime = PathBuf::from(env::var("LINK_RUNTIME_CPP").unwrap_or(beside.into()));
     if !runtime.join(".git").exists() {
         let why =
             format!("the runtime checkout {} is not a git checkout; set LINK_RUNTIME_CPP to the runtime-cpp checkout", runtime.display());
@@ -47,7 +47,9 @@ pub fn runtime_snapshot(name: &str, work: &Path) -> Option<PathBuf> {
     }
     // The snapshot has BUILD files, so it lives outside the workspace.
     let snap = work.join("runtime");
-    fs::create_dir_all(&snap).unwrap();
-    sh(work, "sh", &s(&["-c", &format!("git -C {} archive HEAD src | tar -x -C {}", runtime.display(), snap.display())]));
+    let src = snap.join("src");
+    fs::create_dir_all(&src).unwrap();
+    let archive = format!("git -C '{}' archive HEAD link/include link/src", runtime.display());
+    sh(work, "sh", &s(&["-c", &format!("{archive} | tar -x --strip-components=2 -C '{}'", src.display())]));
     Some(snap)
 }

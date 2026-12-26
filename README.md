@@ -1,35 +1,85 @@
 # link
 
-Specification repository for the link protocol. It will hold `docs/spec.md`,
-the protos, test vectors, a conformance runner and a protoc plugin under
-`plugin/`. It holds no runtime code: runtimes live in their own repositories.
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Status: skeleton.** Only the Bazel and CI scaffolding exists. The module
-name (`tpp_link`) is provisional, and `vectors/placeholder.txt` is a stand-in.
+**One small message link between a device and anything else, over whatever wire they share.**
 
-## Checks
+Describe the messages and calls in a `.proto`. The plugin writes typed code for
+the device and for the phone or server, and Link carries it over UDP, a serial
+line or Bluetooth. Link never looks inside a payload, and it adds only what the
+transport is missing: framing, a checksum, order, or retries.
 
-```console
-$ bazelisk test //...              # line limit, buildifier format, doc comments
-$ tools/check_line_count.sh        # the line limit alone, as CI runs it
+<img src="docs/assets/pipeline.svg" alt="A .proto goes through protoc-gen-link into typed code for C, C++ or Kotlin, and link carries its messages over UDP, serial or Bluetooth.">
+
+A `.proto` becomes typed C, C++ or Kotlin, and one link carries it over any of
+the transports.
+
+This repository is the source of truth: the specification, the test vectors every
+runtime must pass, and the plugin. The code that runs is in the runtimes.
+
+> **Status: draft, version 1.** Nothing is released, names can still change, and
+> nothing has run on a real board or phone yet.
+
+## What is here
+
+| Path | What it is |
+| --- | --- |
+| [`docs/spec.md`](docs/spec.md) | The wire protocol. Enough on its own to write a runtime. |
+| [`docs/api.md`](docs/api.md) | The C, C++ and Kotlin APIs, and how to add a transport. |
+| [`docs/generator.md`](docs/generator.md) | How `protoc-gen-link` maps a service to ids, channels and code. |
+| [`docs/vectors.md`](docs/vectors.md), [`vectors/`](vectors) | The test vectors and their format. |
+| [`docs/interop.md`](docs/interop.md) | The test that runs two runtimes against each other. |
+| [`plugin/`](plugin) | `protoc-gen-link`, in Rust. |
+
+| Runtime | Transports |
+| --- | --- |
+| [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) (C and C++) | UDP, serial, in-memory |
+| [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) (Kotlin, Android) | UDP, Bluetooth |
+
+## Get it
+
+The runtimes' tests look for this repository beside them, so clone them side by side:
+
+```sh
+mkdir embedded && cd embedded
+git clone https://github.com/the-protobuf-project/link.git
+git clone https://github.com/the-protobuf-project/runtime-cpp.git
+git clone https://github.com/the-protobuf-project/runtime-kotlin.git
 ```
 
-What `bazelisk test //...` covers here, and what it does not:
+## Generate code
 
-| Check | `bazel test //...` | cargo job in CI |
-| --- | --- | --- |
-| Vector lint, generator check (`gen_all.py --check`), line counts | yes | no (separate CI jobs run the same scripts) |
-| Plugin `cargo fmt`, `clippy`, unit, golden and end-to-end tests, `cargo doc` | no | yes (job `plugin`) |
+You need a Rust toolchain and `protoc`. The plugin has no other dependencies.
 
-The plugin has no Bazel target: rules_rust would download a Rust toolchain, which is not allowed on this machine now.
-The end-to-end test needs the runtime checkout (`LINK_RUNTIME_CPP`) and skips without it; the job fails if it is absent.
-To bring the plugin under Bazel later: add `rules_rust` from the Bazel Central Registry, a `rust_binary` and
-`rust_library` over `plugin/src`, a `rust_test` per test file with `tests/cases` as `data` (see plugin/README.md).
+```sh
+cd link/plugin
+cargo build --release
+protoc --plugin=protoc-gen-link=target/release/protoc-gen-link \
+       -I proto --link_out=gen --link_opt=target=c+cpp,config=link.yaml,lock=link.lock \
+       proto/acme/thermo/v1/thermo.proto
+```
 
-Hand-written source, Starlark, shell and workflow files have at most 200
-lines; every public Starlark name has a doc comment. Bazel 8.9.0 and 9.4.0
-both pass (`USE_BAZEL_VERSION=8.9.0 bazelisk test //...`).
+The targets are `c`, `cpp`, `kotlin` and `contract` (JSON). Commit `link.lock`: it
+keeps the ids stable as the service grows. [plugin/README.md](plugin/README.md)
+has every option and the kiln command.
 
-`MODULE.bazel.lock` is not used (`--lockfile_mode=off`, and it is ignored by
-git) because Bazel 8 and 9 write different lockfiles. Dependencies are pinned
-to exact versions in `MODULE.bazel` instead.
+## What Link promises
+
+- **Acknowledged messages** arrive in order, at most once in a session. The sender
+  learns the final status.
+- **Best-effort messages** arrive once or not at all.
+- **Calls** have a deadline, one reply and a status code, and can be cancelled.
+- **It is not security.** The checksum finds accidents, not attackers. Link has no
+  authentication or encryption; use a transport that has them.
+
+## Check it
+
+```sh
+bazelisk test //...                                 # vectors, line limit, format, doc comments
+node docs/assets/kit/render.ts docs/assets --check  # diagrams match their sources
+cd plugin && cargo test                             # needs clang, protoc and runtime-cpp beside link
+```
+
+## License
+
+[Apache 2.0](LICENSE)

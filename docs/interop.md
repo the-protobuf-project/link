@@ -3,7 +3,7 @@
 Two Link runtimes (one in C, one in Kotlin, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
 traffic; each peer holds one link and does only what a command line tells it. Everything is text on the peer's stdin and stdout, so a
 peer can be written from this page alone. There are two profiles: lockstep (sections 1 to 5: the orchestrator owns the clock) and real time over
-UDP (section 6: each peer owns its socket and clock). The C side is host/interop in the runtime-cpp repository (api.md sections 2 and 7 give the
+UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository (api.md sections 2 and 7 give the
 API a peer wraps; spec.md section 7.6 gives the checks).
 
 ## 1. Lines
