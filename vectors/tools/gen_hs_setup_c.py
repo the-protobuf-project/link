@@ -81,3 +81,13 @@ def after_refusal(v):
                [v.run(p, "estab"), p.rx(P.data(0, P.SETUP, 0, payload, True)), L.ev("ESTABLISHED_NOT_OPEN", status),
                 p.tx(P.ack_final(0, B.CODE[status], 0)), p.rx(L.ACK), "state ESTABLISHED", p.rx(again),
                 p.tx(P.ack_final(0, 4, 1)), "tx -", count(**n), B.quiet(p)])
+
+
+def after_busy(v):
+    """The peer's SETUP answered BUSY was not processed: the next SETUP is processed normally (8.5, 6.2, 6.6)."""
+    f = L.pa("f2", codecs="1,4")
+    old, new = f.setup_packets("pr"), P.split(0, P.SETUP, 1, b"", f.setup_payload("pr"), f.size(), True)
+    v.case("setup_peer_setup_busy_then_next_processed", "8.5, 6.2: the peer's SETUP answered BUSY (no slot), then the next: OK",
+           f, [v.run(f, "estab"), f.rx(old[1]), f.tx(P.ack_final(0, 1, 0)), count(REFUSED_BUSY=1), "tx -",
+               "state ESTABLISHED", f.rx(new[0]), "tx -", f.rx(new[1]), f.tx(P.ack_final(0, 0, 1)), "tx -",
+               count(REFUSED_UNSUPPORTED=0), f.rx(L.ACK), L.ev("OPEN", 3), "state OPEN"])

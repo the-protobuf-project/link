@@ -547,13 +547,14 @@ no native crash, no native packaging. Two layers:
 - LinkCore: the same three entry points on ByteArray (receive, tick and nextDeadline, pollSend) with a Long clock. No
   coroutines, no I/O. The vectors run against it.
 - LinkConfig (of LinkCore) takes the list d(0)..d(n) of the name digests; HELLO carries its last entry, 0 for an empty list.
-- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT; it also refuses an mtu above 65535 + 4, and it copies the lists it is given (namesDigests, codecs). transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does; it does not compare the first nonce with earlier ones: that is the caller's duty (spec.md section 8.1).
+- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT; an mtu above 65535 + 4 is taken as 65539, in the constructor and in setMtu (no packet is longer than 65535 bytes; C needs no rule because it sizes nothing from the mtu), and it copies the lists it is given (namesDigests, codecs). transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does; it does not compare the first nonce with earlier ones: that is the caller's duty (spec.md section 8.1).
 - peerInfo follows tpp_link_peer_info (section 2).
 - A call that returns a result that is not OK returns the id 0.
-- nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds, and times within 2^62 of Long.MAX_VALUE are outside the supported range.
+- nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds, and times within 2^62 of Long.MAX_VALUE are outside the supported range: a deadline that would pass Long.MAX_VALUE - 1 is cut to Long.MAX_VALUE - 1 (never to Long.MAX_VALUE, which means no deadline).
 - LinkCore has one listener; a completion carries the call id (0 for a publish and a ping) and the channel (0 for a ping), which is enough
   because one acknowledged message is in flight per channel; the channel of a call is the channel of its REQUEST, for every end of the call (a REPLY may come on another channel, and a call that ends without a REPLY has none).
-- A listener must not throw. If one does, the core goes on as if it had returned (a throwing onMessage or onRequest is a handler result outside the list: the answer is MALFORMED and handler_bad_result counts it), completes the entry point, and then throws the first exception to the caller of the entry point; later ones are attached to it as suppressed.
+- A listener must not throw. If one does, the core goes on as if it had returned (a throwing onMessage or onRequest is a handler result outside the list: the answer is MALFORMED and handler_bad_result counts it), completes the entry point, and then throws the first exception to the caller of the entry point; later ones are attached to it as suppressed. Every Throwable is contained, an Error too; with nested entry points (a call from inside a callback) only the outermost one throws. The result of the entry point is then not returned: a unit that pollSend had written is lost to the caller, and the protocol repeats it when it was acknowledged traffic.
+- The nonce source is asked, at the restart after a session loss, before any state changes; if it throws, the exception reaches the caller of the entry point and the session is as it was.
 - Link: coroutines over LinkCore and a Transport. One internal coroutine owns the core (so "one owner per link" holds
   for every caller), reads the transport, runs timers at nextDeadline and sends what pollSend returns.
 
@@ -570,7 +571,7 @@ no native crash, no native packaging. Two layers:
 | Threads | one owner | any coroutine may call |
 
 Link (coroutines): behaviour
-- Transport fault: a send that throws, or an incoming flow that ends or throws, is transport down, and the application gets a notice. WOULD_BLOCK does not exist for a Kotlin transport: send suspends.
+- Transport fault: a send that throws, or an event stream that ends or throws, is transport down, and the application gets a notice. WOULD_BLOCK does not exist for a Kotlin transport: send suspends.
 - Every send that waits in Link's queue fails with UNAVAILABLE at a session loss, at a local close and at a transport fault, a best-effort publish too. Nothing is kept for the next session.
 - The timeout of call counts from the call to Link, also while it waits for a slot. With none left it ends DEADLINE_EXCEEDED and nothing is sent.
 - subscribe: one bounded queue per collector (default 16). The result is OK when at least one queue took the message, BUSY when all are full, NO_HANDLER with no collector. The owner never waits for a collector.
@@ -670,9 +671,12 @@ typedef struct tpp_link_transport_ops {
 ~~~
 
 C++: concept Transport { facts(); send(span) -> Status; receive(span) -> Result<size_t>; }, with up, down and a changed
-mtu as the methods up, down and mtu_changed(mtu, now) of Link (pump calls up and down when the transport has connected()). Kotlin: interface Transport with val facts (the mtu at the start), suspend fun
-send(unit: ByteArray), val incoming: Flow<ByteArray>, val mtu: StateFlow<Int> (the unit size now; Link passes each change
-to the core) and val connected: StateFlow<Boolean>.
+mtu as the methods up, down and mtu_changed(mtu, now) of Link (pump calls up and down when the transport has connected()). Kotlin: interface Transport with val facts, suspend fun
+send(unit: ByteArray), val events: Flow<TransportEvent> and close(). A Kotlin Transport gives Link ONE ordered stream of events, because
+separate flows (connected, mtu, incoming) cannot keep their order on a real dispatcher: Up(unit size), UnitSize(n), Unit(bytes) and
+Down(reason). A unit is delivered only between an Up and the next Down; the unit size of an Up or UnitSize holds for every unit sent
+after it. send(unit) suspends until the transport took the unit; it returns normally when the connection ended meanwhile (the Down
+event tells Link); it throws only for a fault of the transport object itself. The stream ends only at close().
 
 Adding a transport:
 
@@ -684,6 +688,13 @@ Adding a transport:
 4. Add a binding row to spec.md section 4, Transports (facts, framing, mtu rule, service ids or topic layout).
 5. Run the conformance vectors over it with the memory pair and the bad link (they take the facts as settings),
    then add the binding's own test.
+
+BLE central: behaviour
+- A notification that arrives between the CCCD write and its completion is held and delivered after the transport is up.
+- An ATT MTU reported at any time while connected changes the unit size at once; a refused or unanswered MTU request is not a failure.
+- A unit longer than the unit size after a shrink is not written; the connection is dropped.
+- A new connection starts at unit size 20 while the transport is down, so the core sees no shrink within a session.
+- Transport down also at a CCCD write that disables notifications and at a service change.
 
 ## 8. Checks behind the memory-safety claims
 Design only. No code exists and none of these checks has been run. They become CI jobs when the code is written.

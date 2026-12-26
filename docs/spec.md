@@ -243,13 +243,13 @@ For a binding that is reliable only while connected, RELIABLE in HELLO means "wh
 | Characteristic "from device" | 491670C2-B484-46EC-A10E-B152F4391578, property Notify. The peripheral sends exactly one packet per notification. |
 | Roles | the central (phone) writes and subscribes; the peripheral (device) is the other end of the link. |
 | Transport up | the central has enabled notifications on "from device". Transport down: disconnect or notifications disabled. |
-| Unit size | ATT_MTU - 3 bytes, at least 20. Prepared (long) writes and long reads MUST NOT be used. |
+| Unit size | ATT_MTU - 3 bytes, at least 20; a transport may report a smaller unit size, never below 20. Prepared (long) writes and long reads MUST NOT be used. |
 | Security | Both characteristics SHOULD require an encrypted link (LE Secure Connections pairing), so that Link is not exposed to a peer that has not paired (section 10). |
 | Overhead | none beyond the packet; no CRC, no framing |
 
 After a larger ATT MTU is agreed, the transport reports the new mtu; later messages use it (section 4.2). HELLO advertises max_packet as the largest packet the side can receive; a device that can receive 244 bytes advertises 244 even before the MTU exchange, and the sender is bounded by its own transport mtu.
 
-The binding sets RELIABLE, so it follows section 4.1 for Write Without Response and for Notify alike; a BLE binding that cannot do this MUST NOT set RELIABLE.
+The binding sets RELIABLE, so it follows section 4.1 for Write Without Response and for Notify alike; a BLE binding that cannot do this MUST NOT set RELIABLE. For section 4.1 the stack has taken a unit when it confirms the write (on Android the write completion callback), not when the write call accepts it; one write is open at a time. A write completion that reports a failure is a transport down.
 
 ## 5. Channels, sequence numbers and sending order
 
@@ -304,7 +304,7 @@ At admission:
 8. PUBLISH and REQUEST: an id outside 32..31+m (section 9.3): answer UNKNOWN_ID. REQUEST: a call_id already open on this side (reserved, HANDLING or REPLYING): answer MALFORMED; no free callee entry: answer BUSY; otherwise the entry is reserved at once.
 9. Fragmented: take a slot (section 6.2); none free: answer BUSY. A FRAG packet that is complete in itself needs no slot (section 6.2).
 
-At completion the message is delivered (section 7.3) and the application's own answer is given; the answer is the return value of the delivery call (the results are listed in section 7.3), and Link never defers a final ACK. On channel 0 the opcode's own check runs now (the PING length, the SETUP TLVs: section 8.5). The callee deadline starts at delivery (section 7.4). A reserved callee entry is freed when the message is answered with anything but OK, when its slot times out, and when the session is lost.
+At completion the message is delivered (section 7.3) and the application's own answer is given; the answer is the return value of the delivery call (the results are listed in section 7.3), and Link never defers a final ACK. On channel 0 the opcode's own check runs now (the PING length, the SETUP TLVs: section 8.5). The callee deadline starts at delivery (section 7.4). A reserved callee entry is freed when the message is answered with anything but OK, when its slot times out or is freed by a whole message of its key (section 6.2), and when the session is lost.
 
 Continuation fragments (offset > 0) are not admitted again: of steps 1 to 9 only step 1 applies to them and, on channel 0, the ban of step 2 on a best-effort fragment. A continuation is matched to its slot (section 6.2) and its kind nibble is not looked at; with no slot it is answered BUSY (acknowledged) or dropped (NO_SLOT) in every state in which DATA is processed, also while this side is not yet receive-ready (no NOT_OPEN answer).
 
@@ -342,13 +342,13 @@ Acknowledged: at most ONE acknowledged message in flight per channel and directi
 
 ### 6.2 Receiver slots
 
-A slot is keyed by (channel, ACKREQ) and holds seq, the parsed message header, total_len, next_offset, a progress count and a timer. At most one slot per key. The slots of channels 1..15 are one pool shared by all of them, a fixed number (section 13), each with a caller-supplied buffer of max_message bytes. Channel 0 has one slot of its own with a 64-byte buffer, outside the pool, so application traffic cannot block control. Whole messages need no slot. ACKREQ and channel MUST be the same in every fragment of a message. A slot matches a packet only when channel, ACKREQ and seq are all equal; otherwise the packet is treated as having no slot. A whole current message that arrives while a slot holds the same key frees the slot and is processed as a whole message.
+A slot is keyed by (channel, ACKREQ) and holds seq, the parsed message header, total_len, next_offset, a progress count and a timer. At most one slot per key. The slots of channels 1..15 are one pool shared by all of them, a fixed number (section 13), each with a caller-supplied buffer of max_message bytes. Channel 0 has one slot of its own with a 64-byte buffer, outside the pool, so application traffic cannot block control. Whole messages need no slot. ACKREQ and channel MUST be the same in every fragment of a message. A slot matches a packet only when channel, ACKREQ and seq are all equal; otherwise the packet is treated as having no slot. A whole current message that arrives while a slot holds the same key frees the slot and is processed as a whole message, also when admission refuses it (a FRAG complete in itself is a whole message): the answer is the refusal, and the slot is freed all the same.
 
 For a DATA packet with FRAG that passed the sequence rules (current message; best effort: a first fragment accepted by section 5.2, or a continuation), find the slot that matches it. The rows for a repeat, a duplicate and a gap apply to acknowledged messages; best effort is given in the Action column:
 
 | Situation | Action |
 |---|---|
-| offset = 0 and payload length = total_len | the message is complete in one packet: no slot; it is processed and delivered like a whole message (a slot of the same key is freed) |
+| offset = 0 and payload length = total_len | the message is complete in one packet: no slot; it is processed and delivered like a whole message (a slot of the same key is freed). While a slot holds its seq, a packet whose message header cannot be read is not complete in itself: it is a repeat of the first fragment (the row "slot, offset = 0") |
 | no slot, offset = 0 | steps 1 to 8 of section 5.4 have run for this packet; if none refused it, take a slot (step 9), copy, next_offset = length, progress count = 1 |
 | slot, offset = 0 (a repeat of the first fragment) | drop the data (STALE_SEQ); progress ACK with next_offset if in use. Best effort: not reached, section 5.2 has dropped it (STALE_SEQ) |
 | slot, offset = next_offset | if offset + length > total_len: drop silently (BAD_FRAGMENT). Otherwise copy and advance; when next_offset = total_len deliver (section 5.4, completion), free the slot, answer with the result |
@@ -575,7 +575,7 @@ Local close: close(reason), default 0; it returns OK in every state.
 - CLOSE stays best effort on purpose: it has no ACK and is not repeated, so a lost CLOSE is found by the peer through retries (RETRIES) or setup_timeout.
 - The receiver of a CLOSE restarts at HELLO and keeps offering a session at the 4000 ms rate until the transport goes down or its application stops the link: this is intended.
 
-SETUP is the first acknowledged message each side sends on channel 0 (seq 0 unless a BUSY resend moved it) and follows the ordinary sequence rules (section 5.2). After a SETUP was processed with OK or refused (section 8.6), another SETUP in the session is answered UNSUPPORTED and is not processed; that answer is no refusal in the sense of section 8.6: no event, and setup_timeout is not stopped by it. A SETUP that does not fit one packet is fragmented like any acknowledged message and uses the channel 0 slot (example X7); its only BUSY cause is the missing-slot rule of section 6.2. A SETUP answered BUSY is sent again by section 6.6. The payload is a list of TLVs: type u8, length u8 (0..255), value.
+SETUP is the first acknowledged message each side sends on channel 0 (seq 0 unless a BUSY resend moved it) and follows the ordinary sequence rules (section 5.2). After a SETUP was processed with OK or refused (section 8.6), another SETUP in the session is answered UNSUPPORTED and is not processed; that answer is no refusal in the sense of section 8.6: no event, and setup_timeout is not stopped by it. A SETUP that does not fit one packet is fragmented like any acknowledged message and uses the channel 0 slot (example X7); its only BUSY cause is the missing-slot rule of section 6.2. A SETUP answered BUSY is sent again by section 6.6; it was not processed, so a later SETUP is processed as the first one. The payload is a list of TLVs: type u8, length u8 (0..255), value.
 
 | Type | Name | Length | Value |
 |---|---|---|---|

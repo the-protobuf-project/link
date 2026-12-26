@@ -1222,6 +1222,26 @@ case setup_after_refused_too_large_next_setup_unsupported
   state ESTABLISHED
 end
 
+case setup_peer_setup_busy_then_next_processed
+  ref 8.5, 6.2: the peer's SETUP answered BUSY (no slot), then the next: OK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 codecs=1,4
+  run estab_f2
+  rx 1300000F020104
+  tx 200100
+  count REFUSED_BUSY=1
+  tx -
+  state ESTABLISHED
+  rx 1300010012010603007FBEBB140204E5AFA9BC03
+  tx -
+  rx 1300010F020104
+  tx 200001
+  tx -
+  count REFUSED_UNSUPPORTED=0
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case dflt_setup_timeout_0_at_10000
   ref 13, 6.5, 8.6: setup_timeout 0 is the default 10000: SETUP_TIMEOUT at 10000 ms
   link setup_timeout=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
