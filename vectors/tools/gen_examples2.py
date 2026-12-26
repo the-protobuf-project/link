@@ -13,13 +13,24 @@ BIG = dict(names=3, peer=dict(max_message=1024))
 
 
 def x5(v):
-    """X5: the framed HELLO with its CRC, received by B on a serial link (no tx is asked)."""
+    """X5: the framed HELLO with its CRC: received by B, and taken by A as its first frame (00 in front, 4.4)."""
     s = Pair("sb", role="B", **STREAM)
     hello = s.hello_pr(0, 0, caps=1)
     assert s.wire(hello, False) == X5_WIRE, "X5 wire differs from the spec"
     v.case("x5_b_receives_hello_frame", "X5: COBS frame of the HELLO with its CRC over the zero prefix", s,
            ["up A1B2C3D4", s.rx(hello), "state HELLO",
             "count CRC=0 COBS=0 EMPTY_FRAME=0 BAD_HELLO=0 NOT_ESTABLISHED=0 OVERSIZE=0"])
+    a = Pair("sa", **dict(STREAM, reliable=1))
+    assert a.wire(a.hello_me(0, 0), True) == X5_WIRE, "X5 wire differs from the spec"
+    v.case("x5_a_sends_hello_frame", "X5, 4.4: the first frame after up is 00 then the 24 bytes of the spec: 25 bytes", a,
+           ["up 11223344", a.tx(a.hello_me(0, 0), lead=True), "tx -", "state HELLO", "deadline 500",
+            "now 500", a.tx(a.hello_me(0, 0), lead=True), "state HELLO",
+            "count PACKETS_OUT=2 RETRANSMITS=0 SESSIONS_LOST=0"])
+    v.case("x5_a_second_frame_within_100_ms_has_no_00", "4.4: a frame taken less than 100 ms after the previous "
+           "one has no extra 00 (a stray-caused HELLO at 99 ms)", a,
+           ["up 11223344", a.tx(a.hello_me(0, 0), lead=True), "now 99",
+            a.rx(P.data(1, P.PUBLISH, 0, P.h_publish(32) + b"\x01", True)), a.tx(a.hello_me(0, 0)), "tx -",
+            "count NOT_ESTABLISHED=1 PACKETS_OUT=2 PACKETS_IN=1", "state HELLO"])
 
 
 def sender_case(v, name, ref, pair, payload, size_note):

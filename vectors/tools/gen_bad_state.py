@@ -19,10 +19,13 @@ def not_established(v):
         v.case("stray_hello_" + name, "3.5 step 6, 8.2: in HELLO the packet is dropped and a HELLO is sent", A,
                [v.run(A, "hello"), A.rx(pkt), count(NOT_ESTABLISHED=1), A.tx(A.hello_me(0, 0)), "tx -",
                 "state HELLO"])
-    v.case("stray_hello_rate", "8.2: stray-caused HELLOs: one per 100 ms; the repeat schedule is not touched", A,
-           [v.run(A, "hello"), A.rx(pub(0, True)), A.tx(A.hello_me(0, 0)), "now 50", A.rx(pub(0, True)),
-            count(NOT_ESTABLISHED=2), "tx -", "now 150", A.rx(pub(0, True)), count(NOT_ESTABLISHED=3),
-            A.tx(A.hello_me(0, 0)), "tx -", "deadline 500", "state HELLO"])
+    steps = [v.run(A, "hello")]
+    for t in (0, 99, 100, 199, 200):
+        steps += ["now %d" % t] if t else []
+        steps += [A.rx(pub(0, True))] + ([A.tx(A.hello_me(0, 0))] if t in (0, 100, 200) else []) + ["tx -"]
+    v.case("stray_hello_rate", "6.5, 8.2: stray HELLOs: one per 100 ms, 100 ms is allowed, 99 ms not; "
+           "schedule untouched", A,
+           steps + [count(NOT_ESTABLISHED=5), "deadline 500", "state HELLO"])
     steps = [v.run(A, "hello"), "deadline 500"]
     for t, nxt in ((500, 1500), (1500, 3500), (3500, 7500), (7500, 11500), (11500, 15500)):
         steps += ["now %d" % t, A.tx(A.hello_me(0, 0)), "tx -", "deadline %d" % nxt]
@@ -56,9 +59,9 @@ def sequence(v):
     drop(v, "stale_seq_ack_behind", "5.2: d = 200 is old, dropped", A, "open", [ack(200)], dict(STALE_SEQ=1), probe_ack)
     drop(v, "stale_seq_ack_255_unfinished", "5.2: d = 255 with nothing finished is dropped", A, "open", [ack(255)],
          dict(STALE_SEQ=1), probe_ack)
-    v.case("duplicate_ack_repeats_final_ack", "5.2, 15: d = 255 after a finished message repeats the ACK", A,
+    v.case("duplicate_ack_repeats_final_ack", "5.2, 15: d = 255 after a finished message repeats the ACK; counted STALE_SEQ", A,
            [v.run(A, "open"), A.rx(ack(0)), got_msg(1, 32, 1, b"\x01"), A.tx(P.ack_final(1, 0, 0)), A.rx(ack(0)),
-            A.tx(P.ack_final(1, 0, 0)), "tx -", count(STALE_SEQ=0), "state OPEN"])
+            A.tx(P.ack_final(1, 0, 0)), "tx -", count(STALE_SEQ=1), "state OPEN"])
     v.case("stale_seq_be_window", "5.2: 15 behind is stale, 16 behind is accepted again", A,
            [v.run(A, "open"), A.rx(pub(7)), got_msg(1, 32, 0, b"\x01"), A.rx(pub(7)), count(STALE_SEQ=1),
             A.rx(pub(248)), count(STALE_SEQ=2), "tx -", A.rx(pub(247)), got_msg(1, 32, 0, b"\x01"),

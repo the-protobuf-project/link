@@ -13,12 +13,12 @@ UDP = dict(boundaries=1, integrity=0, ordered=0, reliable=0, mtu=24, names=3)
 def deframe(v):
     """Step 1: EMPTY_FRAME, COBS, FRAME_TOO_LONG; the stream cases run in CLOSED (no tx needed)."""
     drop(v, "empty_unit_open", "3.5 step 1: a unit of zero length", A, "open", [b""], dict(EMPTY_FRAME=1), probe_ack)
-    drop(v, "empty_unit_hello", "3.5 step 1 and 5: no stray HELLO for a unit that fails", A, "hello", [b""],
-         dict(EMPTY_FRAME=1))
+    drop(v, "empty_unit_hello", "3.5 step 1 and 5: no stray HELLO for a unit that fails; an empty unit is not "
+         "counted in PACKETS_IN (3.6)", A, "hello", [b""], dict(EMPTY_FRAME=1, PACKETS_IN=0))
     s = Pair("s", **SER)
     for name, raw, n in (("one", "00", 1), ("two", "0000", 2)):
         v.case("empty_frame_stream_" + name, "3.5 step 1, 4.4: 00 after 00 is an empty frame", s,
-               ["rx " + raw, count(EMPTY_FRAME=n), "tx -", "state CLOSED"])
+               ["rx " + raw, count(EMPTY_FRAME=n, PACKETS_IN=0), "tx -", "state CLOSED"])
     for name, raw in (("cut", "0200"), ("short_run", "05112200"), ("short_ff", "FF010200")):
         v.case("cobs_error_" + name, "4.4 decoder: fewer than c-1 bytes remain", s,
                ["rx " + raw, count(COBS=1), "tx -", "state CLOSED"])

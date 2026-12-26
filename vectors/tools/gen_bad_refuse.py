@@ -64,9 +64,9 @@ def refusals(v):
     sp = A.setup_payload("pr")
     steps = [v.run(A, "estab"), A.rx(pub(0, True)), count(REFUSED_NOT_OPEN=1), A.tx(P.ack_final(1, 5, 0)), "tx -"]
     steps += [A.rx(p) for p in A.setup_packets("pr")] + [A.tx(P.ack_final(0, 0, 0)), A.rx(pub(0, True)),
-                                                         A.tx(P.ack_final(1, 5, 0)), A.rx(pub(1, True)),
+                                                         A.tx(P.ack_final(1, 5, 0)), count(STALE_SEQ=1), A.rx(pub(1, True)),
                                                          got_msg(1, 32, 1, b"\x01"), A.tx(P.ack_final(1, 0, 1)), "tx -"]
-    v.case("not_open_consumes_seq", "5.4 step 3, 3.3: NOT_OPEN is final and consumes the seq; a copy repeats it", A, steps)
+    v.case("not_open_consumes_seq", "5.4 step 3, 3.3: NOT_OPEN consumes the seq; the copy repeats it (STALE_SEQ)", A, steps)
     drop(v, "not_open_be_counted", "8.3: best effort before receive-ready is dropped and counted", A, "estab",
          [pub(0)], dict(REFUSED_NOT_OPEN=1))
     for i in (31, 35, 99, 12288, 16383):

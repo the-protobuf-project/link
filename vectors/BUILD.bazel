@@ -5,7 +5,8 @@ package(default_visibility = ["//visibility:public"])
 # The generator scripts under tools/ are checked for the 200-line limit as well.
 package_sources(sources = glob(["tools/*.py"]))
 
-# Test vectors. Another module can depend on this through local_path_override.
+# Test vectors (generated: python3 -I vectors/tools/gen_all.py [--check], see docs/vectors.md section 5).
+# Another module can depend on this through local_path_override.
 filegroup(
     name = "vectors",
     srcs = glob(["*.linkvec"]),

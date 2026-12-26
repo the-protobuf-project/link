@@ -213,10 +213,38 @@ macro open_p2
   state OPEN
 end
 
+macro hello_h20
+  up 11223344
+  tx 001144332211000000001400000408010300
+  state HELLO
+end
+
+macro open_h20
+  up 11223344
+  tx 001144332211000000001400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A11400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro hello_u20
+  up 11223344
+  tx 001144332211000000001400000408000300CEBCFDBE
+  state HELLO
+end
+
 case empty_unit_open
   ref 3.5 step 1: a unit of zero length
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx -
   count EMPTY_FRAME=1
@@ -229,12 +257,11 @@ case empty_unit_open
 end
 
 case empty_unit_hello
-  ref 3.5 step 1 and 5: no stray HELLO for a unit that fails
+  ref 3.5 step 1 and 5: no stray HELLO for a unit that fails; an empty unit is not counted in PACKETS_IN (3.6)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx -
-  count EMPTY_FRAME=1
+  count EMPTY_FRAME=1 PACKETS_IN=0
   tx -
   state HELLO
 end
@@ -242,9 +269,8 @@ end
 case empty_frame_stream_one
   ref 3.5 step 1, 4.4: 00 after 00 is an empty frame
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 00
-  count EMPTY_FRAME=1
+  count EMPTY_FRAME=1 PACKETS_IN=0
   tx -
   state CLOSED
 end
@@ -252,9 +278,8 @@ end
 case empty_frame_stream_two
   ref 3.5 step 1, 4.4: 00 after 00 is an empty frame
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 0000
-  count EMPTY_FRAME=2
+  count EMPTY_FRAME=2 PACKETS_IN=0
   tx -
   state CLOSED
 end
@@ -262,7 +287,6 @@ end
 case cobs_error_cut
   ref 4.4 decoder: fewer than c-1 bytes remain
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 0200
   count COBS=1
   tx -
@@ -272,7 +296,6 @@ end
 case cobs_error_short_run
   ref 4.4 decoder: fewer than c-1 bytes remain
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 05112200
   count COBS=1
   tx -
@@ -282,7 +305,6 @@ end
 case cobs_error_short_ff
   ref 4.4 decoder: fewer than c-1 bytes remain
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx FF010200
   count COBS=1
   tx -
@@ -293,7 +315,6 @@ case frame_too_long_resync
   ref 4.4: Fmax is 25 for max_packet 20 with CRC; 26 bytes overflow, 00 resyncs
   link max_packet=20 boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 111111111111111111111111111111111111111111111111111100
   count FRAME_TOO_LONG=1
   rx 19300102030405060708090A0B0C0D0E0F10111213AAAAAAAA00
@@ -306,7 +327,6 @@ case frame_too_long_chunks
   ref 4.4: bytes after the overflow are discarded up to the next 00
   link max_packet=20 boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 1111111111111111111111111111111111111111
   rx 11111111111111111111
   rx 00
@@ -318,7 +338,6 @@ end
 case bad_format_open
   ref 3.5 step 2: format other than 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 5010002001
   rx 4111D4C3B2A100000000F400000104010300
@@ -336,7 +355,6 @@ end
 case bad_type_open
   ref 3.5 step 2: type 3 is reserved
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 3010002001
   rx 3F1000
@@ -353,7 +371,6 @@ end
 case bad_format_hello
   ref 3.5 step 2: format other than 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 5010002001
   rx 4111D4C3B2A100000000F400000104010300
@@ -367,7 +384,6 @@ end
 case bad_type_hello
   ref 3.5 step 2: type 3 is reserved
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 3010002001
   rx 3F1000
@@ -380,7 +396,6 @@ end
 case bad_format_closed
   ref 3.5 step 2: format other than 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 5010002001
   rx 4111D4C3B2A100000000F400000104010300
   rx 9010002001
@@ -393,7 +408,6 @@ end
 case bad_type_closed
   ref 3.5 step 2: type 3 is reserved
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 3010002001
   rx 3F1000
   rx 30
@@ -406,7 +420,6 @@ case crc_bad_data
   ref 3.5 step 3, 4.3: one flipped bit in the trailer of DATA
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u
   rx 121000200168EA44B1
   count CRC=1
@@ -422,7 +435,6 @@ case crc_bad_ack
   ref 3.5 step 3, 4.3: one flipped bit in the trailer of an ACK
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u
   rx 20100038AC7D55
   count CRC=1
@@ -438,7 +450,6 @@ case crc_short_unit
   ref 4.3: a unit shorter than 5 bytes is a CRC drop
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u
   rx 10
   rx 10100020
@@ -455,7 +466,6 @@ case crc_ok_then_truncated
   ref 3.5 step 3 then 5: a valid CRC over 1 byte, then TRUNCATED
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u
   rx 10B1D02B04
   count CRC=0 TRUNCATED=1
@@ -471,7 +481,6 @@ case crc_bad_hello
   ref 4.3: HELLO is checked with the zero prefix in every state
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_u
   rx 0011D4C3B2A100000000F4000001040003000DF0AD0B
   count CRC=1
@@ -483,7 +492,6 @@ case crc_hello_with_nonce_prefix
   ref 4.3: a HELLO whose CRC used the nonce prefix fails
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_u
   rx 0011D4C3B2A100000000F400000104000300FCC18998
   count CRC=1
@@ -495,7 +503,6 @@ case crc_data_in_hello_not_compared
   ref 3.5 step 3, 4.3: DATA in HELLO is not compared; stray rule sends a HELLO
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_u
   rx 1210002001FFFFFFFF
   count CRC=0 NOT_ESTABLISHED=1
@@ -508,7 +515,6 @@ case crc_data_in_closed
   ref 4.3: the trailer is stripped, not compared, in CLOSED
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 1210002001FFFFFFFF
   count CRC=0 NOT_ESTABLISHED=1
   tx -
@@ -519,7 +525,6 @@ case crc_reflected_packet
   ref 15 reflected packet: A's own REQUEST comes back; the prefix is swapped
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u
   call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=1
   tx 122100210100882708D00F814C47E3
@@ -533,7 +538,6 @@ case crc_old_session
   ref 15 duplicate after a reconnect: nonces A=3, B=5 against a packet of A=2, B=4
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_u35
   rx 1010072008CC2110901C33159562
   count CRC=1
@@ -549,7 +553,6 @@ case crc_before_oversize
   ref 3.5 steps 3 and 4: a bad trailer is a CRC drop, a good one OVERSIZE
   link max_packet=20 mtu=24 integrity=0 ordered=0 reliable=0 names=3
   link digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_us
   rx 1010002000000000000000000000000000000000003FEB3B50
   rx 1010002000000000000000000000000000000000003FEB3B51
@@ -565,7 +568,6 @@ end
 case oversize_boundary
   ref 3.5 step 4: 21 bytes with max_packet 20 is OVERSIZE; 20 bytes is delivered
   link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_s20b
   rx 101000200000000000000000000000000000000000
   count OVERSIZE=1
@@ -580,7 +582,6 @@ end
 case oversize_ack
   ref 3.5 step 4: an acknowledged 21-byte packet is dropped, not answered
   link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_s20b
   rx 121000200000000000000000000000000000000000
   count OVERSIZE=1
@@ -595,7 +596,6 @@ end
 case reserved_flag_data_bit2
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1410002001
   count RESERVED_FLAG=1
@@ -610,7 +610,6 @@ end
 case reserved_flag_data_bit3
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1810002001
   count RESERVED_FLAG=1
@@ -625,7 +624,6 @@ end
 case reserved_flag_data_ack_bit3
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1A10002001
   count RESERVED_FLAG=1
@@ -640,7 +638,6 @@ end
 case reserved_flag_ack_bit1
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 221000
   count RESERVED_FLAG=1
@@ -655,7 +652,6 @@ end
 case reserved_flag_ack_bit2
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 241000
   count RESERVED_FLAG=1
@@ -670,7 +666,6 @@ end
 case reserved_flag_ack_bit3
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 281000
   count RESERVED_FLAG=1
@@ -685,7 +680,6 @@ end
 case reserved_flag_progress_status
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 2111000E
   count RESERVED_FLAG=1
@@ -700,7 +694,6 @@ end
 case reserved_flag_final_ack_progress_bits
   ref 3.1, 3.5 step 5: a reserved flag bit set in DATA or ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 2E1000
   count RESERVED_FLAG=1
@@ -715,7 +708,6 @@ end
 case truncated_data_1
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 10
   count TRUNCATED=1
@@ -730,7 +722,6 @@ end
 case truncated_data_2
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1010
   count TRUNCATED=1
@@ -745,7 +736,6 @@ end
 case truncated_frag_no_offset
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000
   count TRUNCATED=1
@@ -760,7 +750,6 @@ end
 case truncated_ack_frag_no_offset
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000
   count TRUNCATED=1
@@ -775,7 +764,6 @@ end
 case truncated_frag_cut_offset
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 11100080
   count TRUNCATED=1
@@ -790,7 +778,6 @@ end
 case truncated_frag_cut_offset_2
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000FF80
   count TRUNCATED=1
@@ -805,7 +792,6 @@ end
 case truncated_first_no_total
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 11100000
   count TRUNCATED=1
@@ -820,7 +806,6 @@ end
 case truncated_first_cut_total
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1110000080
   count TRUNCATED=1
@@ -835,7 +820,6 @@ end
 case truncated_ack_1
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 20
   count TRUNCATED=1
@@ -850,7 +834,6 @@ end
 case truncated_ack_2
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 2010
   count TRUNCATED=1
@@ -865,7 +848,6 @@ end
 case truncated_progress_no_offset
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 211000
   count TRUNCATED=1
@@ -880,7 +862,6 @@ end
 case truncated_progress_cut_offset
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 21100080
   count TRUNCATED=1
@@ -895,7 +876,6 @@ end
 case truncated_hello_17
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 0011D4C3B2A100000000F4000001040103
   count TRUNCATED=1
@@ -910,7 +890,6 @@ end
 case truncated_hello_1
   ref 3.2, 3.3, 3.5 step 5: the packet ends inside its fixed part or a packet varint
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 00
   count TRUNCATED=1
@@ -925,7 +904,6 @@ end
 case truncated_in_hello_no_stray
   ref 3.5 step 5: a packet that fails parsing never causes a stray HELLO
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 1010
   count TRUNCATED=1 NOT_ESTABLISHED=0
@@ -936,7 +914,6 @@ end
 case reserved_flag_in_hello_no_stray
   ref 3.5 step 5: same for RESERVED_FLAG
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 1410002001
   count RESERVED_FLAG=1 NOT_ESTABLISHED=0
@@ -947,7 +924,6 @@ end
 case bad_varint_offset_nonminimal
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1110008000AA
   count BAD_VARINT=1
@@ -962,7 +938,6 @@ end
 case bad_varint_offset_4_bytes
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 11100080808001AA
   count BAD_VARINT=1
@@ -977,7 +952,6 @@ end
 case bad_varint_offset_65535
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000FFFF03AA
   count BAD_VARINT=1
@@ -992,7 +966,6 @@ end
 case bad_varint_total_zero
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000020AA
   count BAD_VARINT=1
@@ -1007,7 +980,6 @@ end
 case bad_varint_total_nonminimal
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 11100000810020AA
   count BAD_VARINT=1
@@ -1022,7 +994,6 @@ end
 case bad_varint_total_65536
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1110000080800420AA
   count BAD_VARINT=1
@@ -1037,7 +1008,6 @@ end
 case bad_varint_total_4_bytes
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000008080800120AA
   count BAD_VARINT=1
@@ -1052,7 +1022,6 @@ end
 case bad_varint_ack_frag_offset_nonminimal
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1310008000AA
   count BAD_VARINT=1
@@ -1067,7 +1036,6 @@ end
 case bad_varint_progress_offset_0
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 21100000
   count BAD_VARINT=1
@@ -1082,7 +1050,6 @@ end
 case bad_varint_progress_nonminimal
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 2110008100
   count BAD_VARINT=1
@@ -1097,7 +1064,6 @@ end
 case bad_varint_progress_65535
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 211000FFFF03
   count BAD_VARINT=1
@@ -1112,7 +1078,6 @@ end
 case bad_varint_progress_4_bytes
   ref 3.2, 3.3, 3.5 step 5: a packet-level varint that is not minimal, too long or out of range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 21100080808001
   count BAD_VARINT=1
@@ -1127,7 +1092,6 @@ end
 case bad_fragment_empty_continuation_ack
   ref 3.2 rule 3: a continuation fragment carries a payload byte
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1310000E
   count BAD_FRAGMENT=1
@@ -1142,7 +1106,6 @@ end
 case bad_fragment_empty_continuation_be
   ref 3.2 rule 3, best effort
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1110050E
   count BAD_FRAGMENT=1
@@ -1156,7 +1119,6 @@ end
 case bad_fragment_first_over_total_ack
   ref 5.4 step 6: payload longer than total_len, no seq state touched
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000220AABBCC
   count BAD_FRAGMENT=1
@@ -1171,7 +1133,6 @@ end
 case bad_fragment_first_over_total_be
   ref 5.4 step 6, 5.2: last_be is not set by this drop
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111005000220AABBCC
   count BAD_FRAGMENT=1
@@ -1185,7 +1146,6 @@ end
 case bad_fragment_overshoot_ack
   ref 6.2: offset + length above total_len is dropped; the slot stays
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000420AABB
   tx -
@@ -1202,7 +1162,6 @@ end
 case bad_fragment_overshoot_be
   ref 6.2: offset + length above total_len is dropped; the slot stays
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000420AABB
   tx -
@@ -1218,7 +1177,6 @@ end
 case bad_hello_versions_00
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0000D4C3B2A100000000F400000104010300
   count BAD_HELLO=1
@@ -1229,7 +1187,6 @@ end
 case bad_hello_versions_01
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0001D4C3B2A100000000F400000104010300
   count BAD_HELLO=1
@@ -1240,7 +1197,6 @@ end
 case bad_hello_versions_10
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0010D4C3B2A100000000F400000104010300
   count BAD_HELLO=1
@@ -1251,7 +1207,6 @@ end
 case bad_hello_versions_12
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0012D4C3B2A100000000F400000104010300
   count BAD_HELLO=1
@@ -1262,7 +1217,6 @@ end
 case bad_hello_max_packet_19
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A1000000001300000104010300
   count BAD_HELLO=1
@@ -1273,7 +1227,6 @@ end
 case bad_hello_max_message_0
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A100000000F400000004010300
   count BAD_HELLO=1
@@ -1284,7 +1237,6 @@ end
 case bad_hello_frag_window_0
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A100000000F400000100010300
   count BAD_HELLO=1
@@ -1295,7 +1247,6 @@ end
 case bad_hello_names_12257
   ref 3.4: a field outside its range
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A100000000F40000010401E12F
   count BAD_HELLO=1
@@ -1306,7 +1257,6 @@ end
 case bad_hello_nonce_0
   ref 3.4: my_nonce is never 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 00110000000000000000F400000408010300
   count BAD_HELLO=1
@@ -1317,7 +1267,6 @@ end
 case bad_hello_in_open
   ref 8.3: an invalid HELLO is dropped in every state
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 0011D4C3B2A100000000F400000004010300
   count BAD_HELLO=1
@@ -1332,7 +1281,6 @@ end
 case bad_hello_in_closed
   ref 3.5 step 5 comes before step 6: BAD_HELLO, not NOT_ESTABLISHED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 0011D4C3B2A100000000F400000100010300
   count BAD_HELLO=1 NOT_ESTABLISHED=0
   tx -
@@ -1342,7 +1290,6 @@ end
 case hello_valid_in_closed
   ref 8.3: a valid HELLO in CLOSED is dropped (NOT_ESTABLISHED)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 0011D4C3B2A100000000F400000104010300
   count NOT_ESTABLISHED=1
   tx -
@@ -1352,7 +1299,6 @@ end
 case hello_accepted_flag_bits_3_1
   ref 3.4: a HELLO that is odd but valid is accepted: ESTABLISHED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0611D4C3B2A144332211F400000104010300
   state ESTABLISHED
@@ -1365,7 +1311,6 @@ end
 case hello_accepted_capability_bits
   ref 3.4: a HELLO that is odd but valid is accepted: ESTABLISHED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A144332211F400000104FF0300
   state ESTABLISHED
@@ -1378,7 +1323,6 @@ end
 case hello_accepted_extra_bytes
   ref 3.4: a HELLO that is odd but valid is accepted: ESTABLISHED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0011D4C3B2A144332211F400000104010300DEAD
   state ESTABLISHED
@@ -1391,7 +1335,6 @@ end
 case hello_accepted_newer_version
   ref 3.4: a HELLO that is odd but valid is accepted: ESTABLISHED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0021D4C3B2A144332211F400000104010300
   state ESTABLISHED
@@ -1404,7 +1347,6 @@ end
 case not_established_closed_data
   ref 3.5 step 6, 8.3: CLOSED drops and sends nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 1210002001
   count NOT_ESTABLISHED=1
   tx -
@@ -1414,7 +1356,6 @@ end
 case stray_hello_data
   ref 3.5 step 6, 8.2: in HELLO the packet is dropped and a HELLO is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 1210002001
   count NOT_ESTABLISHED=1
@@ -1426,7 +1367,6 @@ end
 case not_established_closed_data_ch0
   ref 3.5 step 6, 8.3: CLOSED drops and sends nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 120100
   count NOT_ESTABLISHED=1
   tx -
@@ -1436,7 +1376,6 @@ end
 case stray_hello_data_ch0
   ref 3.5 step 6, 8.2: in HELLO the packet is dropped and a HELLO is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 120100
   count NOT_ESTABLISHED=1
@@ -1448,7 +1387,6 @@ end
 case not_established_closed_data_absent_channel
   ref 3.5 step 6, 8.3: CLOSED drops and sends nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 1290002001
   count NOT_ESTABLISHED=1
   tx -
@@ -1458,7 +1396,6 @@ end
 case stray_hello_data_absent_channel
   ref 3.5 step 6, 8.2: in HELLO the packet is dropped and a HELLO is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 1290002001
   count NOT_ESTABLISHED=1
@@ -1470,7 +1407,6 @@ end
 case not_established_closed_ack
   ref 3.5 step 6, 8.3: CLOSED drops and sends nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   rx 201000
   count NOT_ESTABLISHED=1
   tx -
@@ -1480,7 +1416,6 @@ end
 case stray_hello_ack
   ref 3.5 step 6, 8.2: in HELLO the packet is dropped and a HELLO is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 201000
   count NOT_ESTABLISHED=1
@@ -1490,21 +1425,27 @@ case stray_hello_ack
 end
 
 case stray_hello_rate
-  ref 8.2: stray-caused HELLOs: one per 100 ms; the repeat schedule is not touched
+  ref 6.5, 8.2: stray HELLOs: one per 100 ms, 100 ms is allowed, 99 ms not; schedule untouched
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 1210002001
   tx 00114433221100000000F400000408010300
-  now 50
-  rx 1210002001
-  count NOT_ESTABLISHED=2
   tx -
-  now 150
+  now 99
   rx 1210002001
-  count NOT_ESTABLISHED=3
+  tx -
+  now 100
+  rx 1210002001
   tx 00114433221100000000F400000408010300
   tx -
+  now 199
+  rx 1210002001
+  tx -
+  now 200
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  count NOT_ESTABLISHED=5
   deadline 500
   state HELLO
 end
@@ -1512,7 +1453,6 @@ end
 case hello_repeat_schedule
   ref 8.2: repeats after 500, 1000, 2000, 4000, 4000 ms from the moment taken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   deadline 500
   now 500
@@ -1540,7 +1480,6 @@ end
 case closing_drops_everything
   ref 8.5: after a local close only the CLOSE can be returned
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   close reason=0 -> OK
   state CLOSED
@@ -1554,7 +1493,6 @@ end
 case hello_own_nonce_in_hello
   ref 8.2 step 1: own nonce is BAD_HELLO, the nonce is replaced, nothing is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   nonce 55667788
   rx 00114433221100000000F400000408010300
@@ -1570,7 +1508,6 @@ end
 case hello_own_nonce_in_open
   ref 8.2 step 1: a reflected HELLO is dropped in OPEN, nothing is sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 011144332211D4C3B2A1F400000408010300
   count BAD_HELLO=1
@@ -1585,7 +1522,6 @@ end
 case hello_own_nonce_in_estab
   ref 8.2 step 1 comes before the restart test
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 00114433221100000000F400000408010300
   count BAD_HELLO=1
@@ -1596,7 +1532,6 @@ end
 case hello_incompatible_version
   ref 8.2 step 3, 8.4: one reply and one event per incompatible nonce
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run hello_a
   rx 0022D4C3B2A100000000F400000104010300
   got event INCOMPATIBLE_VERSION
@@ -1610,7 +1545,6 @@ end
 case stale_seq_ack_ahead
   ref 5.2: d = 5 is ahead, dropped
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210052001
   count STALE_SEQ=1
@@ -1625,7 +1559,6 @@ end
 case stale_seq_ack_behind
   ref 5.2: d = 200 is old, dropped
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210C82001
   count STALE_SEQ=1
@@ -1640,7 +1573,6 @@ end
 case stale_seq_ack_255_unfinished
   ref 5.2: d = 255 with nothing finished is dropped
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210FF2001
   count STALE_SEQ=1
@@ -1653,9 +1585,8 @@ case stale_seq_ack_255_unfinished
 end
 
 case duplicate_ack_repeats_final_ack
-  ref 5.2, 15: d = 255 after a finished message repeats the ACK
+  ref 5.2, 15: d = 255 after a finished message repeats the ACK; counted STALE_SEQ
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
@@ -1663,14 +1594,13 @@ case duplicate_ack_repeats_final_ack
   rx 1210002001
   tx 201000
   tx -
-  count STALE_SEQ=0
+  count STALE_SEQ=1
   state OPEN
 end
 
 case stale_seq_be_window
   ref 5.2: 15 behind is stale, 16 behind is accepted again
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1010072001
   got message ch=1 id=32 ack=0 payload=01
@@ -1689,7 +1619,6 @@ end
 case stale_seq_be_wrap
   ref 15 seq wrap: 255 then 0 accepted, a late 255 is stale
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1010FF2001
   got message ch=1 id=32 ack=0 payload=01
@@ -1704,7 +1633,6 @@ end
 case be_refusal_still_sets_last_be
   ref 5.2: last_be is set whatever happens afterwards (a refusal)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1010032001
   count REFUSED_NOT_OPEN=1
@@ -1718,7 +1646,6 @@ end
 case stale_seq_fragment_duplicates_ack
   ref 6.2: a repeat or an overlap below next_offset is STALE_SEQ
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000620AABBCC
   rx 131000000620AABBCC
@@ -1736,7 +1663,6 @@ end
 case gap_ack
   ref 6.2: offset above next_offset is GAP; both RELIABLE, no progress ACK; the slot stays
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000620AABBCC
   rx 13100005EEFF
@@ -1752,7 +1678,6 @@ end
 case stale_seq_fragment_duplicates_be
   ref 6.2: a repeat or an overlap below next_offset is STALE_SEQ
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000620AABBCC
   rx 111000000620AABBCC
@@ -1769,7 +1694,6 @@ end
 case gap_be_frees_slot
   ref 6.2: a best-effort gap frees the slot; the next fragment finds none
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000620AABBCC
   rx 11100005EEFF
@@ -1783,7 +1707,6 @@ end
 case no_slot_be_continuation
   ref 6.2: a best-effort continuation with no slot
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 11100003DDEEFF
   count NO_SLOT=1
@@ -1797,7 +1720,6 @@ end
 case no_slot_be_other_seq
   ref 6.2: a slot matches only when seq is equal
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000620AABBCC
   rx 11100103DDEEFF
@@ -1809,7 +1731,6 @@ end
 case no_slot_be_new_seq_frees_slot
   ref 5.2: an accepted best-effort seq frees the old slot
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 111000000620AABBCC
   rx 1010012001
@@ -1823,7 +1744,6 @@ end
 case protocol_request_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 10210021010005
   count PROTOCOL=1
@@ -1838,7 +1758,6 @@ end
 case protocol_reply_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 102200010000
   count PROTOCOL=1
@@ -1853,7 +1772,6 @@ end
 case protocol_cancel_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1023000100
   count PROTOCOL=1
@@ -1868,7 +1786,6 @@ end
 case protocol_setup_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 100000010603007FBEBB140204E5AFA9BC030101
   count PROTOCOL=1
@@ -1883,7 +1800,6 @@ end
 case protocol_ping_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 100100
   count PROTOCOL=1
@@ -1898,7 +1814,6 @@ end
 case protocol_close_with_ackreq
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12020000
   count PROTOCOL=1
@@ -1913,7 +1828,6 @@ end
 case protocol_ch0_first_fragment_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 110100000201
   count PROTOCOL=1
@@ -1928,7 +1842,6 @@ end
 case protocol_ch0_continuation_be
   ref 5.4 step 2, 8.5: the ACKREQ rule is broken
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1101000101
   count PROTOCOL=1
@@ -1943,7 +1856,6 @@ end
 case protocol_before_state
   ref 5.4 steps 2 and 3: PROTOCOL comes before NOT_OPEN
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 10210021010005
   count PROTOCOL=1 REFUSED_NOT_OPEN=0
@@ -1954,7 +1866,6 @@ end
 case no_channel_be
   ref 5.1: best-effort DATA on channel 9 (4 channels)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1090002001
   count NO_CHANNEL=1
@@ -1969,7 +1880,6 @@ end
 case no_channel_ack_packet
   ref 5.1, 3.3: an ACK for channel 9 is dropped
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 209000
   count NO_CHANNEL=1
@@ -1984,7 +1894,6 @@ end
 case no_channel_ackreq_answer
   ref 5.1: acknowledged DATA on channel 9 is answered UNSUPPORTED, no seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1290052001
   count NO_CHANNEL=1
@@ -2000,7 +1909,6 @@ end
 case no_channel_checked_before_state
   ref 5.1: in ESTABLISHED the channel is checked before the state
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1290052001
   count NO_CHANNEL=1 REFUSED_NOT_OPEN=0
@@ -2012,7 +1920,6 @@ end
 case no_channel_one_global_answer
   ref 5.1: one global pending place; a newer answer replaces the older
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1290052001
   rx 1280062001
@@ -2022,9 +1929,8 @@ case no_channel_one_global_answer
 end
 
 case not_open_consumes_seq
-  ref 5.4 step 3, 3.3: NOT_OPEN is final and consumes the seq; a copy repeats it
+  ref 5.4 step 3, 3.3: NOT_OPEN consumes the seq; the copy repeats it (STALE_SEQ)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1210002001
   count REFUSED_NOT_OPEN=1
@@ -2034,6 +1940,7 @@ case not_open_consumes_seq
   tx 200000
   rx 1210002001
   tx 201500
+  count STALE_SEQ=1
   rx 1210012001
   got message ch=1 id=32 ack=1 payload=01
   tx 201001
@@ -2043,7 +1950,6 @@ end
 case not_open_be_counted
   ref 8.3: best effort before receive-ready is dropped and counted
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1010002001
   count REFUSED_NOT_OPEN=1
@@ -2054,7 +1960,6 @@ end
 case unknown_id_31
   ref 5.4 step 8: id outside 32..34
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210001F01
   count REFUSED_UNKNOWN_ID=1
@@ -2070,7 +1975,6 @@ end
 case unknown_id_35
   ref 5.4 step 8: id outside 32..34
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210002301
   count REFUSED_UNKNOWN_ID=1
@@ -2086,7 +1990,6 @@ end
 case unknown_id_99
   ref 5.4 step 8: id outside 32..34
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1210006301
   count REFUSED_UNKNOWN_ID=1
@@ -2102,7 +2005,6 @@ end
 case unknown_id_12288
   ref 5.4 step 8: id outside 32..34
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121000806001
   count REFUSED_UNKNOWN_ID=1
@@ -2118,7 +2020,6 @@ end
 case unknown_id_16383
   ref 5.4 step 8: id outside 32..34
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121000FF7F01
   count REFUSED_UNKNOWN_ID=1
@@ -2134,7 +2035,6 @@ end
 case unknown_id_be
   ref 3.6: a refused best-effort message is counted, not answered
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1010006301
   count REFUSED_UNKNOWN_ID=1
@@ -2149,7 +2049,6 @@ end
 case malformed_id_0
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12100000
   count REFUSED_MALFORMED=1
@@ -2165,7 +2064,6 @@ end
 case malformed_no_header
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121000
   count REFUSED_MALFORMED=1
@@ -2181,7 +2079,6 @@ end
 case malformed_id_nonminimal
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121000A000
   count REFUSED_MALFORMED=1
@@ -2197,7 +2094,6 @@ end
 case malformed_id_3_bytes
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121000808001
   count REFUSED_MALFORMED=1
@@ -2213,7 +2109,6 @@ end
 case malformed_request_call_0
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12210021000005
   count REFUSED_MALFORMED=1
@@ -2229,7 +2124,6 @@ end
 case malformed_request_deadline_0
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12210021010000
   count REFUSED_MALFORMED=1
@@ -2245,7 +2139,6 @@ end
 case malformed_request_cut
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1221002101
   count REFUSED_MALFORMED=1
@@ -2261,7 +2154,6 @@ end
 case malformed_request_deadline_nonminimal
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1221002101008000
   count REFUSED_MALFORMED=1
@@ -2277,7 +2169,6 @@ end
 case malformed_request_deadline_4_bytes
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12210021010080808001
   count REFUSED_MALFORMED=1
@@ -2293,7 +2184,6 @@ end
 case malformed_reply_cut
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12220001
   count REFUSED_MALFORMED=1
@@ -2309,7 +2199,6 @@ end
 case malformed_cancel_cut
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 12230001
   count REFUSED_MALFORMED=1
@@ -2325,7 +2214,6 @@ end
 case malformed_cancel_with_payload
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1223000100AA
   count REFUSED_MALFORMED=1
@@ -2341,7 +2229,6 @@ end
 case malformed_first_fragment_no_payload
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000520
   count REFUSED_MALFORMED=1
@@ -2357,7 +2244,6 @@ end
 case malformed_ping_9_bytes
   ref 5.4 step 5: a message header error is MALFORMED, answered, seq consumed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 120101000000000000000000
   count REFUSED_MALFORMED=1
@@ -2372,7 +2258,6 @@ end
 case malformed_be
   ref 3.6: counted under MALFORMED, nothing sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 10100000
   count REFUSED_MALFORMED=1
@@ -2387,7 +2272,6 @@ end
 case unsupported_kind_6
   ref 5.4 step 4: unknown or reserved kind or opcode
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121600
   count REFUSED_UNSUPPORTED=1
@@ -2403,7 +2287,6 @@ end
 case unsupported_kind_4_item
   ref 5.4 step 4: unknown or reserved kind or opcode
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1214000100
   count REFUSED_UNSUPPORTED=1
@@ -2419,7 +2302,6 @@ end
 case unsupported_kind_15
   ref 5.4 step 4: unknown or reserved kind or opcode
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 121F00
   count REFUSED_UNSUPPORTED=1
@@ -2435,7 +2317,6 @@ end
 case unsupported_ch0_opcode_3
   ref 5.4 step 4: unknown or reserved kind or opcode
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 120301
   count REFUSED_UNSUPPORTED=1
@@ -2450,7 +2331,6 @@ end
 case unsupported_ch0_opcode_15
   ref 5.4 step 4: unknown or reserved kind or opcode
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 120F01
   count REFUSED_UNSUPPORTED=1
@@ -2465,7 +2345,6 @@ end
 case unsupported_be
   ref 3.6: counted under UNSUPPORTED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 101700
   count REFUSED_UNSUPPORTED=1
@@ -2480,7 +2359,6 @@ end
 case unsupported_second_setup
   ref 5.4 step 4, 8.5: a second SETUP after one was processed OK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 120001010603007FBEBB140204E5AFA9BC030101
   count REFUSED_UNSUPPORTED=1
@@ -2495,7 +2373,6 @@ end
 case too_large_total_len_1025
   ref 5.4 step 7: above max_message, or above 64 on channel 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 13100000810820AA
   count REFUSED_TOO_LARGE=1
@@ -2511,7 +2388,6 @@ end
 case too_large_ping_65
   ref 5.4 step 7: above max_message, or above 64 on channel 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1201010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
   count REFUSED_TOO_LARGE=1
@@ -2526,7 +2402,6 @@ end
 case too_large_ping_fragment_total_65
   ref 5.4 step 7: above max_message, or above 64 on channel 0
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 13010100410000000000000000000000000000
   count REFUSED_TOO_LARGE=1
@@ -2541,7 +2416,6 @@ end
 case too_large_close_65
   ref 8.5: a CLOSE above 64 bytes is dropped and counted TOO_LARGE
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 1002000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
   count REFUSED_TOO_LARGE=1
@@ -2556,7 +2430,6 @@ end
 case too_large_whole
   ref 5.4 step 7: 5 payload bytes with max_message 4
   link max_message=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_s4
   rx 121000200000000000
   count REFUSED_TOO_LARGE=1
@@ -2572,7 +2445,6 @@ end
 case channel0_not_limited_by_max_message
   ref 5.4 step 7, 8.5: channel 0 is limited by 64 only
   link max_message=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_s4
   rx 1201010000000000000000
   tx 200001
@@ -2582,7 +2454,6 @@ end
 case handler_no_handler_ack
   ref 5.4 completion: the return value of the delivery is the answer
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> NO_HANDLER
   rx 1210002001
@@ -2596,7 +2467,6 @@ end
 case handler_no_handler_be
   ref 3.6: counted under the status, nothing sent for best effort
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> NO_HANDLER
   rx 1010002001
@@ -2609,7 +2479,6 @@ end
 case handler_busy_ack
   ref 5.4 completion: the return value of the delivery is the answer
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> BUSY
   rx 1210002001
@@ -2623,7 +2492,6 @@ end
 case handler_busy_be
   ref 3.6: counted under the status, nothing sent for best effort
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> BUSY
   rx 1010002001
@@ -2636,7 +2504,6 @@ end
 case handler_unknown_id_ack
   ref 5.4 completion: the return value of the delivery is the answer
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> UNKNOWN_ID
   rx 1210002001
@@ -2650,7 +2517,6 @@ end
 case handler_unknown_id_be
   ref 3.6: counted under the status, nothing sent for best effort
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_message -> UNKNOWN_ID
   rx 1010002001
@@ -2663,7 +2529,6 @@ end
 case handler_request_no_handler
   ref 7.3: a REQUEST whose handler refuses is answered, the entry is freed
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_request -> NO_HANDLER
   rx 122100210100882701
@@ -2677,7 +2542,6 @@ end
 case handler_bad_result_after_reply
   ref 7.3, 14.5: reply() accepted, then a result other than OK is ignored
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   on_request reply status=0 payload=- -> BUSY
   rx 122100210100882701
@@ -2692,7 +2556,6 @@ end
 case callee_table_full_busy
   ref 5.4 step 8: no free callee entry is BUSY
   link max_calls=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_c1
   rx 122100210100882701
   got request ch=2 id=33 call=1 deadline=5000 payload=01
@@ -2707,7 +2570,6 @@ end
 case duplicate_call_id_malformed
   ref 5.4 step 8: a call_id already open on this side is MALFORMED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 122100210100882701
   got request ch=2 id=33 call=1 deadline=5000 payload=01
@@ -2722,7 +2584,6 @@ end
 case busy_no_free_slot
   ref 5.4 step 9: every pool slot is taken; the first fragment is answered BUSY
   link rx_slots=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_s1
   rx 131000000620AABBCC
   tx -
@@ -2740,7 +2601,6 @@ end
 case busy_continuation_without_slot
   ref 6.2: a continuation with no slot is BUSY; later ones repeat it
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 13100003DDEEFF
   count REFUSED_BUSY=1
@@ -2749,13 +2609,13 @@ case busy_continuation_without_slot
   rx 13100005EEFF
   tx 201100
   tx -
+  count STALE_SEQ=1
   state OPEN
 end
 
 case reassembly_timeout_frees_slot
   ref 6.2: after 3000 ms without a fragment the slot is gone: BUSY
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000620AABBCC
   now 3000
@@ -2769,7 +2629,6 @@ end
 case reassembly_timeout_not_yet
   ref 6.2, 1: at 2999 ms the slot is still there
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000620AABBCC
   now 2999
@@ -2783,7 +2642,6 @@ end
 case reassembly_timeout_restarts
   ref 6.2: every fragment of the message restarts the 3000 ms
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 131000000620AABBCC
   now 2000
@@ -2799,7 +2657,6 @@ end
 case unsolicited_ack_none_in_flight
   ref 6.3: a final ACK that matches nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   rx 201000
   count UNSOLICITED_ACK=1
@@ -2810,7 +2667,6 @@ end
 case unsolicited_ack_other_seq
   ref 6.3: ACKs are matched by channel and seq; the message stays in flight
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   publish ch=1 id=32 ack=1 payload=01 -> OK
   tx 1210002001
@@ -2826,7 +2682,6 @@ end
 case unsolicited_ack_repeat
   ref 6.3: a second copy of the final ACK matches nothing
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   publish ch=1 id=32 ack=1 payload=01 -> OK
   tx 1210002001
@@ -2841,7 +2696,6 @@ end
 case unsolicited_progress_ack_both_reliable
   ref 6.3: a progress ACK when both sides are RELIABLE
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_a
   publish ch=1 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F10 -> OK
   tx 131000001120000102030405060708090A0B0C0D
@@ -2858,7 +2712,6 @@ end
 case unsolicited_progress_ack_whole_message
   ref 6.3: a progress ACK for a message that is not fragmented
   link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_n
   publish ch=1 id=32 ack=1 payload=01 -> OK
   tx 1210002001
@@ -2874,7 +2727,6 @@ end
 case unsolicited_progress_ack_other_seq
   ref 6.3: a progress ACK with another seq
   link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_n
   publish ch=1 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F10 -> OK
   tx 131000001120000102030405060708090A0B0C0D
@@ -2891,7 +2743,6 @@ end
 case bad_ack_beyond_sent_or_total
   ref 6.3: offset above sent_end, or at total_len, is BAD_ACK
   link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_n
   publish ch=3 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
   tx 133000002820000102030405060708090A0B0C0D
@@ -2913,7 +2764,6 @@ end
 case bad_ack_above_sent_end_window_1
   ref 6.1, 6.3: window 1: one fragment out; an offset beyond it is BAD_ACK
   link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_w1
   publish ch=3 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
   tx 133000002820000102030405060708090A0B0C0D
@@ -2930,7 +2780,6 @@ end
 case setup_refused_missing_codecs
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -2945,7 +2794,6 @@ end
 case setup_refused_names_wrong_length
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010500000000000204E5AFA9BC030101
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -2960,7 +2808,6 @@ end
 case setup_refused_names_twice
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB14010603007FBEBB140204E5AFA9BC030101
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -2975,7 +2822,6 @@ end
 case setup_refused_out_of_order
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1200000204E5AFA9BC010603007FBEBB14030101
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -2990,7 +2836,6 @@ end
 case setup_refused_tlv_runs_past_end
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC030201
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -3005,7 +2850,6 @@ end
 case setup_refused_one_byte_left
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC03010104
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -3020,7 +2864,6 @@ end
 case setup_refused_codecs_empty
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC0300
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -3035,7 +2878,6 @@ end
 case setup_refused_codecs_nine
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC0309000000000000000000
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -3050,7 +2892,6 @@ end
 case setup_refused_critical_last
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC0301018600
   got event ESTABLISHED_NOT_OPEN arg=UNSUPPORTED
@@ -3065,7 +2906,6 @@ end
 case setup_refused_critical_first
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1200008600010603007FBEBB140204E5AFA9BC030101
   got event ESTABLISHED_NOT_OPEN arg=UNSUPPORTED
@@ -3080,7 +2920,6 @@ end
 case setup_refused_critical_after_malformed
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1200000105000000000086000204E5AFA9BC030101
   got event ESTABLISHED_NOT_OPEN arg=MALFORMED
@@ -3095,7 +2934,6 @@ end
 case setup_refused_too_large_65
   ref 8.5, 8.6: scanned left to right, the first failure decides
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 1200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
   got event ESTABLISHED_NOT_OPEN arg=TOO_LARGE
@@ -3110,7 +2948,6 @@ end
 case setup_skips_unknown_noncritical_tlvs
   ref 8.5: types 0x04, 0x05, 0x06 are skipped anywhere
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB140402AABB0204E5AFA9BC0500030101060101
   tx 200000
@@ -3123,7 +2960,6 @@ end
 case names_differ_rejects_every_id
   ref 9.3: diverged tables: NAMES_DIFFER, agreed count 0, ids rejected locally
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007EBEBB140204E5AFA9BC030101
   got event NAMES_DIFFER
@@ -3138,7 +2974,6 @@ end
 case schemas_differ_continues
   ref 9.4: other schema digest: SCHEMAS_DIFFER, the session opens
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run estab_a
   rx 120000010603007FBEBB14020401000000030101
   got event SCHEMAS_DIFFER
@@ -3151,10 +2986,9 @@ end
 case no_common_codec_rejects_payloads
   ref 9.2: no common codec: payloads rejected locally, empty ones are not
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
-  ignore event NO_COMMON_CODEC
   run estab_a
   rx 120000010603007FBEBB140204E5AFA9BC030104
+  got event NO_COMMON_CODEC
   tx 200000
   rx 200000
   got event OPEN arg=3
@@ -3162,12 +2996,12 @@ case no_common_codec_rejects_payloads
   publish ch=1 id=32 ack=0 payload=- -> OK
   tx 10100020
   tx -
+  count WOULD_BLOCK=0
 end
 
 case names_prefix_agrees
   ref 9.3: the peer table is a prefix: m = 2, id 34 is rejected
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
   run open_p2
   publish ch=1 id=34 ack=0 payload=01 -> UNKNOWN_ID
   publish ch=1 id=33 ack=0 payload=01 -> OK
@@ -3182,39 +3016,474 @@ end
 case close_received_reason_0
   ref 8.5, 8.7: the CLOSE is honoured; HELLO again with a new nonce
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
-  ignore event SESSION_LOST
   run open_a
   nonce 5566AA01
   rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
   state HELLO
   tx 001101AA665500000000F400000408010300
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=1
 end
 
 case close_received_reason_1
   ref 8.5, 8.7: the CLOSE is honoured; HELLO again with a new nonce
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
-  ignore event SESSION_LOST
   run open_a
   nonce 5566AA01
   rx 10020001
+  got event SESSION_LOST arg=CLOSE_RECEIVED
   state HELLO
   tx 001101AA665500000000F400000408010300
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=1
 end
 
 case close_received_no_reason
   ref 8.5, 8.7: the CLOSE is honoured; HELLO again with a new nonce
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  ignore event CAN_SEND
-  ignore event SESSION_LOST
   run open_a
   nonce 5566AA01
   rx 100200
+  got event SESSION_LOST arg=CLOSE_RECEIVED
   state HELLO
   tx 001101AA665500000000F400000408010300
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=1
+end
+
+case bad_format_with_bad_type_open
+  ref 3.1, 3.5 step 2: format 1, 2, 3 with type 3 is BAD_FORMAT, not BAD_TYPE
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 7010002001
+  rx F0
+  rx B31000
+  rx B0100020
+  count BAD_FORMAT=4 BAD_TYPE=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case bad_format_with_bad_type_hello
+  ref 3.1, 3.5 step 2: format 1, 2, 3 with type 3 is BAD_FORMAT, not BAD_TYPE
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_a
+  rx 7010002001
+  rx F0
+  rx B31000
+  rx B0100020
+  count BAD_FORMAT=4 BAD_TYPE=0
+  tx -
+  state HELLO
+end
+
+case bad_format_with_bad_type_closed
+  ref 3.1, 3.5 step 2: format 1, 2, 3 with type 3 is BAD_FORMAT, not BAD_TYPE
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 7010002001
+  rx F0
+  rx B31000
+  rx B0100020
+  count BAD_FORMAT=4 BAD_TYPE=0
+  tx -
+  state CLOSED
+end
+
+case bad_format_before_crc
+  ref 3.5 step 2 before step 3: a 1-byte or 2-byte unit with a wrong format is BAD_FORMAT, not CRC
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run open_u
+  rx F0
+  rx 7010
+  count BAD_FORMAT=2 CRC=0
+  tx -
+  state OPEN
+  rx 121000200168EA44B0
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000C3436BB7
+  tx -
+end
+
+case bad_type_before_crc
+  ref 3.5 step 2 before step 3: a 1-byte unit of type 3 is BAD_TYPE, not CRC
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run open_u
+  rx 30
+  rx 3F10
+  count BAD_TYPE=2 CRC=0
+  tx -
+  state OPEN
+  rx 121000200168EA44B0
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000C3436BB7
+  tx -
+end
+
+case oversize_hello_in_hello
+  ref 3.4, 3.5 step 4: a 21-byte HELLO, own max_packet 20: OVERSIZE, nothing is sent
+  link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_h20
+  rx 0011D4C3B2A100000000F400000104010300000000
+  count OVERSIZE=1 NOT_ESTABLISHED=0
+  tx -
+  state HELLO
+end
+
+case oversize_hello_in_closed
+  ref 3.4, 3.5 step 4: a 21-byte HELLO, own max_packet 20: OVERSIZE before the state
+  link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 0011D4C3B2A100000000F400000104010300000000
+  count OVERSIZE=1 NOT_ESTABLISHED=0
+  tx -
+  state CLOSED
+end
+
+case oversize_hello_in_open
+  ref 3.4, 3.5 step 4: a 21-byte HELLO, own max_packet 20: OVERSIZE, not a restart
+  link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_h20
+  rx 01110DF0AD0B44332211F400000104010300000000
+  count OVERSIZE=1 BAD_HELLO=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case hello_of_own_max_packet_accepted
+  ref 3.4, 3.5 step 4: a HELLO of exactly 20 bytes is accepted (the extra bytes are ignored) and answered
+  link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_h20
+  rx 0011D4C3B2A100000000F4000001040103000000
+  tx 001144332211D4C3B2A11400000408010300
+  tx -
+  count OVERSIZE=0
+  state HELLO
+end
+
+case oversize_hello_crc_binding
+  ref 3.4, 3.5 step 4: a 21-byte HELLO, own max_packet 20: OVERSIZE, size after the trailer
+  link max_packet=20 mtu=24 integrity=0 ordered=0 reliable=0 names=3
+  link digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_u20
+  rx 0011D4C3B2A100000000F40000010400030000000055A111A9
+  count OVERSIZE=1 CRC=0
+  tx -
+  state HELLO
+end
+
+case oversize_ack_packet
+  ref 3.5 step 4: a packet of any type: a 21-byte ACK (the bytes after its end are ignored) is OVERSIZE
+  link max_packet=20 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s20b
+  rx 201000000000000000000000000000000000000000
+  count OVERSIZE=1 UNSOLICITED_ACK=0
+  tx -
+  state OPEN
+end
+
+case crc_short_unit_hello
+  ref 3.5 step 3, 4.3: shorter than 5 bytes is CRC in every state, before the state is looked at (no stray HELLO)
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run hello_u
+  rx 10
+  rx 10100020
+  rx 0011D4C3
+  count CRC=3 NOT_ESTABLISHED=0 TRUNCATED=0
+  tx -
+  state HELLO
+end
+
+case crc_unit_of_5_bytes_hello
+  ref 3.5 step 3, 5: 5 bytes: trailer stripped, not compared; packet of 1 byte is TRUNCATED
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run hello_u
+  rx 1010002001
+  count CRC=0 TRUNCATED=1 NOT_ESTABLISHED=0
+  tx -
+  state HELLO
+end
+
+case crc_short_unit_closed
+  ref 3.5 step 3, 4.3: shorter than 5 bytes is CRC in every state, before the state is looked at (no stray HELLO)
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  rx 10
+  rx 10100020
+  rx 0011D4C3
+  count CRC=3 NOT_ESTABLISHED=0 TRUNCATED=0
+  tx -
+  state CLOSED
+end
+
+case crc_unit_of_5_bytes_closed
+  ref 3.5 step 3, 5: 5 bytes: trailer stripped, not compared; packet of 1 byte is TRUNCATED
+  link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  rx 1010002001
+  count CRC=0 TRUNCATED=1 NOT_ESTABLISHED=0
+  tx -
+  state CLOSED
+end
+
+case frame_fmax_exact_in_chunks
+  ref 4.4: a frame of exactly Fmax = 25 bytes is legal, whatever the chunks
+  link max_packet=20 boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  rx 19300102030405060708090A0B0C0D0E0F101112
+  rx 13AAAAAAAA00
+  count FRAME_TOO_LONG=0 BAD_TYPE=1
+  tx -
+  state CLOSED
+end
+
+case empty_frame_leading_zero
+  ref 4.4: the 00 in front of a frame is an empty frame (not a unit of PACKETS_IN); the frame after it is handled
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 0003121007200168EA44B000
+  count EMPTY_FRAME=1 NOT_ESTABLISHED=1 PACKETS_IN=1
+  tx -
+  state CLOSED
+end
+
+case oversize_stream_decode_longer_than_n
+  ref 4.4: n = 255, Fmax = 257: the frame decodes to 256 bytes (more than n needs n >= 255): OVERSIZE
+  link max_packet=251 mtu=251 boundaries=0 integrity=0 reliable=0 names=3
+  link digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101051B70A99100
+  count OVERSIZE=1 CRC=0 COBS=0 FRAME_TOO_LONG=0 NOT_ESTABLISHED=0
+  tx -
+  state CLOSED
+end
+
+case handler_bad_result_too_large_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> TOO_LARGE
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_not_open_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> NOT_OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_invalid_argument_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> INVALID_ARGUMENT
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_not_found_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> NOT_FOUND
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_would_block_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> WOULD_BLOCK
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_no_codec_ack
+  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> NO_CODEC
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_be
+  ref 7.3: a bad handler result, best effort: counted, nothing sent
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> TOO_LARGE
+  rx 1010002001
+  got message ch=1 id=32 ack=0 payload=01
+  count HANDLER_BAD_RESULT=1
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_request
+  ref 7.3: a bad handler result: MALFORMED, counted; the entry is freed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_request -> NOT_FOUND
+  rx 122100210100882701
+  got request ch=2 id=33 call=1 deadline=5000 payload=01
+  tx 202700
+  count HANDLER_BAD_RESULT=1
+  tx -
+  on_request -> OK
+  rx 122101210100882701
+  got request ch=2 id=33 call=1 deadline=5000 payload=01
+  tx 202001
+  tx -
+  state OPEN
+end
+
+case handler_unsupported_ack
+  ref 7.3, 8.5: UNSUPPORTED is a result a handler may give: answered, not bad
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> UNSUPPORTED
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201400
+  count REFUSED_UNSUPPORTED=1 HANDLER_BAD_RESULT=0
+  tx -
+  state OPEN
+end
+
+case handler_unsupported_be
+  ref 7.3, 3.6: UNSUPPORTED for best effort: counted, nothing sent
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> UNSUPPORTED
+  rx 1010002001
+  got message ch=1 id=32 ack=0 payload=01
+  count REFUSED_UNSUPPORTED=1 HANDLER_BAD_RESULT=0
+  tx -
+  state OPEN
+end
+
+case too_large_be
+  ref 3.6, 5.4 step 7: 5 bytes with max_message 4, best effort: counted, nothing sent
+  link max_message=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s4
+  rx 101000200000000000
+  count REFUSED_TOO_LARGE=1
+  tx -
+  state OPEN
+  rx 1010012001
+  got message ch=1 id=32 ack=0 payload=01
+  tx -
+end
+
+case busy_no_free_slot_be
+  ref 5.4 step 9, 3.6: a best-effort first fragment with every slot taken is lost and counted REFUSED_BUSY
+  link rx_slots=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s1
+  rx 131000000620AABBCC
+  tx -
+  rx 112000000620AABBCC
+  count REFUSED_BUSY=1
+  tx -
+  rx 13100003DDEEFF
+  got message ch=1 id=32 ack=1 payload=AABBCCDDEEFF
+  tx 201000
+  tx -
+  state OPEN
+end
+
+case progress_ack_not_advancing_ignored
+  ref 6.3 row 'ignore': offset <= acked_offset: no action, nothing counted
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_n
+  publish ch=3 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
+  tx 133000002820000102030405060708090A0B0C0D
+  tx 1330000E0E0F101112131415161718191A1B1C1D
+  tx 1330001E1E1F2021222324252627
+  tx -
+  rx 2130000E
+  tx -
+  rx 2130000E
+  count UNSOLICITED_ACK=0 BAD_ACK=0 STALE_SEQ=0
+  tx -
+  rx 2130000A
+  count UNSOLICITED_ACK=0 BAD_ACK=0 STALE_SEQ=0
+  tx -
+  rx 2130000E
+  count UNSOLICITED_ACK=0 BAD_ACK=0 STALE_SEQ=0
+  tx -
+  rx 2130001E
+  tx -
+  rx 203000
+  got result call=0 status=0 payload=-
+  tx -
+  state OPEN
 end
 

@@ -71,13 +71,16 @@ class Pair:
         out = pkt + P.trailer(snd, rcv, pkt) if self.crc else pkt
         return P.frame(out) if self.stream else out
 
-    def tx(self, pkt):
-        """Step: the link under test returns pkt (framed, with CRC when the binding has it)."""
-        return "tx " + hx(self.wire(pkt, True))
+    def tx(self, pkt, lead=False):
+        """Step: the link under test returns pkt (framed, with CRC when the binding has it).
 
-    def rx(self, pkt):
-        """Step: the peer's pkt arrives at the link under test."""
-        return "rx " + hx(self.wire(pkt, False))
+        lead=True puts the extra 00 of spec 4.4 in front of the frame (stream binding only).
+        """
+        return "tx " + hx((b"\x00" if lead else b"") + self.wire(pkt, True))
+
+    def rx(self, pkt, lead=False):
+        """Step: the peer's pkt arrives at the link under test (lead as for tx)."""
+        return "rx " + hx((b"\x00" if lead else b"") + self.wire(pkt, False))
 
     def hello_me(self, e=0, echo=0, **kw):
         """A HELLO as the link under test sends it."""

@@ -9,24 +9,47 @@ sys.path.insert(0, HERE)
 OUT = os.path.dirname(HERE)
 
 import gen_bad  # noqa: E402
+import gen_call  # noqa: E402
+import gen_call_crc  # noqa: E402
 import gen_examples  # noqa: E402
 import gen_frame  # noqa: E402
+import gen_hs_hello  # noqa: E402
+import gen_hs_session  # noqa: E402
+import gen_hs_setup  # noqa: E402
+import gen_rel_fragments  # noqa: E402
+import gen_rel_reliability  # noqa: E402
+import gen_rel_scheduler  # noqa: E402
+import gen_rel_sequence  # noqa: E402
+import gen_stream  # noqa: E402
 import lk_selfcheck  # noqa: E402
 
 # One line per vector file: (file name, function that returns its text). Add new generators here.
+# Each file is also written by its own generator (python3 -I vectors/tools/gen_NAME.py [--check]).
 GENERATORS = [
     ("frame.linkvec", gen_frame.build),
     ("examples.linkvec", gen_examples.build),
     ("bad_input.linkvec", gen_bad.build),
+    ("handshake.linkvec", gen_hs_hello.build),
+    ("setup.linkvec", gen_hs_setup.build),
+    ("session.linkvec", gen_hs_session.build),
+    ("reliability.linkvec", gen_rel_reliability.build),
+    ("sequence.linkvec", gen_rel_sequence.build),
+    ("fragments.linkvec", gen_rel_fragments.build),
+    ("scheduler.linkvec", gen_rel_scheduler.build),
+    ("calls.linkvec", gen_call.build),
+    ("crc_binding.linkvec", gen_call_crc.build),
+    ("stream.linkvec", gen_stream.build),
 ]
 
 
-def main(argv):
-    """Write every file, or with --check report files that differ and return 1."""
+def main(argv, only=None):
+    """Write every file (or only the named one), or with --check report files that differ and return 1."""
     lk_selfcheck.run()
     check = "--check" in argv
     bad = 0
     for name, build in GENERATORS:
+        if only and name != only:
+            continue
         text, path = build(), os.path.join(OUT, name)
         if check:
             try:

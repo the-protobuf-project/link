@@ -35,7 +35,7 @@ def refused(v):
 
 
 def differences(v):
-    """NAMES_DIFFER, SCHEMAS_DIFFER, NO_COMMON_CODEC and a peer whose table is a prefix of mine."""
+    """NAMES_DIFFER, SCHEMAS_DIFFER, NO_COMMON_CODEC (one event, no argument) and a peer table that is a prefix."""
     def finish(pair, events, extra):
         """Steps after estab: the peer SETUP, its events, both ACKs, the OPEN event, then extra."""
         return [pair.rx(P.data(0, P.SETUP, 0, extra[0], True)), events, pair.tx(P.ack_final(0, 0, 0)),
@@ -49,9 +49,9 @@ def differences(v):
             "got event OPEN arg=3", "state OPEN"])
     v.case("no_common_codec_rejects_payloads", "9.2: no common codec: payloads rejected locally, empty ones are not", A,
            [v.run(A, "estab"), A.rx(P.data(0, P.SETUP, 0, NAMES + SCHEMA + P.tlv(3, b"\x04"), True)),
-            A.tx(P.ack_final(0, 0, 0)), A.rx(P.ack_final(0, 0, 0)), "got event OPEN arg=3",
-            publish(1, 32, 0, b"\x01", "NO_CODEC"), publish(1, 32, 0, b"", "OK"),
-            A.tx(P.data(1, 0, 0, P.h_publish(32))), "tx -"], ignore=("CAN_SEND", "NO_COMMON_CODEC"))
+            "got event NO_COMMON_CODEC", A.tx(P.ack_final(0, 0, 0)), A.rx(P.ack_final(0, 0, 0)),
+            "got event OPEN arg=3", publish(1, 32, 0, b"\x01", "NO_CODEC"), publish(1, 32, 0, b"", "OK"),
+            A.tx(P.data(1, 0, 0, P.h_publish(32))), "tx -", count(WOULD_BLOCK=0)])
     p2 = Pair("p2", names=3, peer=dict(names=2, digests="00000000,09E263A3,38EFEE64"))
     v.case("names_prefix_agrees", "9.3: the peer table is a prefix: m = 2, id 34 is rejected", p2,
            [v.run(p2, "open"), publish(1, 34, 0, b"\x01", "UNKNOWN_ID"), publish(1, 33, 0, b"\x01"),
@@ -60,10 +60,10 @@ def differences(v):
 
 
 def close(v):
-    """A received CLOSE loses the session and restarts at HELLO with a new nonce."""
+    """A received CLOSE loses the session (SESSION_LOST, CLOSE_RECEIVED) and restarts at HELLO with a new nonce."""
     for name, pkt in (("reason_0", P.data(0, P.CLOSE, 0, b"\x00")), ("reason_1", P.data(0, P.CLOSE, 0, b"\x01")),
                       ("no_reason", P.data(0, P.CLOSE, 0, b""))):
         new = P.hello(0x5566AA01, 0, 0, names=3)
         v.case("close_received_" + name, "8.5, 8.7: the CLOSE is honoured; HELLO again with a new nonce", A,
-               [v.run(A, "open"), "nonce 5566AA01", A.rx(pkt), "state HELLO", A.tx(new), "tx -"],
-               ignore=("CAN_SEND", "SESSION_LOST"))
+               [v.run(A, "open"), "nonce 5566AA01", A.rx(pkt), "got event SESSION_LOST arg=CLOSE_RECEIVED",
+                "state HELLO", A.tx(new), "tx -", count(SESSIONS_LOST=1, SESSIONS_OPENED=1)])

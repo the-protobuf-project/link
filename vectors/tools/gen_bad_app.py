@@ -49,7 +49,7 @@ def slots(v):
             "tx -", s1.rx(cont), got_msg(1, 32, 1, B("AA BB CC DD EE FF")), s1.tx(P.ack_final(1, 0, 0)), "tx -", OPEN])
     v.case("busy_continuation_without_slot", "6.2: a continuation with no slot is BUSY; later ones repeat it", A,
            [v.run(A, "open"), A.rx(cont), count(REFUSED_BUSY=1), A.tx(P.ack_final(1, 1, 0)), "tx -", A.rx(rest),
-            A.tx(P.ack_final(1, 1, 0)), "tx -", OPEN])
+            A.tx(P.ack_final(1, 1, 0)), "tx -", count(STALE_SEQ=1), OPEN])
     v.case("reassembly_timeout_frees_slot", "6.2: after 3000 ms without a fragment the slot is gone: BUSY", A,
            [v.run(A, "open"), A.rx(f1), "now 3000", A.rx(cont), count(REFUSED_BUSY=1), A.tx(P.ack_final(1, 1, 0)),
             "tx -", OPEN])

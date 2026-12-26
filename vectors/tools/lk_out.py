@@ -6,9 +6,10 @@ from lk_wire import hx
 class Vec:
     """One .linkvec file: macros first, then cases; names are unique."""
 
-    def __init__(self, title):
-        """title goes into the header comment."""
+    def __init__(self, title, strict=False):
+        """title goes into the header comment; strict=True records every event (no case ignores one)."""
         self.head, self.macros, self.cases, self.names = [title], {}, [], set()
+        self.ignore = () if strict else ("CAN_SEND",)
 
     def _name(self, name):
         """Register a block name and fail when it was used already."""
@@ -26,14 +27,32 @@ class Vec:
             self.macros[name] = body
         return "run " + name
 
-    def case(self, name, ref, pair, steps, ignore=("CAN_SEND",)):
-        """Add a link case: ref, the link line of pair, ignored events, then the steps."""
+    def case(self, name, ref, pair, steps, ignore=None, io=False):
+        """Add a link case: ref, the link line of pair, ignored events, then the steps.
+
+        ignore=None takes the default of the file (strict files ignore nothing). io=True ends the case
+        with the counters PACKETS_IN and PACKETS_OUT (spec 3.6) computed from its rx and tx steps.
+        """
         self._name(name)
+        steps = list(flat(steps))
+        if io:
+            steps.append(self.io_count(steps))
         lines = ["case " + name, "  ref " + ref]
         if pair is not None:
             lines += ["  " + x for x in pair.link()]
-        lines += ["  ignore event " + e for e in ignore]
-        self.cases.append(lines + ["  " + s for s in flat(steps)] + ["end"])
+        lines += ["  ignore event " + e for e in (self.ignore if ignore is None else ignore)]
+        self.cases.append(lines + ["  " + s for s in steps] + ["end"])
+
+    def io_count(self, steps):
+        """The step 'count PACKETS_IN=n PACKETS_OUT=m': non-empty rx units and tx packets, macros expanded."""
+        n_in = n_out = 0
+        for s in steps:
+            for t in (self.macros[s[4:]] if s.startswith("run ") else [s]):
+                w = t.split(" ")
+                if len(w) == 2 and w[1] != "-":
+                    n_in += w[0] == "rx"
+                    n_out += w[0] == "tx"
+        return "count PACKETS_IN=%d PACKETS_OUT=%d" % (n_in, n_out)
 
     def fn(self, name, ref, line):
         """Add a function case (crc, cobs_encode or cobs_decode) of one line."""

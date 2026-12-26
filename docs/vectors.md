@@ -6,15 +6,28 @@ the application calls, and states what must be observed. Everything is written i
 ([spec.md](spec.md)), not in the names of one language's API. A runtime passes when every case of every file passes.
 
 Every byte, callback, counter and state in the files comes from the spec text, by a script written from the spec
-(`vectors/tools/`, see "Regenerating"). No vector was taken from a runtime. Section numbers and line numbers are those of spec.md.
+(`vectors/tools/`, see "Regenerating"). No vector was taken from a runtime. Section numbers and line numbers are those of spec.md
+after the corrections of the sheets S1 to S9 and T1 to T19 (what they decided is stated in the sections they name; a case checks it).
 
 ## 1. Files
 
 | File | Cases | What it holds |
 |---|---|---|
-| `vectors/frame.linkvec` | 42 | Function cases (no link): the CRC check value and the CRC cases of spec 4.3, 15 and 16 (X1 serial, X5, the A=2,B=4 then A=3,B=5 case, the reflected X2 packet); every row of the COBS encoder table of 4.4, the X1 and X5 frames, more runs of 253 and 254 bytes; the decoder (inverse of every encoding, non-canonical input) and its errors. |
-| `vectors/examples.linkvec` | 35 | X1 to X7 of section 16 as link cases, each side as the link under test where the example shows both: X1 (BLE send and receive, serial receive), X2 (caller, callee), X3 (A and B handshake), X4 (sender, receiver, the progress-ACK variant with a gap), X5 (framed HELLO), X6 (header arithmetic, the 1024-byte transfer at packet sizes 20, 244 and 1396, readings beside a transfer, CANCEL, PING, CLOSE), X7 (fragmented SETUP). |
-| `vectors/bad_input.linkvec` | 208 | At least one case for every drop reason of 3.6 (all 20) and every step of 3.5, in the state where it applies; the refused statuses (counted as REFUSED_*); SETUP errors and differences (8.5, 9); a received CLOSE. Each case checks the counter, that nothing is sent (`tx -`), and the state; most end with a probe that the sequence state is unchanged. |
+| `vectors/frame.linkvec` | 44 | Function cases (no link): the CRC check value and the CRC cases of spec 4.3, 15 and 16 (X1 serial, X5, the A=2,B=4 then A=3,B=5 case, the reflected X2 packet); every row of the COBS encoder table of 4.4, the X1 and X5 frames, more runs of 253 and 254 bytes; the decoder (inverse of every encoding, non-canonical input, the empty input, 257 bytes of 01) and its errors. |
+| `vectors/examples.linkvec` | 41 | X1 to X7 of section 16 as link cases, each side as the link under test where the example shows both: X1 (BLE send and receive, serial receive), X2 (caller, callee; the deadline field when the first packet is taken, a retransmission, a BUSY resend), X3 (A and B handshake, with the counters of a session), X4 (sender, receiver, the progress-ACK variant with a gap), X5 (framed HELLO received, and taken as the first frame after up with its extra 00), X6 (header arithmetic, the 1024-byte transfer at packet sizes 20, 244 and 1396, readings beside a transfer, CANCEL, PING, CLOSE), X7 (fragmented SETUP). |
+| `vectors/bad_input.linkvec` | 239 | At least one case for every drop reason of 3.6 (all 20) and every step of 3.5, in the state where it applies (the format check before the type check, HELLO and every other type against own max_packet, units shorter than 5 bytes in every state, stream frames of exactly Fmax and decodes longer than n); the refused statuses (counted as REFUSED_*, best effort too); handler results (7.3); ACKs that change nothing (6.3); SETUP errors and differences (8.5, 9); a received CLOSE. Each case checks the counter, that nothing is sent (`tx -`), and the state; most end with a probe that the sequence state is unchanged. |
+| `vectors/handshake.linkvec` | 57 | Section 8.1 to 8.4 and 15: the order of the HELLOs, the repeat schedule, the reply and stray rules, own nonce, the 100 ms limits at 99 and 100 ms, stale and restart HELLOs (a wrong ESTABLISHED that is not corrected), versions, sizes frozen at ESTABLISHED, `set_mtu`, the echo after a session loss. |
+| `vectors/setup.linkvec` | 42 | Sections 8.5, 8.6 and 9: SETUP and receive-ready, the agreement (names, schema, codecs; events in the order of 8.6), refused SETUPs, BUSY, setup_timeout (also with an unacknowledged SETUP), resends, fragmented SETUP, ids outside 32..31+m. |
+| `vectors/session.linkvec` | 69 | Sections 8.3, 8.5 and 8.7: a session lost by every cause with what is in flight (also a SETUP and a served call), retries, CLOSE received and sent, transport down and up, PING (timers, WOULD_BLOCK, CAN_SEND), a fresh session, the counters SESSIONS_OPENED, SESSIONS_LOST, PACKETS_IN, PACKETS_OUT, RETRANSMITS. |
+| `vectors/reliability.linkvec` | 87 | Sections 6.3 to 6.8: progress ACKs, retransmission, BUSY, backpressure, local rejections. |
+| `vectors/sequence.linkvec` | 42 | Sections 5.1 to 5.3: the two sequence spaces, d = 0/255/ahead/old, wrap, the best-effort window, ACK flags. |
+| `vectors/fragments.linkvec` | 36 | Sections 6.1 and 6.2: the sender cuts, the receiver reassembles. |
+| `vectors/scheduler.linkvec` | 20 | Sections 5.5 and X6: which packet is returned next, priorities. |
+| `vectors/calls.linkvec` | 110 | Sections 7.1 to 7.6, 14.4 and 14.5: calls as caller and callee. |
+| `vectors/crc_binding.linkvec` | 39 | Section 4.3 and 15 on a datagram binding with the CRC trailer. |
+| `vectors/stream.linkvec` | 32 | Section 4.4: the stream binding, the extra 00, chunks, resynchronisation, Fmax. |
+
+The case counts of the last seven rows are those of the files when this table was written; `tools/check_vectors.sh` prints the current ones.
 
 Case names are the prefix of what they test (`bad_varint_*`, `stale_seq_*`, `crc_*`, ...); the `ref` line of every case names the
 section of the spec that decides it.
@@ -31,7 +44,8 @@ section of the spec that decides it.
   not nest and hold no `link` line.
 - Inside a case, before any step: `ref TEXT` (informative), `link key=value ...` (configuration of the link under test; may be
   repeated, the files wrap it at 110 columns; a key not given has the default below), `ignore event NAME` (such callbacks are not
-  recorded).
+  recorded). A case ignores an event only when it is not about it and the spec lets it happen; the files frame, examples,
+  bad_input, handshake, setup and session ignore none, so a callback that the spec does not name fails the case.
 
 ### Configuration keys of `link` (defaults in brackets)
 
@@ -53,16 +67,22 @@ when integrity or ordered is 0; COBS framing is on when boundaries is 0.
   queue fails the case).
 - `rx BYTES`: bytes arrive: one transport unit when boundaries=1, any chunk of the stream when boundaries=0.
 - `tx BYTES`: ask for bytes to send once; exactly these bytes must come back (one unit; with boundaries=0 one frame with its
-  delimiter). `tx -`: ask once; nothing may come back. A packet that is pending but never asked for is not checked.
+  delimiter, and the extra `00` in front of it for the first frame after `up` and for a frame taken 100 ms or more after the
+  previous one, spec 4.4). `tx -`: ask once; nothing may come back. A packet that is pending but never asked for is not checked
+  and is not counted as taken (PACKETS_OUT).
 - `publish ch=N id=N ack=0|1 payload=BYTES -> RESULT`
-- `call ch=N id=N deadline=MS payload=BYTES -> OK call=N` or `-> RESULT`
+- `call ch=N id=N deadline=MS payload=BYTES -> OK call=N` or `-> RESULT` (`deadline` is relative, in ms: what the application
+  gives; the REQUEST carries the time remaining when its first packet is taken, spec 7.4)
 - `cancel call=N -> RESULT`, `reply call=N status=N payload=BYTES -> RESULT`, `ping -> RESULT`, `close reason=N -> RESULT`
+  (`close` has the result OK in every state, spec 8.5; `ping` is WOULD_BLOCK while channel 0 has a SETUP or a PING in flight)
 - `on_message -> RESULT`: what the message handler returns from now on [OK].
 - `on_request -> RESULT`: what the request handler returns from now on [OK]. `on_request reply status=N payload=BYTES -> RESULT`:
   the handler first calls reply for that call (it must be accepted), then returns RESULT.
 
 RESULT is one of OK, WOULD_BLOCK, NOT_OPEN, TOO_LARGE, UNKNOWN_ID, NO_CODEC, INVALID_ARGUMENT, NOT_FOUND, BUSY, NO_HANDLER,
-UNSUPPORTED (the local results of 6.7, 7.3 and 7.4).
+UNSUPPORTED (the local results of 6.7, 7.3 and 7.4). A handler may give OK, BUSY, NO_HANDLER, UNKNOWN_ID and UNSUPPORTED here;
+any other result of this list is a result Link cannot use (answered MALFORMED, counted HANDLER_BAD_RESULT, 7.3). MALFORMED
+itself is not in the list, so a handler that returns it cannot be written (section 7).
 
 ### Steps that check
 
@@ -71,14 +91,21 @@ oldest recorded callback and must match it in every key written. Before the next
 the record must be empty.
 
 - `got message ch=N id=N ack=0|1 payload=BYTES`
-- `got request ch=N id=N call=N deadline=MS payload=BYTES`
+- `got request ch=N id=N call=N deadline=MS payload=BYTES` (`deadline`: the relative field of the REQUEST in ms, as it arrived)
 - `got result call=N status=N payload=BYTES` (call=0: an acknowledged publish or a ping; status: google.rpc.Code number)
 - `got event NAME [arg=VALUE]`. NAME: OPEN (arg: the agreed id count), ESTABLISHED_NOT_OPEN (arg: the status name, e.g.
-  MALFORMED), INCOMPATIBLE_VERSION, SESSION_LOST (arg: cause name of 8.7), NAMES_DIFFER, SCHEMAS_DIFFER, NO_COMMON_CODEC,
-  CAN_SEND, CALL_CANCELLED (arg: call id), CALL_EXPIRED (arg: call id). The key of the argument is literally `arg`.
+  MALFORMED), INCOMPATIBLE_VERSION, SESSION_LOST (arg: RETRIES, CLOSE_RECEIVED, PEER_RESTART, SETUP_TIMEOUT or TRANSPORT_DOWN,
+  the causes of 8.7; there is none for LOCAL_CLOSE and none when the state was HELLO), NAMES_DIFFER, SCHEMAS_DIFFER,
+  NO_COMMON_CODEC (one event, no argument, 9.2), CAN_SEND (no argument, 6.7), CALL_CANCELLED (arg: call id), CALL_EXPIRED (arg:
+  call id). The key of the argument is literally `arg`. Order (8.6, 8.7, 6.7): at the peer's SETUP NAMES_DIFFER, SCHEMAS_DIFFER,
+  NO_COMMON_CODEC, then OPEN; at a session loss first the completions of what was in flight, then SESSION_LOST; a completion
+  before CAN_SEND. A SETUP and a CLOSE have no completion.
 - `state CLOSED|HELLO|ESTABLISHED|OPEN`
-- `count NAME=N ...`: the local counter NAME (a drop reason of 3.6, a refused status with the prefix REFUSED_, or
-  HANDLER_BAD_RESULT) has exactly this value. Counters start at 0 in every case.
+- `count NAME=N ...`: the local counter NAME has exactly this value. Counters start at 0 in every case. The 35 names of 3.6:
+  the 20 drop reasons, REFUSED_NOT_OPEN, REFUSED_UNKNOWN_ID, REFUSED_UNSUPPORTED, REFUSED_NO_HANDLER, REFUSED_MALFORMED,
+  REFUSED_TOO_LARGE, REFUSED_BUSY, HANDLER_BAD_RESULT, PACKETS_IN, PACKETS_OUT, RETRANSMITS, SESSIONS_OPENED, SESSIONS_LOST,
+  WOULD_BLOCK, CALLS_EXPIRED. A case that ends with PACKETS_IN and PACKETS_OUT has them from its own `rx` and `tx` steps:
+  every non-empty `rx` unit (datagram bindings) and every `tx` that returns bytes (retransmissions included).
 - `deadline MS` or `deadline -`: the next time the link needs "time is now" (absolute), or none. Used only where a single
   timer of 6.5 runs (the HELLO repeat in state HELLO).
 
@@ -112,14 +139,18 @@ A function case is a `case` block with its `ref` and one line:
   taken), `ready_K` (the peer's SETUP processed and acknowledged), `open_K` (OPEN). `K` names the link configuration the macro
   is for; a macro must only be used in a case whose `link` lines are that configuration (its HELLO bytes contain them).
   `open_b_second` is the side that answers first (B in X3).
-- Stream (serial) cases never ask for `tx` after `up`: see the open points. They reach ESTABLISHED by `rx` alone, or stay in CLOSED.
+- Stream (serial) cases: the first frame the link takes after `up`, and a frame taken 100 ms or more after the previous one,
+  starts with the extra `00` in the same unit (`tx 00 FRAME`, spec 4.4); a frame taken less than 100 ms after the previous
+  one does not. A received `00` in front of a frame is an empty frame (EMPTY_FRAME, not counted in PACKETS_IN).
 - Payload bytes of the large transfers are `i mod 256`; the packets are cut by the rule of 6.1 (fill every packet but the last).
 
 ## 5. Regenerating and checking
 
 ```
-python3 -I vectors/tools/gen_all.py            # rewrites every vector file
+python3 -I vectors/tools/gen_all.py            # rewrites every vector file (all 13 generators)
 python3 -I vectors/tools/gen_all.py --check    # exit 1 if a checked-in file differs
+python3 -I vectors/tools/gen_NAME.py [--check] # one file: gen_frame, gen_examples, gen_bad, gen_hs_hello, gen_hs_setup,
+                                               # gen_hs_session, gen_rel_*, gen_call, gen_call_crc, gen_stream
 tools/check_vectors.sh [FILE...]               # syntax of the .linkvec files against this format
 bazelisk test //tools:check_vectors_test       # the same under Bazel
 ```
@@ -127,7 +158,8 @@ bazelisk test //tools:check_vectors_test       # the same under Bazel
 `gen_all.py` first runs `lk_selfcheck`: the helpers must reproduce, byte for byte, the examples of section 16, the CRC values of
 4.3 and 15, the COBS table of 4.4 and the digests of generator.md 5.3. A difference stops the run: it is a finding, not
 something to adjust. To add a vector file: write `gen_NAME.py` with `build()` returning the text, and add one line to
-`GENERATORS` in `gen_all.py`. Python 3.9 or later, standard library only; every file is at most 200 lines.
+`GENERATORS` in `gen_all.py`; `--check` of `gen_all.py` covers every file of `vectors/`. Python 3.9 or later, standard
+library only; every file is at most 200 lines and every function has a docstring.
 
 ### Helpers (in `vectors/tools/`, import them by module name)
 
@@ -135,35 +167,44 @@ something to adjust. To add a vector file: write `gen_NAME.py` with `build()` re
 |---|---|
 | `lk_wire` | `hx`, `unhx`, `varint`, `u16`, `u32`, `crc32`, `crc_with_prefix(prefix, packet)`, `cobs_encode`, `cobs_decode` (raises ValueError) |
 | `lk_pkt` | `data`, `frag`, `split(ch, kind, seq, header, payload, size, ack)` (6.1), `ack_final`, `ack_progress`, `hello`, `h_publish`, `h_request`, `h_reply`, `h_cancel`, `tlv`, `setup_payload`, `trailer(sender, receiver, packet)`, `frame`; constants for statuses, kinds and opcodes |
-| `lk_pair` | `Pair(key, role, peer, **link keys)`: the link under test and its peer; `.link()` lines, `.tx(pkt)` / `.rx(pkt)` steps with CRC and framing applied, `.hello_me`, `.hello_pr`, `.setup_packets`, `.size()`, `.hs(state, second)` handshake steps |
-| `lk_out` | `Vec(title)` with `.run(pair, state)`, `.case(name, ref, pair, steps)`, `.fn(name, ref, line)`, `.text()`; step builders `count`, `got_msg`, `got_res`, `publish`, `call` |
+| `lk_pair` | `Pair(key, role, peer, **link keys)`: the link under test and its peer; `.link()` lines, `.tx(pkt, lead=False)` / `.rx(pkt, lead=False)` steps with CRC and framing applied (`lead`: the extra 00 of 4.4), `.hello_me`, `.hello_pr`, `.setup_packets`, `.size()`, `.hs(state, second)` handshake steps |
+| `lk_out` | `Vec(title, strict=False)` (strict: no case ignores an event) with `.run(pair, state)`, `.case(name, ref, pair, steps, ignore=None, io=False)` (io: end with PACKETS_IN and PACKETS_OUT counted from the steps), `.fn(name, ref, line)`, `.text()`; step builders `count`, `got_msg`, `got_res`, `publish`, `call` |
 | `gen_bad_lib` | `A` (default link), `Raw`, `pub`, `drop(...)`, `probe_ack`, `probe_be`, `probe_ping` |
 
 ## 6. Where this package departs from format.md or fills a silence
 
 - **Width.** A byte string of 32 bytes or more can make a line longer than 120 columns (the 254 and 255 byte COBS rows of 4.4,
   the 1024-byte transfers of X6, the 40-byte publish of X4). The files allow this for such lines and for nothing else
-  (`check_vectors.sh` enforces it); the format has no continuation line. 34 lines are affected.
+  (`check_vectors.sh` enforces it); the format has no continuation line. 43 lines are affected in the files frame to session.
 - **Function cases** sit in `case` ... `end` blocks; the format did not say.
 - **`got event ... arg=VALUE`**: the key is literally `arg`.
 - **Hand-written digests.** `digests` lists every d(k); the format cannot say "one constant digest for the whole table" (9.3).
-- **`link` wrapping.** `link` lines are repeated to stay inside 120 columns.
+- **`link` wrapping.** `link` lines are repeated to stay inside 120 columns; `ref` texts are kept inside 120 columns too.
+- **Counters PACKETS_IN and PACKETS_OUT** are written at the end of a case from its own `rx` and `tx` steps (generator
+  option `io`), so they follow from the steps and the definition in 3.6; they are not a second reading of the spec.
 
-## 7. Open points of the specification that the vectors leave out
+## 7. What is still open
 
-These are things the spec does not decide, so no case checks them. Each is listed with its place in spec.md.
+These are things that spec.md (after the sheets S1 to S9 and T1 to T19) still does not decide, or that this format cannot say.
+No case checks them; each is listed with its place in spec.md (section, line).
 
-- 4.4 line 164: "A sender MUST send one 00 after the transport is up" does not say whether that `00` is a unit of its own or a prefix
-  of the first frame. A `tx` on a stream link right after `up` therefore cannot be written; stream vectors only receive.
-- 3.5 line 114 (step 2): a control byte with both a wrong format and a wrong type: which counter.
-- 4.4 line 168: `cobs_decode` of the empty input (the decoder "repeats to the end").
-- 4.4 line 170: whether the overflow flag is set by the byte that fills the buffer or by the one after it (the vectors take the
-  Fmax byte frame as legal, because Fmax is the longest legal frame).
-- 3.4 line 95 and 3.5 line 116: a HELLO longer than own max_packet ("18 or more bytes is accepted" against the OVERSIZE step 4).
-- 8.7 line 551: names of the SESSION_LOST causes for "CLOSE received" and "peer restart" (only RETRIES, SETUP_TIMEOUT,
-  LOCAL_CLOSE, TRANSPORT_DOWN are written in capitals); the cases ignore SESSION_LOST.
-- 8.7 line 553 and 8.1 line 470 ("codec per direction"): NO_COMMON_CODEC: how many events, which argument; the case ignores it.
-- 3.6 line 123 and 13 lines 687 and 692: the spec names fewer counters than the 35 it sizes; RETRANSMITS of this format is not in the spec, so no vector checks it.
-  The refused statuses are checked for acknowledged messages too (3.6 says "whether or not an ACK is sent").
-- 5.4 line 270 and 7.3 line 413: a handler result that Link cannot use, outside the case "reply accepted, then a result other than OK".
-- 9.3 lines 567 and 576: digests are "opaque u32 numbers", but the table of X4 and X6 needs d(4), which no example gives (section 6 above).
+- 3.6 line 123 (PACKETS_IN): "units handed to section 3.5 after deframing, dropped ones included, empty ones not" does not say
+  whether a frame that fails the framing itself (COBS, FRAME_TOO_LONG, which 3.5 step 1 also names) is such a unit. No vector checks
+  PACKETS_IN in a case with a bad frame.
+- 3.6 line 123 and 7.3 line 417 (HANDLER_BAD_RESULT): a message answered MALFORMED because the handler's result could not be used
+  is "counted as HANDLER_BAD_RESULT"; whether it is also counted REFUSED_MALFORMED (a refused message "under the name of the
+  status it is answered with") is not said. The cases check HANDLER_BAD_RESULT, the final ACK MALFORMED and the freed entry only.
+- 3.6 line 123 and 5.2 line 248: a copy (d = 255) that only gets the final ACK of a refused message repeated is counted STALE_SEQ;
+  whether it is also counted again under REFUSED_x is not said. The cases check STALE_SEQ only.
+- 6.7 line 371: a send call that breaks several of the local rules (NOT_OPEN, TOO_LARGE, UNKNOWN_ID, NO_CODEC, invalid argument,
+  WOULD_BLOCK) at once: which result. The list has no order, so no case combines two rules.
+- 8.5 line 526: a CLOSE above 64 bytes is dropped "(TOO_LARGE counter)"; the counters of 3.6 have REFUSED_TOO_LARGE and no
+  TOO_LARGE. The case `too_large_close_65` counts REFUSED_TOO_LARGE.
+- 8.7 lines 557 and 590: the SESSION_LOST events "of a flood of HELLOs may be coalesced": no rule says how many are delivered, so
+  no vector floods a session with HELLOs that reset it. With more than one item in flight at a loss the order of their
+  completions is "no specified order": every case has one item in flight.
+- 9.3 line 580 and 16 (X4, X6): digests are "opaque u32 numbers", but the 4-entry table of X4 and X6 needs d(4), which no example
+  gives (section 4 above).
+- Format limits (not the spec): the list of RESULT has no MALFORMED, so a handler that returns MALFORMED, and a `reply()` result
+  other than those listed, cannot be written; the format has no step that reads the codec of a direction (tx_codec, rx_codec of
+  9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.
