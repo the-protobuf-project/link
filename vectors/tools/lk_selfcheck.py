@@ -141,3 +141,6 @@ def run():
     check_session()
     check_x6()
     check_digests()
+    # --- security (vsec): the helpers of lk_seal against spec 10.10 ---
+    import lk_seal_check
+    lk_seal_check.run()
