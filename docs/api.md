@@ -244,7 +244,8 @@ What the C factories do:
   BAD_STATE. Use leaves the end open, as it was.
 - Use needs a descriptor that is already non-blocking and never changes its flags, address or modes; else
   INVALID_ARGUMENT. A UDP socket must also be connected, and of the datagram type; a serial descriptor must be a tty.
-- The first tpp_link_conn_step starts the handshake (tpp_link_transport_up), then it receives, ticks and sends. It
+- The first tpp_link_conn_step starts the handshake (tpp_link_transport_up; a driver with the events hook of section 7.1 is up
+  when it reports up), then it receives, ticks and sends. It
   returns OK or the first negative result. *next_ms (may be NULL) is when to come back: now + 1 while a unit is held
   back.
 - Closing asks the link to close (tpp_link_close, reason 0, at the time of the latest step) and offers the units it then
@@ -425,7 +426,8 @@ Where the languages differ, one sentence each:
 - Byte streams: C++ needs Limits::stream = true for serial, while C sizes its memory for a stream every time.
 - First nonce without a source: the C and C++ factories use the operating system's generator (tpp_host_nonce) and
   refuse a source that gives 0; Kotlin uses SecureRandom and FreshNonces replaces a 0 (section 5.2).
-- Drivers: serial exists in C and C++ only, and Bluetooth in Kotlin only.
+- Drivers: serial exists in C and C++ only, and Bluetooth in Kotlin only (a Bluetooth peripheral for C and C++ is designed in
+  section 7.1; nothing of it is built).
 
 ## 2. The C contract (tpp/link.h, sketch)
 Every public name is here. All times are uint64_t milliseconds from a monotonic caller clock. The time given to the core
@@ -1276,6 +1278,236 @@ UDP, serial and memory in C and C++ (link/drivers/udp, serial, memory)
   stream (spec.md section 4.4).
 - Memory: one end of a wire (tpp_host_pair, memory::Wire). The wire states the facts and the unit size that it was made
   with, and loses nothing.
+
+### 7.1 Platforms
+The same application source (udp::Connect, serial::Connect, bluetooth::Connect and Use, and their C twins) builds for a
+computer and for a device; the build chooses the board, never the application. This section is design: none of it is built,
+and no board counts as supported until a cell of the table at its end says "tests ran". Paths are relative to the root of
+runtime-cpp; link/platforms, link/drivers/bluetooth and link/drivers/shared/handover.h are new.
+
+Each layer knows only the one below: core (link/src, no OS call, unchanged) <- conn (link/drivers/conn) <- drivers
+(link/drivers/<transport>: the portable logic, Connect and Use) <- platform, in three independent parts, so that a fourth
+board is mostly configuration:
+1. OS port: a clock and a signal (posix, freertos, zephyr).
+2. Stack ports: sockets (posix, lwip, zephyr), Bluetooth (nimble, btstack, zephyr), uart (termios, esp-idf, pico, zephyr).
+3. Board: pins, the nonce source and the build files, nothing else (host, esp32s3, pico2w, nrf52840dk).
+
+Reference boards, one per RTOS family and CPU: A ESP32-S3 (ESP-IDF's FreeRTOS, Xtensa; NimBLE, lwIP, UART); B Raspberry Pi
+Pico 2 W (RP2350, plain FreeRTOS with the Pico SDK; lwIP, UART, BTstack); C nRF52840 DK (Zephyr; its Bluetooth host, UART;
+no UDP). Order: this design, posix, the FreeRTOS port, A; then B and C, with no code yet: the interfaces below only have to
+fit them.
+
+OS port, link/platforms/os/os.h. One source per OS, chosen by the build; there is no table of function pointers.
+~~~c
+#define TPP_OS_SIGNAL_BYTES 64u                  /* caller storage; each port static-asserts that its state fits */
+typedef union tpp_os_signal { uint64_t align_; void *align_ptr_; uint8_t bytes[TPP_OS_SIGNAL_BYTES]; } tpp_os_signal;
+uint64_t tpp_os_now_ms(void);                    /* any task or interrupt, never blocks; monotonic, from an unspecified start */
+int32_t  tpp_os_signal_init(tpp_os_signal *s);   /* OK or IO; one task, before any other call on s */
+void     tpp_os_signal_deinit(tpp_os_signal *s); /* nobody waits or wakes any more; harmless on a zeroed signal */
+int32_t  tpp_os_signal_wait(tpp_os_signal *s, uint64_t until_ms);  /* 1 woken, 0 the time came, BAD_STATE in an interrupt */
+void     tpp_os_signal_wake(tpp_os_signal *s);          /* any task */
+void     tpp_os_signal_wake_from_isr(tpp_os_signal *s); /* an interrupt only; where the OS has no such call it is wake */
+~~~
+- wait blocks the calling task, the signal's one waiter, until woken or tpp_os_now_ms() >= until_ms (UINT64_MAX: for ever; a
+  time already past: 0 at once). A wake that finds nobody waiting is kept, so the next wait returns 1 at once; wakes
+  coalesce; 1 may be spurious, so the caller re-checks. What was written before a wake is visible after the wait it ends.
+- posix: CLOCK_MONOTONIC and a self-pipe, so that a loop can poll it with its descriptors. FreeRTOS: a task notification;
+  the clock is esp_timer_get_time() / 1000 on ESP-IDF, and elsewhere the tick count widened to 64 bits by one atomic word,
+  the only state outside caller storage in the platforms. What ESP-IDF does differently (include paths, the clock, the SMP
+  calls) is in one header, os/freertos/flavour.h. Zephyr: k_uptime_get and a k_sem. The posix code avoids what QNX lacks
+  (the OS generator is read from /dev/urandom, not getentropy).
+
+Hand-over from another task or an interrupt is not an OS function: it is a bounded multi-producer single-consumer queue in
+caller memory (link/drivers/shared/handover.h, C11 atomics) and a wake.
+~~~c
+typedef union tpp_link_handover { uint64_t align_; void *align_ptr_; uint8_t bytes[32]; } tpp_link_handover;   /* caller storage */
+uint32_t tpp_link_handover_memory_size(uint32_t slots, uint32_t record_bytes);   /* 0 for bad arguments; slots: a power of two, 2..1024 */
+int32_t  tpp_link_handover_init(tpp_link_handover *q, void *memory, uint32_t memory_len, uint32_t slots, uint32_t record_bytes);
+int32_t  tpp_link_handover_put(tpp_link_handover *q, const void *record, uint32_t len);   /* OK; WOULD_BLOCK when full */
+int32_t  tpp_link_handover_get(tpp_link_handover *q, void *record, uint32_t cap, uint32_t *len);  /* OK; *len = 0 when empty */
+~~~
+put is for any task and any interrupt, several at once, and never blocks; get is for one task. A slot that a preempted
+producer has claimed and not yet published reads as empty, so every producer wakes the consumer after its put. The queue
+needs lock-free 32-bit compare-and-swap (a static assert on ATOMIC_INT_LOCK_FREE; Cortex-M4 and M33, Xtensa LX7 and posix
+have it), so the contract has no lock. A CPU without it (Cortex-M0, RISC-V without the A extension) would add one lock type
+and two calls, tpp_os_lock and tpp_os_unlock (interrupt masking where an interrupt may put), that put and get take.
+
+Board, link/platforms/boards/<board>/board.h, found through the include path that the board's build files set:
+~~~c
+#define TPP_BOARD_NONCE tpp_board_nonce   /* or NULL: no real source; the conn's first step then refuses (INVALID_ARGUMENT) */
+uint32_t tpp_board_nonce(void *user);     /* real entropy, never 0, any task; 0 = no value now (the step answers IO and asks again) */
+typedef struct tpp_board_uart { int32_t index, tx, rx; uint32_t baud; } tpp_board_uart;     /* a pin of -1 is not used */
+extern const tpp_board_uart tpp_board_uarts[]; extern const uint32_t tpp_board_uart_count;  /* 0 on host: a path names a tty */
+~~~
+The drivers hand TPP_BOARD_NONCE to tpp_link_conn_begin as the fallback (spec.md 8.1) where they hand tpp_host_nonce today
+(board host: that function). The source is real entropy: esp_random with the radio or the bootloader source on (ESP32), the
+TRNG by pico_rand (RP2350), Zephyr's entropy driver (nRF52840), the OS generator (a computer).
+
+Stack ports. Sockets: UDP
+over BSD-style sockets stays one driver source; stacks/sockets/{posix,lwip,zephyr}.h differ only in the names they give the
+calls (tpp_sock_socket, _bind, _connect, _send, _recv, _fcntl, _close, _poll) and the errno constants. No flavour is asked
+to flag a cut datagram: the driver reads one byte more than the unit size and drops a datagram that fills it. Serial: a
+small port per vendor HAL.
+~~~c
+typedef union tpp_uart { uint64_t align_; void *align_ptr_; uint8_t bytes[64]; } tpp_uart;     /* link/platforms/stacks/uart/uart.h */
+int32_t tpp_uart_open(tpp_uart *u, const char *name);  /* a tty path (termios) or "uart<N>" of tpp_board_uarts; raw 8N1, non-blocking; IO */
+int32_t tpp_uart_adopt(tpp_uart *u, int handle);       /* use: a descriptor (termios) or an index of tpp_board_uarts; INVALID_ARGUMENT */
+int32_t tpp_uart_read(tpp_uart *u, uint8_t *buf, uint32_t cap, uint32_t *len);           /* never blocks; *len = 0: nothing */
+int32_t tpp_uart_write(tpp_uart *u, const uint8_t *data, uint32_t len, uint32_t *taken);  /* never blocks; *taken < len: line full */
+int32_t tpp_uart_wait(tpp_uart *u, uint64_t until_ms);   /* until bytes may be readable, or the time; may return early */
+void    tpp_uart_close(tpp_uart *u);                     /* only what open opened */
+~~~
+A driver whose stack port a board lacks still builds there: its Connect and Use return UNSUPPORTED.
+
+The two conn hooks (link/drivers/conn/conn.h): optional, portable, no OS, still built for Cortex-M4 and RISC-V.
+~~~c
+#define TPP_LINK_CONN_UP 1         /* the transport is up; unit = the unit size now */
+#define TPP_LINK_CONN_DOWN 2
+#define TPP_LINK_CONN_UNIT 3       /* the unit size changed; unit = the new one */
+typedef struct tpp_link_conn_event { uint32_t kind, unit; } tpp_link_conn_event;
+typedef struct tpp_link_conn_hooks {   /* static const in the driver; either function may be NULL; state is the slot, as for close */
+    uint32_t struct_size, abi_version;
+    int32_t (*events)(void *state, tpp_link_conn_event *event);  /* 1: *event filled; 0: none now; <0: error; application task only */
+    int32_t (*wait)(void *state, uint64_t until_ms);             /* sleep until bytes may be there or the time; OK, also when early */
+} tpp_link_conn_hooks;
+void    tpp_link_conn_hook(tpp_link_conn *conn, const tpp_link_conn_hooks *hooks);  /* in the attach, after bind; the conn grows by a pointer */
+int32_t tpp_link_conn_wait(tpp_link_conn *conn, uint64_t until_ms);  /* UNSUPPORTED, nothing slept, without a wait hook; C++: Connection::wait */
+~~~
+- Without events a driver is up at the first step, as today. With it the first step starts no handshake. UP: the nonce as
+  today (no source: INVALID_ARGUMENT; 0: IO, the event stays for the next step), then tpp_link_set_mtu(unit), then
+  tpp_link_transport_up. DOWN: tpp_link_transport_down. UNIT: tpp_link_set_mtu. Then the pump (receive, tick, send), then
+  events again; a further event starts another round, at most 16 per step (then next_ms = now_ms). A driver that keeps
+  events and units in one queue stops events at a unit and receive at an event: order by construction.
+- wait may return early, never late, and now_ms must come from tpp_os_now_ms(). The loop is the same on every board
+  (UINT64_MAX in next_ms waits for ever): for (;;) { uint64_t next; tpp_link_conn_step(&conn, tpp_os_now_ms(), &next);
+  tpp_link_conn_wait(&conn, next); } Sockets and serial on posix wait in poll, a UART in tpp_uart_wait, Bluetooth on its
+  signal.
+
+Bluetooth, peripheral role (link/drivers/bluetooth; spec.md 4.1, 4.2, 4.6, 10): one portable binding, tested on the host
+with a fake stack (a port for tests only) against the expectations of runtime-kotlin's client
+(its android/bluetooth/gatt/src/test and android/bluetooth/link/src/test), and a thin port per stack.
+- Facts: BOUNDARIES, INTEGRITY, ORDERED, RELIABLE; no CRC, no framing. Unit size = min(ATT_MTU - 3, max_unit,
+  TPP_BT_PORT_MAX_UNIT), at least 20; every connection starts at 20 and a change is reported at once (UNIT). Up = the
+  central enabled notifications and the stack reported it; down = disconnect, notifications disabled, a failed notification
+  or a lost record. One connection, one binding per stack.
+- The Kotlin central expects: the service of spec.md 4.6; a CCCD write within 5 s of discovery; an ATT MTU exchange (it asks
+  for max_unit + 3; no answer is 20); notifications in order, none before the CCCD write; no change of the attribute table.
+- Stack callbacks run on other tasks. They call no Link function: they put fixed-size records into the hand-over queue and
+  wake the application's task. send starts one notification and answers WOULD_BLOCK until its NOTIFIED record is read; the
+  pump offers the same unit again and the answer is then OK (the pump's buffer keeps the unit valid). The binding marks the
+  notification open before it calls the port, because the report may come inside the call.
+~~~c
+#define TPP_BT_CONNECTED 1     /* a central connected; the port counts connections: the generation of every record */
+#define TPP_BT_DISCONNECTED 2  /* value: the stack's reason */
+#define TPP_BT_SUBSCRIBED 3    /* value 1: notifications of "from device" enabled, 0: disabled */
+#define TPP_BT_MTU 4           /* value: the ATT MTU now */
+#define TPP_BT_WRITE 5         /* len bytes follow the header: one write to "to device", as received */
+#define TPP_BT_NOTIFIED 6      /* value 0: the stack took it; TPP_LINK_E_WOULD_BLOCK: not now, offer it again; else a failure (its code) */
+typedef struct tpp_bt_record { uint8_t kind, generation; uint16_t len; int32_t value; } tpp_bt_record;   /* 8 bytes, then len bytes */
+typedef struct tpp_bt_sink tpp_bt_sink;     /* the queue and the signal of one binding, given to the port */
+int32_t tpp_bt_post(tpp_bt_sink *sink, uint8_t kind, uint8_t generation, int32_t value, const uint8_t *bytes, uint16_t len);  /* any task */
+~~~
+tpp_bt_post answers OK, or WOULD_BLOCK when the queue was full. A record of another generation than the latest CONNECTED is
+dropped (a late NOTIFIED of an old connection). A full queue never drops silently (spec.md 4.1): post sets a sticky flag and
+still wakes; when the binding has read what was queued before, it reports DOWN, asks the port to end the connection (Connect
+only) and ignores records until the next CONNECTED or DISCONNECTED. A write, or a unit at send, longer than the unit size
+ends the connection the same way. Use never ends the connection: after a failure it stays down until the central subscribes
+again or the application ends it.
+
+The port interface (link/drivers/bluetooth/port.h): one stacks/bluetooth/<stack>/ source
+per build, else a stub (UNSUPPORTED).
+~~~c
+#define TPP_BT_PORT_BYTES 64u    /* the port's state; a port is the singleton of its stack and defines TPP_BT_PORT_MAX_UNIT (<= 514) */
+typedef union tpp_bt_port { uint64_t align_; void *align_ptr_; uint8_t bytes[TPP_BT_PORT_BYTES]; } tpp_bt_port;
+int32_t tpp_bt_port_register(tpp_bt_port *port, uint32_t encrypted);   /* add Link's service to the stack's table, before it runs; once; IO */
+int32_t tpp_bt_port_bind(tpp_bt_port *port, tpp_bt_sink *sink);        /* callbacks post to sink; NULL unbinds, returning when none can post */
+int32_t tpp_bt_port_start(tpp_bt_port *port, const char *name);        /* connect only: start the stack, advertise */
+void    tpp_bt_port_stop(tpp_bt_port *port);                           /* connect only: stop advertising, disconnect, stop the stack */
+int32_t tpp_bt_port_notify(tpp_bt_port *port, const uint8_t *unit, uint32_t len);   /* application task; never blocks */
+int32_t tpp_bt_port_disconnect(tpp_bt_port *port);                     /* connect only: DISCONNECTED follows */
+~~~
+notify answers OK when the stack's work is accepted: exactly one NOTIFIED follows, before or after the return, unless the
+connection ends first; an error (no connection, bad argument) means nothing follows. The port may make the stack's call on
+the stack's own context (BTstack, Zephyr) and must not wait for a buffer: one it cannot get is NOTIFIED(WOULD_BLOCK). What
+each stack gives for what the binding needs:
+
+| | NimBLE (read in ESP-IDF's copy) | BTstack (public headers) | Zephyr (public headers) |
+|---|---|---|---|
+| start a notification | ble_gatts_notify_custom(conn, val_handle, mbuf), which consumes the mbuf | att_server_request_to_send_notification(&reg, con), then in its callback att_server_notify(con, handle, data, len) | bt_gatt_notify_cb(conn, &params) with params.func and user_data |
+| completion report | BLE_GAP_EVENT_NOTIFY_TX, notify_tx.status 0 = sent; raised inside the call on the caller's task, with the status the call returns: the port posts once, from the return value, and ignores the event | no event: att_server_notify returning 0 inside the can-send callback; a pending request is dropped on disconnect | func(conn, user_data) once sent, no status; a refusal is the return value; runs in a thread, never an interrupt |
+| MTU | BLE_GAP_EVENT_MTU (mtu.value, channel_id BLE_L2CAP_CID_ATT); ble_att_set_preferred_mtu(max_unit + 3) | ATT_EVENT_MTU_EXCHANGE_COMPLETE (handle, MTU) at att_server_register_packet_handler; att_server_get_mtu | bt_gatt_cb.att_mtu_updated(conn, tx, rx), "has increased"; bt_gatt_get_mtu |
+| subscribe, write | BLE_GAP_EVENT_SUBSCRIBE (cur_notify); the access callback, a write | the CCC attribute reaches att_write_callback_t (gatt_server_get_client_configuration_value), and so does a write | the CCC change callback is global, not per connection (the port asks bt_gatt_is_subscribed: not checked here); the write method, BT_GATT_WRITE_FLAG_CMD, RX thread |
+| encrypted | BLE_GATT_CHR_F_WRITE_ENC and BLE_GATT_CHR_F_NOTIFY_INDICATE_ENC | an encryption property in the .gatt file (not found in the manual pages read) | BT_GATT_PERM_WRITE_ENCRYPT; on the CCC also READ_ENCRYPT |
+
+In all three the report (for BTstack the successful call) means that the stack accepted the notification for sending, not
+that the central received it, which is what spec.md 4.6 asks. The records come from several contexts (NimBLE: the host task
+and the caller; Zephyr: the RX thread and the thread of func), which is why the queue takes many producers. A port whose
+callbacks run in an interrupt defines TPP_BT_PORT_IN_ISR, and post then uses wake_from_isr.
+- Pairing: one option, encrypted (off by default: Link v1 needs none). On, both characteristics and the CCCD require an
+  encrypted link, so the subscription, and transport up with it, come only after encryption (spec.md 4.6). Passkey, IO
+  capability and secure-connections-only mode are not chosen: they stay the application's stack configuration.
+- Connect starts, owns and stops the stack: connectable advertising with the service UUID in the advertising data and name
+  (1..29 bytes) in the scan response, restarted when the connection ends. Use borrows a stack that the application
+  registered Link's service in before it started it; it never stops the stack, its advertising or its connection.
+~~~c
+typedef struct tpp_link_bluetooth_options {   /* TPP_LINK_HEAD(tpp_link_bluetooth_options) first; NULL options are the defaults */
+    uint32_t struct_size, abi_version;
+    uint32_t max_unit;      /* the largest unit, 20..514, 0 = 244 (as runtime-kotlin); connect asks for ATT MTU max_unit + 3 */
+    uint32_t queue_slots;   /* a power of two, 2..64, 0 = 8; a slot holds a record of 8 + max_unit bytes at most */
+    uint32_t encrypted;     /* non-zero: an encrypted link is required (register and connect; use ignores it) */
+    int *os_error;          /* NULL, or receives the stack's own code when the result is IO */
+} tpp_link_bluetooth_options;
+uint32_t tpp_link_bluetooth_memory_size(const tpp_link_config *config, const tpp_link_bluetooth_options *options);  /* + signal, queue */
+int32_t tpp_link_bluetooth_register(tpp_bt_port *stack, const tpp_link_bluetooth_options *options);   /* use: before the stack starts */
+int32_t tpp_link_bluetooth_connect(tpp_link_conn *conn, const char *name, const tpp_link_bluetooth_options *options,
+                                   const tpp_link_config *config, void *memory, uint32_t memory_len);
+int32_t tpp_link_bluetooth_use(tpp_link_conn *conn, tpp_bt_port *stack, const tpp_link_bluetooth_options *options,
+                               const tpp_link_config *config, void *memory, uint32_t memory_len);   /* attach: the transport half, for C++ */
+~~~
+The results are those of section 1.4 (BAD_STATE: a stack not registered, or taken by another conn). A config.mtu above
+max_unit is UNSUPPORTED. All four facts are stated, so no bit can be missing. On a computer there is no port: Connect and
+Use return UNSUPPORTED. C++:
+~~~cpp
+namespace tpp::link::bluetooth {
+struct Options { bool encrypted = false; int* os_error = nullptr; };
+template <std::uint32_t MaxUnit = 244, std::uint32_t Slots = 8> class Memory;   // the binding's bytes beyond the Storage; may be constinit
+Status Register(tpp_bt_port& stack, const Options& = {});
+template <Limits L, class M> Result<Connection> Connect(Storage<L>&, M& memory, const char* name, const Config&, const Options& = {});
+template <Limits L, class M> Result<Connection> Use(Storage<L>&, M& memory, tpp_bt_port& stack, const Config&, const Options& = {});
+}
+~~~
+
+Folders and the build. link/platforms/os/{os.h, posix/, freertos/ (os.c, flavour.h), zephyr/};
+stacks/sockets/{posix,lwip,zephyr}.h; stacks/bluetooth/{nimble,btstack,zephyr}/; stacks/uart/{uart.h, termios/, esp-idf/,
+pico/, zephyr/}; boards/{host,esp32s3,pico2w,nrf52840dk}/; the drivers in link/drivers/{udp,serial,bluetooth};
+link/platforms/README.md, "How to add a board", is written from real files when A is complete.
+
+| Build | How the board is chosen |
+|---|---|
+| Bazel | --//link/platforms:board=host (the default) picks the posix OS port, stacks and nonce; the other values build only the bare cross configs (core and conn, no OS) |
+| CMake | -DTPP_LINK_BOARD=<board> includes boards/<board>/board.cmake, which names the OS port, the stack ports and the sources |
+| ESP-IDF | the board folder is a component (idf_component_register) built by ESP-IDF's own CMake; a Bazel toolchain for Xtensa would cost more than it gives |
+| PlatformIO | library.json (frameworks espidf and zephyr); build.extraScript reads custom_tpp_board and adds that board's sources and flags |
+| Zephyr | a module (zephyr/module.yml) with Kconfig symbols; the Zephyr board name picks the tpp board |
+
+Arduino on ESP32 is the same ESP-IDF code and is built only where the framework is installed (it is not here). Boards B and
+C fit with files only, no change to a driver, the conn or the core. B adds boards/pico2w/{board.h, board.c (get_rand_32 of
+pico_rand), board.cmake}, stacks/bluetooth/btstack/ and stacks/uart/pico/; the FreeRTOS port and stacks/sockets/lwip.h are
+A's. C adds boards/nrf52840dk/{board.h, board.c, board.cmake, prj.conf}, os/zephyr/, stacks/bluetooth/zephyr/ and
+stacks/uart/zephyr/; with no sockets port its UDP is UNSUPPORTED.
+
+Support, board by transport. The words of the final table are "tests ran", "compiles only", "not built" and "not supported";
+today every cell is planned.
+
+| Board | UDP | Serial | Bluetooth |
+|---|---|---|---|
+| host (posix) | planned | planned | planned (fake stack; Connect: UNSUPPORTED) |
+| esp32s3, pico2w | planned | planned | planned |
+| nrf52840dk | planned (no sockets port: UNSUPPORTED) | planned | planned |
+
+Deliberately absent: a lock in the contract; a vtable (a port is chosen at link time, so none is half-installed); a thread
+or task made by Link; a heap; QNX (not built, not listed). A FreeRTOS test in QEMU is planned if qemu-system-arm is
+installed; it needs the FreeRTOS kernel source, a download that is not approved.
 ## 8. Checks behind the memory-safety claims
 These are the checks that the runtimes are held to. The jobs that exist are the workflows of runtime-cpp
 (.github/workflows: checks, sanitizers, fuzz, cross, cmake, host-tests); a check of this list with no job there has not
