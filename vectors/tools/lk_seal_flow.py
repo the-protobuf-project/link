@@ -49,9 +49,9 @@ class Flow:
                 out.append(self.p.tx(P.ack_progress(0, seq, len(pk[0]) - 5)))
         return out
 
-    def setup(self, side):
-        """The sealed-size packets of a SETUP (seq 1) of side 'me' or 'pr'."""
-        return P.split(0, P.SETUP, 1, b"", self.p.setup_payload(side), self.p.size() - 21, True)
+    def setup(self, side, seq=1):
+        """The sealed-size packets of a SETUP (seq 1, or the one a BUSY resend moved) of side 'me' or 'pr'."""
+        return P.split(0, P.SETUP, seq, b"", self.p.setup_payload(side), self.p.size() - 21, True)
 
 
 def stages(p, second):

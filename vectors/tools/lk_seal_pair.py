@@ -44,9 +44,10 @@ class SPair(Pair):
     def hello_me(self, e=0, echo=0, **kw):
         """A HELLO of the link under test: capabilities bit 0 reliable AND ordered, bit 1 SECURE when required."""
         c = self.cfg
-        kw.setdefault("caps", (c["reliable"] & c["ordered"]) | (2 if self.mode == "required" else 0))
-        return P.hello(self.nonce, echo, e, max_packet=c["max_packet"], max_message=c["max_message"],
-                       frag_window=c["frag_window"], names=c["names"], **kw)
+        args = dict(max_packet=c["max_packet"], max_message=c["max_message"], frag_window=c["frag_window"],
+                    names=c["names"], caps=(c["reliable"] & c["ordered"]) | (2 if self.mode == "required" else 0))
+        args.update(kw)
+        return P.hello(self.nonce, echo, e, **args)
 
     def hello_pr(self, e=0, echo=0, **kw):
         """A HELLO of the peer: bit 1 SECURE unless peer={secure: 0}."""
