@@ -104,7 +104,7 @@ val setInterval = Method(id = 33, channel = 2, request = IntervalCodec, reply = 
 
 suspend fun phone(scope: CoroutineScope, context: Context, device: BluetoothDevice) {
     val link = Link(BleTransport.connect(context, device), scope,
-        LinkConfig(maxPacket = 244, names = NameTable(count = 2, digest = NAMES_DIGEST),
+        LinkConfig(maxPacket = 244, namesDigests = NAMES_DIGESTS,
                    schemaDigest = SCHEMA_DIGEST, codecs = listOf(Codec.Protobuf)))
     link.state.first { it is LinkState.Open }
     scope.launch { link.subscribe(reading).collect { println("%.2f C".format(it.centiC / 100.0)) } }
@@ -115,7 +115,7 @@ suspend fun phone(scope: CoroutineScope, context: Context, device: BluetoothDevi
 ~~~
 
 ## 2. The C contract (tpp/link.h, sketch)
-Every public name is here. All times are uint64_t milliseconds from a monotonic caller clock. No function allocates,
+Every public name is here. All times are uint64_t milliseconds from a monotonic caller clock. The time given to the core must not go back: a core takes a time smaller than the last one it was given as that last one (spec.md section 1). No function allocates,
 blocks, or calls the operating system.
 Build option TPP_LINK_COUNTERS (default 1): with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with zeros,
 and the state is smaller (spec.md section 13, Limits and size budget). A conformance run needs the counters.
@@ -297,8 +297,9 @@ int32_t tpp_link_deinit(tpp_link *l);   /* Give the memory back. Runs no callbac
     entry point called with it returns BAD_STATE and writes nothing into the block; tpp_link_get_state reads CLOSED and
     tpp_link_next_deadline returns TPP_LINK_NO_DEADLINE. The block may be reused or freed. */
 int32_t tpp_link_transport_up(tpp_link *l, uint32_t nonce, uint64_t now_ms);
-    /* Start the handshake from CLOSED (else ignored, returns OK: spec.md section 8.3). nonce is not 0 and differs from the
-       previous attempt's (spec.md section 8.1). */
+    /* Start the handshake from CLOSED (else ignored, returns OK: spec.md section 8.3). nonce is the caller's first nonce (spec.md
+       section 8.1): nonce 0 returns TPP_LINK_E_INVALID_ARGUMENT (after the due timers ran, section 4); it differs from the
+       previous attempt's. */
 int32_t tpp_link_transport_down(tpp_link *l, uint64_t now_ms);  /* Lose the session; every open call ends UNAVAILABLE; state CLOSED.
     From state HELLO no session existed: no EV_LOST (spec.md section 8.7). */
 int32_t tpp_link_close(tpp_link *l, uint32_t reason, uint64_t now_ms);
@@ -351,6 +352,8 @@ int32_t tpp_link_get_counters(const tpp_link *l, tpp_link_counters *out);    /* 
 #endif
 #endif
 ~~~
+
+tpp_link_peer_info: state is always the current state. version and the three peer sizes are those of the compatible HELLO recorded for the current attempt, from that HELLO on (also in state HELLO, where a later HELLO may replace them). agreed_names, schemas_equal and the codecs come from the SETUP exchange; before it they are 0, 0, -1 and -1. Everything but state is cleared (codecs to -1) at a session loss, at a close and at a new entry into state HELLO.
 
 How the entry points are used: after every call into the link (receive, tick, publish, call, cancel, reply, ping,
 transport_up, transport_down, close, set_mtu), call poll_send until it reports 0 bytes, then sleep until tpp_link_next_deadline or the
@@ -483,7 +486,7 @@ The six rules:
    reply and ping, which run no timers; the other entry points (receive, tick, poll_send, set_mtu, deinit, transport_up, transport_down,
    close) return BAD_STATE. When the completions and
    SESSION_LOST are reported, the state has already changed (HELLO or CLOSED): a publish, call or ping made from such a callback is refused
-   with NOT_OPEN. One link has one owner thread; no locking.
+   with NOT_OPEN. The order at every entry point: (1) the handle checks and TPP_LINK_E_BAD_STATE (dead handle, or inside a callback for the entry points that are not allowed there); (2) the due timers run; (3) the arguments are checked, and an INVALID_ARGUMENT leaves everything else unchanged. The order of local rejections of publish and call in spec.md section 6.7 is kept: it is what step (3) and the later steps do. One link has one owner thread; no locking.
 6. Every length read from the wire is checked before use (list below). A bad value drops the packet or answers it with a
    status, and raises a counter. It never causes a write outside a buffer, an allocation, or a loop longer than the packet.
 
@@ -544,6 +547,8 @@ no native crash, no native packaging. Two layers:
 - LinkCore: the same three entry points on ByteArray (receive, tick and nextDeadline, pollSend) with a Long clock. No
   coroutines, no I/O. The vectors run against it.
 - LinkConfig (of LinkCore) takes the list d(0)..d(n) of the name digests; HELLO carries its last entry, 0 for an empty list.
+- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT. transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does.
+- peerInfo follows tpp_link_peer_info (section 2).
 - A call that returns a result that is not OK returns the id 0.
 - nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds.
 - LinkCore has one listener; a completion carries the call id (0 for a publish and a ping) and the channel (0 for a ping), which is enough
@@ -616,8 +621,7 @@ slot's next_offset is a gap (drop_gap) and later fragments find no slot (drop_no
 | No common codec, or established but not open (a SETUP was refused; the application decides, for example tpp_link_close with reason 2) | EV_NO_CODEC or EV_NOT_OPEN; publish with a payload returns NO_CODEC, or NOT_OPEN (an empty payload and a CANCEL are exempt); the session still opens when only a codec is missing | CodecMismatch; LinkState.Established |
 
 Nonce on restart: transport_up takes the first nonce. For each later handshake on the same transport connection the
-core calls config.nonce; if it is NULL, the core derives a non-zero nonce from the previous one and now_ms, never equal to the
-previous one or to the last peer nonce (spec.md section 8.1; weaker than random). Use the callback where the platform has a
+core asks config.nonce and applies the rule of spec.md section 8.1 to the value. Use the callback where the platform has a
 random source, and where it has none, give nonce a counter that survives a restart, as the spec requires.
 
 ## 7. The transport interface

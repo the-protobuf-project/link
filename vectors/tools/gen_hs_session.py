@@ -13,6 +13,7 @@ import gen_hs_session_e  # noqa: E402
 import gen_hs_session_f  # noqa: E402
 import gen_hs_session_g  # noqa: E402
 import gen_hs_session_h  # noqa: E402
+import gen_hs_session_i  # noqa: E402
 from gen_hs_lib import P, count, got_res, publish  # noqa: E402
 
 CLOSE = P.data(0, P.CLOSE, 0, b"\x00")
@@ -83,7 +84,7 @@ def build():
     for f in (lose, retries, b.close, b.closing, b.transport, b.ping, b.fresh, c.setup_in_flight, c.pings, c.closes,
               c.served, d.losses, d.no_loss, d.larger, e.whole, e.best_effort, f.busy_wait, f.not_made, f.waiting,
               f.cancel_waits, f.reply_awaited, gen_hs_session_g.best_effort, gen_hs_session_h.retx, gen_hs_session_h.last_retry,
-              gen_hs_session_h.at_last_retry):
+              gen_hs_session_h.at_last_retry, gen_hs_session_i.extra):
         f(v)
     return v.text() + "\n"
 

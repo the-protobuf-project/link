@@ -2941,3 +2941,230 @@ case session_lost_retries_then_hello_progress_acks
   count PACKETS_IN=5 PACKETS_OUT=11
 end
 
+case session_lost_retries_stray_data_limit_from_take_reliable
+  ref 6.5, 8.2, 1: last retry due at 14000, a DATA packet then: RETRIES, one HELLO; stray limit from its take
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run open_a
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  tx -
+  now 2000
+  tx 1210002001
+  tx -
+  now 6000
+  tx 1210002001
+  tx -
+  clock 14000
+  rx 1210002002
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 14020
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 14520
+  now 14070
+  rx 1210002002
+  tx -
+  now 14119
+  rx 1210002002
+  tx -
+  now 14120
+  rx 1210002002
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 14520
+  count SESSIONS_LOST=1 NOT_ESTABLISHED=4 RETRANSMITS=2
+  state HELLO
+  count PACKETS_IN=8 PACKETS_OUT=9
+end
+
+case session_lost_retries_stray_peer_close_limit_from_take_reliable
+  ref 6.5, 8.2, 1: last retry due at 14000, a CLOSE of the peer then: RETRIES, one HELLO; stray limit from its take
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run open_a
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  tx -
+  now 2000
+  tx 1210002001
+  tx -
+  now 6000
+  tx 1210002001
+  tx -
+  clock 14000
+  rx 10020000
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 14020
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 14520
+  now 14070
+  rx 10020000
+  tx -
+  now 14119
+  rx 10020000
+  tx -
+  now 14120
+  rx 10020000
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 14520
+  count SESSIONS_LOST=1 NOT_ESTABLISHED=4 RETRANSMITS=2
+  state HELLO
+  count PACKETS_IN=8 PACKETS_OUT=9
+end
+
+case session_lost_retries_stray_data_limit_from_take_progress_acks
+  ref 6.5, 8.2, 1: last retry due at 12400, a DATA packet then: RETRIES, one HELLO; stray limit from its take
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run open_nr
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  tx -
+  now 400
+  tx 1210002001
+  tx -
+  now 1200
+  tx 1210002001
+  tx -
+  now 2800
+  tx 1210002001
+  tx -
+  now 6000
+  tx 1210002001
+  tx -
+  now 9200
+  tx 1210002001
+  tx -
+  clock 12400
+  rx 1210002002
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 12420
+  tx 001101AA665500000000F400000408000300
+  tx -
+  deadline 12920
+  now 12470
+  rx 1210002002
+  tx -
+  now 12519
+  rx 1210002002
+  tx -
+  now 12520
+  rx 1210002002
+  tx 001101AA665500000000F400000408000300
+  tx -
+  deadline 12920
+  count SESSIONS_LOST=1 NOT_ESTABLISHED=4 RETRANSMITS=5
+  state HELLO
+  count PACKETS_IN=8 PACKETS_OUT=12
+end
+
+case session_lost_retries_stray_peer_close_limit_from_take_progress_acks
+  ref 6.5, 8.2, 1: last retry due at 12400, a CLOSE of the peer then: RETRIES, one HELLO; stray limit from its take
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run open_nr
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  tx -
+  now 400
+  tx 1210002001
+  tx -
+  now 1200
+  tx 1210002001
+  tx -
+  now 2800
+  tx 1210002001
+  tx -
+  now 6000
+  tx 1210002001
+  tx -
+  now 9200
+  tx 1210002001
+  tx -
+  clock 12400
+  rx 10020000
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 12420
+  tx 001101AA665500000000F400000408000300
+  tx -
+  deadline 12920
+  now 12470
+  rx 10020000
+  tx -
+  now 12519
+  rx 10020000
+  tx -
+  now 12520
+  rx 10020000
+  tx 001101AA665500000000F400000408000300
+  tx -
+  deadline 12920
+  count SESSIONS_LOST=1 NOT_ESTABLISHED=4 RETRANSMITS=5
+  state HELLO
+  count PACKETS_IN=8 PACKETS_OUT=12
+end
+
+case local_close_then_up_in_open
+  ref 8.5: close() in OPEN, then up with a new nonce before any tx: the next tx is the HELLO, not the CLOSE
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 100
+  close reason=1 -> OK
+  state CLOSED
+  up 5566AA01
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 600
+  count SESSIONS_LOST=1 SESSIONS_OPENED=1
+  rx 0111D4C3B2A101AA6655F400000104010300
+  state ESTABLISHED
+  tx 011101AA6655D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  count SESSIONS_OPENED=2
+  count PACKETS_IN=7 PACKETS_OUT=8
+end
+
+case local_close_then_up_in_estab
+  ref 8.5: close() in ESTABLISHED, then up with a new nonce before any tx: the next tx is the HELLO, not the CLOSE
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run estab_a
+  rx 200000
+  now 100
+  close reason=1 -> OK
+  state CLOSED
+  up 5566AA01
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 600
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0
+  count PACKETS_IN=3 PACKETS_OUT=4
+end
+

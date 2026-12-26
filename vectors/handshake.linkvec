@@ -82,6 +82,74 @@ macro open_w
   state OPEN
 end
 
+macro open_c_reliable_unordered_crc
+  up 11223344
+  tx 00114433221100000000F400000408000300AF992D3D
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300D605F47C
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F40000040800030007A652CC
+  rx 0111D4C3B2A144332211F40000010401030037B3A693
+  tx 120000010603007FBEBB140204E5AFA9BC030101729E444A
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC0301011786F7DF
+  tx 2000009251A9FD
+  rx 20000069BEBF1E
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_c_reliable_ordered_crc
+  up 11223344
+  tx 00114433221100000000F40000040801030098F3EF3C
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300D605F47C
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F40000040801030030CC90CD
+  rx 0111D4C3B2A144332211F40000010401030037B3A693
+  tx 120000010603007FBEBB140204E5AFA9BC030101729E444A
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC0301011786F7DF
+  tx 2000009251A9FD
+  rx 20000069BEBF1E
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_max
+  up FFFFFFFF
+  tx 0011FFFFFFFF00000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A1FFFFFFFFF400000104010300
+  state ESTABLISHED
+  tx 0111FFFFFFFFD4C3B2A1F400000408010300
+  rx 0111D4C3B2A1FFFFFFFFF400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_p3
+  up A1B2C3D3
+  tx 0011D3C3B2A100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A1D3C3B2A1F400000104010300
+  state ESTABLISHED
+  tx 0111D3C3B2A1D4C3B2A1F400000408010300
+  rx 0111D4C3B2A1D3C3B2A1F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case hs_a_first
   ref 8.2, 15, X3: my HELLO is taken before the peer's arrives; four HELLOs in all
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -1305,6 +1373,475 @@ case hs_jump_2p32_50_hello_repeat_at_cap
   tx 00114433221100000000F400000408010300
   tx -
   deadline 4294971346
+  state HELLO
+end
+
+case hs_caps_reliable_unordered_crc
+  ref 3.4, 4.2: the HELLO of a link with reliable=1 ordered=0 integrity=0: bit 0 clear, CRC trailer
+  link mtu=24 integrity=0 ordered=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408000300AF992D3D
+  tx -
+  deadline 500
+  state HELLO
+end
+
+case hs_caps_reliable_unordered_integrity
+  ref 3.4, 4.2: the HELLO of a link with reliable=1 ordered=0 integrity=1: bit 0 clear, CRC trailer (ordered false)
+  link mtu=24 ordered=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408000300AF992D3D
+  tx -
+  deadline 500
+  state HELLO
+end
+
+case hs_caps_reliable_ordered_crc
+  ref 3.4, 4.2: the HELLO of a link with reliable=1 ordered=1 integrity=0: bit 1, CRC trailer
+  link mtu=24 integrity=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F40000040801030098F3EF3C
+  tx -
+  deadline 500
+  state HELLO
+end
+
+case hs_caps_reliable_ordered
+  ref 3.4, 4.2: the HELLO of a link with reliable=1 ordered=1 integrity=1: bit 1, no trailer
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 500
+  state HELLO
+end
+
+case hs_caps_reliable_unordered_progress_acks_in_use
+  ref 4.2, 6.5: own bit 0 clear (ordered=0), the peer's set: progress ACKs and ack_timeout 400, not 2000
+  link mtu=24 integrity=0 ordered=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_c_reliable_unordered_crc
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001E1CEB977
+  tx -
+  now 399
+  tx -
+  now 400
+  tx 1210002001E1CEB977
+  tx -
+  count RETRANSMITS=1
+  state OPEN
+end
+
+case hs_caps_reliable_ordered_ack_timeout_2000
+  ref 4.2, 6.5: both bits set (reliable=1 ordered=1, CRC trailer): ack_timeout 2000
+  link mtu=24 integrity=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_c_reliable_ordered_crc
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001E1CEB977
+  tx -
+  now 1999
+  tx -
+  now 2000
+  tx 1210002001E1CEB977
+  tx -
+  count RETRANSMITS=1
+  state OPEN
+end
+
+case hs_deadline_none_before_first_take
+  ref 8.2, 6.5: after up, before tx: no deadline; after the tx at 70: 70 + 500
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  deadline -
+  now 70
+  deadline -
+  tx 00114433221100000000F400000408010300
+  deadline 570
+  tx -
+  state HELLO
+end
+
+case hs_deadline_repeat_taken_late
+  ref 8.2, 6.5: a due repeat has no deadline until it is taken; then take time + 500 doubled (1000, 2000, 4000)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  deadline 500
+  now 500
+  deadline -
+  now 560
+  deadline -
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1560
+  now 1560
+  deadline -
+  now 1700
+  deadline -
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 3700
+  now 3700
+  deadline -
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 7700
+  state HELLO
+end
+
+case hs_deadline_none_in_new_hello_state
+  ref 8.2, 6.5: every entry into HELLO: no deadline until the first HELLO is taken
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  deadline -
+  now 1030
+  tx 001101AA665500000000F400000408010300
+  deadline 1530
+  tx -
+end
+
+case hs_stray_while_first_hello_pending
+  ref 6.5, 8.2: stray while the first HELLO is pending: one HELLO (at 10); limit counts from it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  rx 1210002001
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 10
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 510
+  now 60
+  rx 1210002001
+  tx -
+  now 109
+  rx 1210002001
+  tx -
+  now 110
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 510
+  count NOT_ESTABLISHED=4
+  state HELLO
+end
+
+case hs_stray_while_repeat_hello_pending
+  ref 6.5, 8.2: stray while the due repeat is pending: one HELLO (at 520) for both; limit counts from it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  clock 500
+  rx 1210002001
+  count NOT_ESTABLISHED=1
+  deadline -
+  now 520
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1520
+  now 570
+  rx 1210002001
+  tx -
+  now 619
+  rx 1210002001
+  tx -
+  now 620
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1520
+  now 1520
+  tx 00114433221100000000F400000408010300
+  deadline 3520
+  count NOT_ESTABLISHED=4
+  state HELLO
+end
+
+case hs_stray_blocked_by_limit_while_repeat_pending
+  ref 6.5, 8.2: stray HELLO at 450, the pending repeat is not stray-caused (limit): a stray at 550 gets one
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 450
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  clock 500
+  rx 1210002001
+  now 520
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1520
+  now 550
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  now 649
+  rx 1210002001
+  tx -
+  now 650
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1520
+  count NOT_ESTABLISHED=5
+  state HELLO
+end
+
+case hs_incompatible_reported_again_after_down_and_up
+  ref 8.2 step 3: a new state HELLO (down, up) forgets the incompatible nonce: reported and answered once again
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 100
+  rx 00220B0B0B0B00000000F400000104010300
+  got event INCOMPATIBLE_VERSION
+  tx 00114433221100000000F400000408010300
+  rx 00220B0B0B0B00000000F400000104010300
+  tx -
+  state HELLO
+  now 200
+  down
+  state CLOSED
+  tx -
+  now 300
+  up 5566AA01
+  tx 001101AA665500000000F400000408010300
+  now 400
+  rx 00220B0B0B0B00000000F400000104010300
+  got event INCOMPATIBLE_VERSION
+  tx 001101AA665500000000F400000408010300
+  rx 00220B0B0B0B00000000F400000104010300
+  tx -
+  deadline 800
+  state HELLO
+end
+
+case hs_incompatible_reported_again_after_session_lost
+  ref 8.2 step 3: a new state HELLO after a loss forgets it too
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 100
+  rx 00220B0B0B0B00000000F400000104010300
+  got event INCOMPATIBLE_VERSION
+  tx 00114433221100000000F400000408010300
+  rx 00220B0B0B0B00000000F400000104010300
+  tx -
+  state HELLO
+  now 200
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  now 300
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  now 400
+  rx 00220B0B0B0B00000000F400000104010300
+  got event INCOMPATIBLE_VERSION
+  tx 001101AA665500000000F400000408010300
+  rx 00220B0B0B0B00000000F400000104010300
+  tx -
+  state HELLO
+end
+
+case hs_nonce_restart_zero
+  ref 8.1, 8.2: the source gives 0: previous own nonce + 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 00000000
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 00114533221100000000F400000408010300
+  tx -
+  deadline 1500
+  rx 0111D4C3B2A145332211F400000104010300
+  state ESTABLISHED
+  tx 011145332211D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_restart_same_as_previous
+  ref 8.1, 8.2: the source gives the previous own nonce: previous + 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 11223344
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 00114533221100000000F400000408010300
+  tx -
+  deadline 1500
+  rx 0111D4C3B2A145332211F400000104010300
+  state ESTABLISHED
+  tx 011145332211D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_restart_same_as_peer
+  ref 8.1, 8.2: the source gives the peer nonce last seen: previous own nonce + 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce A1B2C3D4
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 00114533221100000000F400000408010300
+  tx -
+  deadline 1500
+  rx 0111D4C3B2A145332211F400000104010300
+  state ESTABLISHED
+  tx 011145332211D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_second_restart_same_as_previous
+  ref 8.1: the source gives the same good value twice: the second restart uses it + 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  nonce 5566AA01
+  run open_a
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  tx 001101AA665500000000F400000408010300
+  rx 0111D4C3B2A101AA6655F400000104010300
+  state ESTABLISHED
+  tx 011101AA6655D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  now 3000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  tx 001102AA665500000000F400000408010300
+  tx -
+  state HELLO
+end
+
+case hs_nonce_restart_after_ffffffff_zero
+  ref 8.1: previous own nonce FFFFFFFF, a bad value: previous + 1 is 0, which is skipped: 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 00000000
+  run open_max
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 00110100000000000000F400000408010300
+  tx -
+  rx 0111D4C3B2A101000000F400000104010300
+  state ESTABLISHED
+  tx 011101000000D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_restart_after_ffffffff_same_as_previous
+  ref 8.1: previous own nonce FFFFFFFF, a bad value: previous + 1 is 0, which is skipped: 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce FFFFFFFF
+  run open_max
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 00110100000000000000F400000408010300
+  tx -
+  rx 0111D4C3B2A101000000F400000104010300
+  state ESTABLISHED
+  tx 011101000000D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_restart_previous_plus_1_is_peer_nonce
+  ref 8.1: previous own nonce + 1 is the peer nonce last seen: add 1 again
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 00000000
+  run open_p3
+  now 1000
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 0011D5C3B2A100000000F400000408010300
+  tx -
+  rx 0111D4C3B2A1D5C3B2A1F400000104010300
+  state ESTABLISHED
+  tx 0111D5C3B2A1D4C3B2A1F400000408010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  state OPEN
+end
+
+case hs_nonce_own_nonce_in_hello_zero
+  ref 8.1, 8.2 step 1: the nonce replaced in state HELLO: the source gives 0, the next HELLO has previous + 1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 00000000
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  rx 00114433221100000000F400000408010300
+  count BAD_HELLO=1
+  tx -
+  deadline 500
+  now 500
+  tx 00114533221100000000F400000408010300
+  deadline 1500
   state HELLO
 end
 

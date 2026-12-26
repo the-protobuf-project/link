@@ -35,7 +35,7 @@ class Pair:
         self.cfg.pop("nonce", None)
         c = self.cfg
         self.pr = dict(nonce=other[0], max_packet=244, max_message=other[1], frag_window=other[2],
-                       reliable=c["reliable"], names=n, digests=c["digests"],
+                       reliable=c["reliable"] & c["ordered"], names=n, digests=c["digests"],
                        schema=c["schema"], codecs=c["codecs"])
         self.pr.update(peer or {})
 
@@ -83,10 +83,11 @@ class Pair:
         return "rx " + hx((b"\x00" if lead else b"") + self.wire(pkt, False))
 
     def hello_me(self, e=0, echo=0, **kw):
-        """A HELLO as the link under test sends it."""
+        """A HELLO as the link under test sends it (capabilities bit 0 = reliable and ordered, spec 3.4)."""
         c = self.cfg
         return P.hello(self.nonce, echo, e, max_packet=c["max_packet"], max_message=c["max_message"],
-                       frag_window=c["frag_window"], caps=c["reliable"], names=c["names"], **kw)
+                       frag_window=c["frag_window"], caps=c["reliable"] & c["ordered"],
+                       names=c["names"], **kw)
 
     def hello_pr(self, e=0, echo=0, **kw):
         """A HELLO as the peer sends it (kw overrides fields of the HELLO)."""
