@@ -1000,7 +1000,7 @@ Where the storage is, and who supplies it. The service object holds only a point
 Credit and consume: the runtime layer (api.md 5.1). A handler that returns Ok for an item has taken it, and `LinkBase::receive` consumes it as soon as the core has counted it; `in.keep()` defers it; the generated header does not call `consume`.
 
 ### 12.7 C
-Not implemented yet (2026-12-27). No heap. A new parameter `api` (`service` or `flat`, default `service`) chooses the C layer; `api=flat` writes exactly the output of 7.2, so existing code and the golden files of the flat layer stay valid. Under `api=service` the C names that the new shape needs replace the flat ones that have the same name:
+Not implemented yet (2026-12-27). No heap. A new parameter `api` (`flat` or `service`, default `flat`) chooses the C layer; `api=flat`, the default, writes exactly the output of 7.2, byte for byte, so existing code and the golden files of the flat layer stay valid. The default stays `flat` until the service layer has golden tests of its own (section 9.4); the switch of the default to `service` is a later change, announced here before it is made, and a run that wants the service layer says `api=service` until then. Under `api=service` the C names that the new shape needs replace the flat ones that have the same name:
 
 | Flat name (7.2) | Under api=service |
 | --- | --- |
@@ -1012,7 +1012,7 @@ Not implemented yet (2026-12-27). No heap. A new parameter `api` (`service` or `
 
 Why replace and not keep both: C has no overloading, and the required shape uses the flat names. The lower layer is not lost: `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h do what the old wrappers did in one line, and the new functions are thin calls to them.
 
-The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: the link, the codecs, one handler pointer and one user pointer for each member that the role receives, the hook for events (below), and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side: for a call issued, its call id, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session.
+The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: the link, the codecs, one handler pointer and one user pointer for each member that the role receives, the hook for events (below), and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side, and it is keyed by two values together: the side (caller, for a call this side issued; callee, for a call it serves) and the call id. The two call tables of the core number their calls separately, so the same call id can be open at once as an issued call and as a served call, and an item carries only its call id and no method id (`tpp_link_item`): a search by call id alone could find the slot of the other side. The generated `on_item` (an ITEM reaches a callee) looks up (callee, call id), `on_ritem` (an RITEM reaches a caller) looks up (caller, call id), the slot names the member, and `thermo_link_poll` hands the side of the slot to `tpp_link_consume`. A slot holds, for a call issued, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session.
 
 Setup takes two steps, because tpp_link_config holds the callbacks and the core copies it at init:
 
@@ -1020,11 +1020,15 @@ Setup takes two steps, because tpp_link_config holds the callbacks and the core 
 /* GENERATED (api=service, role=both) */
 int32_t thermo_link_attach(tpp_link_config *cfg, thermo_link *svc);   /* before connect: the numbers of fill_config, codecs = {PROTOBUF}, the callbacks
                                                                          (on_message, on_request, and for streams on_item, on_ritem, on_event), cfg->user = svc,
-                                                                         stream_window raised to 1 when the service streams */
+                                                                         stream_window raised to 1 when the service streams. INVALID_ARGUMENT, and cfg
+                                                                         untouched, for a NULL or when cfg already has an on_message, on_request, on_item,
+                                                                         on_ritem or user: the link already has a service or a handler of the application */
 int32_t thermo_link_use(thermo_link *svc, tpp_link *link, const thermo_link_codecs *codecs);   /* after connect: remembers both; INVALID_ARGUMENT for a NULL
                                                                          or a codec_id other than TPP_LINK_CODEC_PROTOBUF; nothing is sent */
-void    thermo_link_poll(thermo_link *svc, uint64_t now_ms);          /* streams only: after every tpp_link_conn_step (below) */
+int32_t thermo_link_poll(thermo_link *svc, uint64_t now_ms);          /* streams only: after every tpp_link_conn_step; non-zero when it consumed or retried something (12.9) */
 ```
+
+One service per link, and it fails loudly. A second `thermo_link_attach` on the same config finds `user` and the callbacks set by the first and returns INVALID_ARGUMENT, so two services on one link are refused at the start and never lose messages silently. The updates capability will need more than one service on one link (the updater next to the application's own service). This design does not solve that, and it must be solved before the updates capability is built: 12.12.14 names the alternative that was not designed.
 
 The members, with role=both. Types are those of the payload header; `done` functions get the status of the call (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, which is valid until the function returns and is NULL unless the status is 0:
 
@@ -1034,17 +1038,19 @@ The members, with role=both. Types are those of the payload header; `done` funct
 | unary, caller | `int32_t thermo_link_call_set_interval(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep), void *user, uint64_t now)` (default deadline) |
 | unary, callee | `int32_t thermo_link_serve_set_interval(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req), void *user)`; answer with `thermo_link_reply_set_interval` |
 | server_stream, caller | `thermo_link_call_history(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now)` (call_id may be NULL) |
-| server_stream, callee | `thermo_link_serve_history(thermo_link*, const thermo_link_history_steps *steps, void *user)`; the steps are `start(user, cx, req)` and `failed(user, cx, status)` (optional); then `thermo_link_send_history(cx, &item, now)` for each item and `thermo_link_finish_history(cx, status, now)` for the REPLY (status 0 sends no payload) |
+| server_stream, callee | `thermo_link_serve_history(thermo_link*, const thermo_link_history_steps *steps, void *user)`; the steps are `start(user, cx, req)`, `failed(user, cx, status)` (optional) and `ended(user, cx, status)` (optional; below); then `thermo_link_send_history(cx, &item, now)` for each item and `thermo_link_finish_history(cx, status, now)` for the REPLY (status 0 sends no payload) |
 | client_stream, caller | `thermo_link_call_calibrate(thermo_link*, done(user, status, rep), user, uint32_t *call_id, now)`, then `thermo_link_send_calibrate(thermo_link*, call_id, &item, now)` and `thermo_link_end_calibrate(thermo_link*, call_id, now)` |
-| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`; the handler answers `end` with `thermo_link_reply_calibrate(cx, status, &rep, now)` |
+| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`, `ended`; the handler answers `end` with `thermo_link_reply_calibrate(cx, status, &rep, now)` |
 | bidi_stream, caller | `thermo_link_call_tune(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_send_tune`, `thermo_link_end_tune` |
-| bidi_stream, callee | steps as client_stream, and `thermo_link_send_tune(cx, ...)` for each reply item and `thermo_link_finish_tune(cx, status, now)` |
+| bidi_stream, callee | steps as client_stream (`ended` included), and `thermo_link_send_tune(cx, ...)` for each reply item and `thermo_link_finish_tune(cx, status, now)` |
 
 (Return type int32_t where none is written. Calibrate and Tune are not in the example proto; they stand for a client_stream method and a bidi_stream method, as History stands for server_stream.) With a role, only the functions of its side are written. A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the own or the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
 
+Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer needs the matching `Step::Ended` in the runtime (12.6, a requirement on runtime-cpp that is not implemented yet).
+
 An item handler, and the on_item of a caller, returns `TPP_LINK_OK` for an item it has taken, or `TPP_LINK_E_BUSY` to have it sent again, as on_message does. The steps and the handlers get the item decoded into a local message of the payload type (zeroed first, as the dispatch of 7.2 does), valid until they return.
 
-Credit and consume are in the generated code, not in the core and not in a typed layer, because the C typed layer (link_typed.h) has no streaming and the core never consumes by itself (spec.md 7.7, rule 2). The generated on_item and on_ritem find the slot of the call, decode and call the handler; for an item that the handler took (result OK) they raise the slot's count. They cannot call `tpp_link_consume` there: the core counts an item only after the callback returns, and consume is not among the entry points that a callback may call (section 2 of api.md). `thermo_link_poll` calls `tpp_link_consume` for the counted items of every slot, then runs again the steps (END, failed) that a handler refused with BUSY and that wait for EV_CAN_SEND, and frees the slots of calls that are over. The application calls it once after every `tpp_link_conn_step`. The generated code builds no GRANT: the core does, from consume. The application keeps its own events through `thermo_link_set_on_event(svc, fn, user)`: the service calls fn for every event after it has taken what it needs from it.
+Credit and consume are in the generated code, not in the core and not in a typed layer, because the C typed layer (link_typed.h) has no streaming and the core never consumes by itself (spec.md 7.7, rule 2). The generated on_item and on_ritem find the slot of the call, decode and call the handler; for an item that the handler took (result OK) they raise the slot's count. They cannot call `tpp_link_consume` there: the core counts an item only after the callback returns, and consume is not among the entry points that a callback may call (section 2 of api.md). `thermo_link_poll` calls `tpp_link_consume` for the counted items of every slot, then runs again the steps (END, failed) that a handler refused with BUSY and that wait for EV_CAN_SEND, and frees the slots of calls that are over. It returns non-zero when it consumed or retried anything, zero when it did nothing. Consume only queues the GRANT: the next step of the link sends it, and the time that the last step gave (`next_ms`) was computed before poll ran. So the loop of the application runs `tpp_link_conn_step` again while poll returns non-zero, and waits only after a step that was not followed by work (12.9, and the loops of 12.11). The generated code builds no GRANT: the core does, from consume. The application keeps its own events through `thermo_link_set_on_event(svc, fn, user)`: the service calls fn for every event after it has taken what it needs from it.
 
 ### 12.8 Errors
 Where the three kinds of failure reach the application. A local rejection means nothing was sent. The final status is the status of spec.md 7.5 (google.rpc.Code), which the callee gave or the link made (deadline, loss of the session).
@@ -1058,7 +1064,7 @@ Where the three kinds of failure reach the application. A local rejection means 
 | A published payload cannot be decoded (subscriber) | the collector skips it and goes on; MALFORMED only when every collector failed | the handler does not run; ACK MALFORMED | the dispatch returns TPP_LINK_E_INVALID_ARGUMENT |
 | A stream item cannot be decoded | reply item: `DecodeFailed` from the flow and the call is cancelled; request item: the call ends INVALID_ARGUMENT | the item is answered MALFORMED; its sender's call ends INVALID_ARGUMENT, or the callee's step is Failed for a reply item (spec.md 7.7) | the same as C++ (the failed step) |
 | The handler cannot take it now | not applicable (a coroutine) | `Status::Busy`: the peer sends it again | `TPP_LINK_E_BUSY` |
-| The session is lost | `CallFailed(UNAVAILABLE)`; the flows throw it | done with `Rpc::Unavailable` | done with status UNAVAILABLE (14); the slots are freed |
+| The session is lost | `CallFailed(UNAVAILABLE)`; the flows throw it | done with `Rpc::Unavailable`; a served stream gets `Step::Ended` with Unavailable (12.6) | done with status UNAVAILABLE (14); a served stream gets its `ended` step with 14; the slots are freed |
 
 ### 12.9 Credit and consume, in one place
 | Language | Who consumes | Who grants |
@@ -1069,13 +1075,15 @@ Where the three kinds of failure reach the application. A local rejection means 
 
 In no language does generated code build a GRANT or set a limit. A stream_window of 0 on either side makes a streaming call fail before the REQUEST (12.8).
 
+Why the C loop steps again after poll. `tpp_link_consume` does not send anything: it queues the GRANT, and only the next `tpp_link_conn_step` hands it to the transport. The time `next_ms` that the last step returned was computed before `thermo_link_poll` ran, and it does not know about the new GRANT. A loop that does step, poll, wait then sleeps until its timer, the peer sends nothing more because it has no credit, and a reply stream stalls until its deadline. So `thermo_link_poll` returns non-zero when it consumed or retried something, and the documented loop runs the step again while it does (`do { step } while (poll(...) != 0)`, the function `turn` of 12.11) and waits with the `next_ms` of the last step. The poll that finds nothing to do returns 0, so the loop ends after at most one extra step in the common case. C++ has no such loop: its runtime layer consumes inside `receive` (flush_consumes of base_core.hpp) and the same `pump` sends afterwards (12.6).
+
 ### 12.10 What does not change
 | Kept | How |
 | --- | --- |
 | Wire bytes | the service layer calls the typed layer, which makes the messages of spec.md 7.7 |
 | Ids, names, the names digest, the schema digest | every existing entry keeps its hash and digest (12.3, rule 1); only a new streaming entry has a kind word of its own, and the schema digest changes only by the messages that a new method adds |
 | link.lock | the format of 4.1 and the rules of 4.2; a service without a streaming method gets a lock byte equal to today's, with or without the parameter api |
-| The flat names | C++: all of 7.3 stays, and the service is built on it, so the constants and the Topic and Method values stay public for code by hand. Kotlin: all of 7.4 stays (the object, `config`, the codecs class). C: the constants, the digests, `fill_config`, the codecs struct and its macros, `call_ctx` and `reply_*` stay; the two typed wrappers and the handlers struct are replaced under `api=service`, and `api=flat` writes all of 7.2 as it is (12.7). Reason: C has no overloading, and the required names are the flat ones |
+| The flat names | C++: all of 7.3 stays, and the service is built on it, so the constants and the Topic and Method values stay public for code by hand. Kotlin: all of 7.4 stays (the object, `config`, the codecs class). C: the constants, the digests, `fill_config`, the codecs struct and its macros, `call_ctx` and `reply_*` stay; the two typed wrappers and the handlers struct are replaced under `api=service`, and `api=flat`, the default, writes all of 7.2 as it is (12.7). Reason: C has no overloading, and the required names are the flat ones |
 | What a service does not need to know | the clock, the transport, the nonce: the service takes them from the link it borrows |
 
 ### 12.11 Complete examples
@@ -1387,7 +1395,19 @@ static void on_history_failed(void *user, const thermo_link_call_ctx *cx, int32_
     (void)user; (void)cx; (void)status;
     g_replay.active = 0;                                    /* a reply item failed for the host: the application decides */
 }
-static const thermo_link_history_steps g_history = { .start = on_history_start, .failed = on_history_failed };
+static void on_history_ended(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+    (void)user; (void)cx; (void)status;
+    g_replay.active = 0;                                    /* cancelled, expired or session lost: free the state, or every later request is BUSY */
+}
+static const thermo_link_history_steps g_history = { .start = on_history_start, .failed = on_history_failed, .ended = on_history_ended };
+
+/* One turn of the loop: step, then poll, and step again while poll did something (its GRANTs and retries are sent by a step). 1 when the link ended. */
+static int turn(uint64_t now, uint64_t *next_ms) {
+    do {
+        if (tpp_link_conn_step(&g_conn, now, next_ms) != TPP_LINK_OK) return 1;
+    } while (thermo_link_poll(&g_thermometer, now) != 0);
+    return 0;
+}
 
 int main(void) {
     tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .max_packet = 244, .mtu = 244, .channels = THERMO_LINK_CHANNELS_NEEDED,
@@ -1407,13 +1427,15 @@ int main(void) {
             next_reading = now + (thermo_link_publish_reading(&g_thermometer, &r, now) == TPP_LINK_OK ? g_interval_ms : 50u);
         }
         if (g_replay.active) {                              /* credit: a send says WOULD_BLOCK when the host has no room */
-            if (g_replay.at < g_replay.end &&
-                thermo_link_send_history(&g_replay.cx, &g_store[g_replay.at], now) == TPP_LINK_OK) g_replay.at++;
-            if (g_replay.at == g_replay.end &&
-                thermo_link_finish_history(&g_replay.cx, 0, now) == TPP_LINK_OK) g_replay.active = 0;
+            int32_t rc = TPP_LINK_OK;
+            if (g_replay.at < g_replay.end) {
+                rc = thermo_link_send_history(&g_replay.cx, &g_store[g_replay.at], now);
+                if (rc == TPP_LINK_OK) g_replay.at++;
+            }
+            if (rc == TPP_LINK_OK && g_replay.at == g_replay.end) rc = thermo_link_finish_history(&g_replay.cx, 0, now);
+            if (rc == TPP_LINK_E_NOT_FOUND || (rc == TPP_LINK_OK && g_replay.at == g_replay.end)) g_replay.active = 0;   /* NOT_FOUND: the call ended without us */
         }
-        if (tpp_link_conn_step(&g_conn, now, &next_ms) != TPP_LINK_OK) break;
-        thermo_link_poll(&g_thermometer, now);              /* after every step: consumes, retries, frees slots */
+        if (turn(now, &next_ms)) break;                     /* step; poll consumes and retries; step again while poll did something */
         tpp_link_conn_wait(&g_conn, next_ms < next_reading ? next_ms : next_reading);
     }
     tpp_link_conn_close(&g_conn);                           /* the connect owned the socket; the service owned nothing */
@@ -1452,6 +1474,14 @@ static void on_history_done(void *user, int32_t status) {
     *(int *)user = 1;
 }
 
+/* One turn of the loop: step, then poll, and step again while poll did something (its GRANTs are sent by a step). 1 when the link ended. */
+static int turn(uint64_t now, uint64_t *next_ms) {
+    do {
+        if (tpp_link_conn_step(&g_conn, now, next_ms) != TPP_LINK_OK) return 1;
+    } while (thermo_link_poll(&g_thermometer, now) != 0);
+    return 0;
+}
+
 int main(void) {
     tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .max_packet = 244, .mtu = 244, .channels = THERMO_LINK_CHANNELS_NEEDED,
         .max_message = 256, .rx_slots = 1, .tx_slots = 2, .max_calls = 2, .stream_window = 2 };
@@ -1472,8 +1502,7 @@ int main(void) {
             if (!asked_history)
                 asked_history = thermo_link_call_history(&g_thermometer, &hr, on_old, on_history_done, &history_done, NULL, now) == TPP_LINK_OK;
         }
-        if (tpp_link_conn_step(&g_conn, now, &next_ms) != TPP_LINK_OK) break;
-        thermo_link_poll(&g_thermometer, now);
+        if (turn(now, &next_ms)) break;                     /* without the second step the GRANT of a consumed item waits for next_ms: the stream stalls */
         tpp_link_conn_wait(&g_conn, next_ms);
     }
     tpp_link_conn_close(&g_conn);
@@ -1492,16 +1521,20 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.4 | C++ `Use` returns the object, with `status()` (as Link does after a failed start) | `Result<Thermometer>`: the required line is `auto thermometer = ...Use(...)` followed by `thermometer.Reading()` |
 | 12.12.5 | The C++ `codecs` argument is a witness with no data; the encoders stay `CodecFor<T>`, chosen at compile time | A codec object with function pointers, as in C: LinkBase takes CodecFor at compile time and its byte-level calls are private, so it needs a runtime change |
 | 12.12.6 | C binds in two steps, `attach` before connect and `use` after | One `use` that takes the config: the callbacks are in tpp_link_config, which the core copies at init, so they must be there before the link exists |
-| 12.12.7 | C: `api=service` (default) replaces the two clashing wrappers and the handlers struct; `api=flat` keeps the old layer | Both layers in one header under different names (`thermo_link_svc_publish_reading`): two names for one thing, and not the required shape |
+| 12.12.7 | C: `api=flat` is the default (today's output, byte for byte) and keeps the old layer; `api=service` replaces the two clashing wrappers and the handlers struct. The default changes to `service` in a later, announced change, after the service layer has golden tests | Both layers in one header under different names (`thermo_link_svc_publish_reading`): two names for one thing, and not the required shape. `service` as the default from the start: it would change the output for every existing C user before any golden test of the service layer exists |
 | 12.12.8 | C: the open calls are in a slot array inside the service object, sized by `THERMO_LINK_SLOTS` | A slot array that `use` takes from the caller: it changes the required `thermo_link_use(&thermometer, link, &codecs)`; a hidden global: not reentrant |
-| 12.12.9 | C: `thermo_link_poll` consumes the items, after every step | Consume inside the item callback: not allowed, and the core has not counted the item yet; a hook in the drivers' step function: changes every driver for one feature |
+| 12.12.9 | C: `thermo_link_poll` consumes the items, after every step, and returns non-zero when it consumed or retried something; the loop runs the step again while it does (12.9) | Consume inside the item callback: not allowed, and the core has not counted the item yet; a hook in the drivers' step function: changes every driver for one feature; a poll that returns nothing, followed by the wait: `next_ms` was computed before poll, the GRANT waits, and a reply stream stalls until its deadline |
 | 12.12.10 | The shape of a stream is a kind word in the lock (client_stream, server_stream, bidi_stream) | Kind stays call and the shape is read from the proto each time: a change of shape would not change the names digest, so two peers could disagree on it without being told |
 | 12.12.11 | A streaming method is never a topic | The old proposal of 10.1, a server stream as a topic marker: a topic has no call, no credit and no end |
-| 12.12.12 | Kotlin: `invoke` has a default timeout, the deadline of the table | A required timeout: the required line is `thermometer.setInterval(request)` |
+| 12.12.12 | Kotlin: `invoke` has a default timeout, the deadline of the table; its KDoc says that for a stream it covers the whole stream | A required timeout: the required line is `thermometer.setInterval(request)` |
 | 12.12.13 | C: the unary call has no call id and no cancel in the service; a stream call returns the id | An id out argument on every call: the required line has none; code that cancels a unary call uses the lower layer |
-| 12.12.14 | C: a link carries one service per tpp_link_config (one on_message, one on_request) | A generated chaining function for several services of one run: its rule for ids and for the handlers is not designed here |
+| 12.12.14 | C: a link carries one service per tpp_link_config (one on_message, one on_request); `thermo_link_attach` refuses (INVALID_ARGUMENT) a config whose on_message, on_request, on_item, on_ritem or user is already set, so a second service fails loudly. The updates capability needs more than one service on a link: this must be solved before it is built | A generated chaining function for several services of one run: its rule for ids and for the handlers is not designed here (the open point). Letting the second `attach` overwrite the callbacks of the first: the first service would stop working without an error |
 | 12.12.15 | The generated config raises stream_window and never lowers it | Leaving it to the application: a service that streams would fail at its first call |
 | 12.12.16 | C++: the service holds a LinkBase pointer | Holding the Connection: it is in the drivers, and the generated header would include them |
+| 12.12.17 | C and C++: a served stream gets a last step, `ended(status)` (`Step::Ended` in C++, a requirement on runtime-cpp), from the events CALL_CANCELLED and CALL_EXPIRED and from the loss of the session; a send or finish that returns NOT_FOUND is also the end of the call | Leaving it to NOT_FOUND from a send alone: a stream that has nothing to send at that moment never tries, its state stays set and every later request is answered BUSY |
+| 12.12.18 | C: a slot is found by the side and the call id together | The call id alone: the two call tables number their calls separately, so one id can be open on both sides. The method id: an item does not carry it |
+| 12.12.19 | C++: the return types of the ports are written qualified (`tpp::link::Call`, `tpp::link::RequestStreamCall<...>`) | The plain `Result<Call> Call(...)`: GCC rejects it (it changes the meaning of Call). Renaming the member: the operation names of 12.4 are the same in the three languages |
+| 12.12.20 | C++: both `Use` overloads are `[[nodiscard]]` | Plain functions: a dropped result loses `status()`, and a handler table that was too small is never noticed |
 
 ## 13. Payload codecs
 Status: not implemented yet (2026-12-27). Section 1 puts the encoders and decoders of the payload messages out of scope: this section says what the generated code needs from them, and designs the two adapters that supply them for the two usual libraries. The adapters are optional, and nothing of the core or of the generated code depends on one.
