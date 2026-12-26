@@ -264,7 +264,7 @@ A channel (0..15, the high nibble of byte 1) is an independent ordered flow in e
 
 ### 5.2 Two sequence spaces
 
-Per channel and per direction there are two sequence spaces, both 8 bits, both starting at 0 in every session: one for ACKREQ messages, one for best-effort messages. The ACKREQ flag says which space the seq byte belongs to. A sender gives each new message the next number of its space, modulo 256, when the message is accepted into a transmit slot. Retransmissions repeat the seq. A message that is dropped before any of its packets was taken (a REQUEST that is cancelled or expires while it is still queued, section 7.4) does not consume its seq: next_ack is set back, so the next acknowledged message of the channel carries that seq.
+Per channel and per direction there are two sequence spaces, both 8 bits, both starting at 0 in every session: one for ACKREQ messages, one for best-effort messages. The ACKREQ flag says which space the seq byte belongs to. A sender gives each new message the next number of its space, modulo 256, when the message is accepted into a transmit slot; a message built from a call entry (section 7.7) gets its number when it is taken. Retransmissions repeat the seq. A message that is dropped before any of its packets was taken (a REQUEST that is cancelled or expires while it is still queued, section 7.4; an ITEM or RITEM of a call that ends, section 7.7) does not consume its seq: next_ack is set back, so the next acknowledged message of the channel carries that seq.
 
 State per channel and direction:
 
@@ -300,13 +300,13 @@ A message is judged twice. At admission (the whole packet, or the first fragment
 At admission:
 
 1. Channel: a channel this side does not have is handled by section 5.1.
-2. ACKREQ: on channels 1..15 REQUEST, REPLY and CANCEL MUST have ACKREQ. On channel 0 SETUP and PING MUST have ACKREQ and CLOSE MUST NOT; a best-effort fragment on channel 0 (first or continuation) is not allowed. A violation: drop silently (PROTOCOL); no seq rule runs. This check precedes section 5.2.
+2. ACKREQ: on channels 1..15 REQUEST, REPLY, CANCEL, ITEM, END, RITEM, GRANT and RGRANT MUST have ACKREQ. On channel 0 SETUP, PING and SECURE (section 8.5) MUST have ACKREQ and CLOSE MUST NOT; a best-effort fragment on channel 0 (first or continuation) is not allowed. A violation: drop silently (PROTOCOL); no seq rule runs. This check precedes section 5.2.
 3. State: channel 0 needs ESTABLISHED or OPEN. Channels 1..15 need that this side has processed the peer's SETUP with status OK ("receive-ready"); otherwise answer NOT_OPEN. A side accepts application messages from that moment on, even if its own SETUP is not acknowledged yet, and sends application messages only in OPEN. The peer is OPEN only after this side acknowledged the peer's SETUP, so a correct peer never gets NOT_OPEN; NOT_OPEN is the answer before that point.
-4. Kind: an unknown or reserved kind or control opcode, or a second SETUP (section 8.5): answer UNSUPPORTED.
-5. Message header (section 7.1): any error (truncated header, bad or non-minimal varint, a field outside its range of section 7.1, CANCEL with payload, a first fragment with no payload byte after its header): answer MALFORMED. These are not BAD_VARINT or TRUNCATED.
+4. Kind: an unknown or reserved kind or control opcode (the kinds 4 to 8 too, when this side's stream_window is 0, section 7.7), or a second SETUP (section 8.5): answer UNSUPPORTED.
+5. Message header (section 7.1): any error (truncated header, bad or non-minimal varint, a field outside its range of section 7.1, CANCEL, END, GRANT or RGRANT with payload, a first fragment with no payload byte after its header): answer MALFORMED. These are not BAD_VARINT or TRUNCATED.
 6. After step 5: a first fragment whose payload is longer than total_len: drop silently (BAD_FRAGMENT); no sequence state is touched (section 3.5 step 5).
 7. Size: payload length (whole) or total_len (fragmented) above own max_message, or above 64 on channel 0: answer TOO_LARGE. Channel 0 is limited by 64 only, never by max_message.
-8. PUBLISH and REQUEST: an id outside 32..31+m (section 9.3): answer UNKNOWN_ID. REQUEST: a call_id already open on this side (reserved, HANDLING or REPLYING): answer MALFORMED; no free callee entry: answer BUSY; otherwise the entry is reserved at once.
+8. PUBLISH and REQUEST: an id outside 32..31+m (section 9.3): answer UNKNOWN_ID. REQUEST: a call_id already open on this side (reserved, HANDLING or REPLYING): answer MALFORMED; no free callee entry: answer BUSY; otherwise the entry is reserved at once. ITEM, END, RITEM, GRANT and RGRANT: the call_id is looked up in the table that section 7.1 names for the kind. No open entry (in the table of served calls: the entry is not HANDLING; in the table of issued calls: the call is not open, or is cancelling, completed or Replied): answer OK and deliver nothing; this is the normal race of a call that has ended. An ITEM after the END of its call, a second END, and an ITEM or RITEM outside the window (section 7.7): answer MALFORMED. An answer given at admission, OK included, ends the message: its seq is consumed, no slot is taken, and the later fragments of a fragmented message are copies (d = 255, section 5.2).
 9. Fragmented: take a slot (section 6.2); none free: answer BUSY. A FRAG packet that is complete in itself needs no slot (section 6.2).
 
 At completion the message is delivered (section 7.3) and the application's own answer is given; the answer is the return value of the delivery call (the results are listed in section 7.3), and Link never defers a final ACK. On channel 0 the opcode's own check runs now (the PING length, the SETUP TLVs: section 8.5). The callee deadline starts at delivery (section 7.4). A reserved callee entry is freed when the message is answered with anything but OK (also when that answer is given to a first fragment of the slot's seq, which frees the slot with it), when its slot times out or is freed by a whole message of its key (section 6.2), and when the session is lost.
@@ -322,7 +322,7 @@ Each call that asks for a packet returns at most one, chosen in this order:
 1. A queued local CLOSE (section 8.5).
 2. A pending HELLO.
 3. Pending ACKs, ordered by channel, lowest first; within a channel the final ACK before the progress ACK. The global answer for an absent channel (section 5.1) takes its place by its channel number, as a final ACK.
-4. DATA of the lowest-numbered channel that has a packet ready. The two sequence spaces of a channel are independent senders; each sends its messages in the order they were accepted, one at a time. When several packets of one channel are ready: (a) a due retransmission of the acknowledged message in flight, (b) the next packet of the best-effort message, (c) the next first-pass packet of the acknowledged message. A packet is ready only if the window of section 6.1 allows it. A CANCEL needs no transmit slot; how it takes the channel's in-flight position is section 7.4.
+4. DATA of the lowest-numbered channel that has a packet ready. The two sequence spaces of a channel are independent senders; each sends its messages in the order they were accepted, one at a time. When several packets of one channel are ready: (a) a due retransmission of the acknowledged message in flight, (b) the next packet of the best-effort message, (c) the next first-pass packet of the acknowledged message. A packet is ready only if the window of section 6.1 allows it. A message built from a call entry (a CANCEL, a GRANT, an RGRANT or an END) needs no transmit slot; how it takes the channel's in-flight position is section 7.4. When several of them wait for one channel, the first to go is a CANCEL, then the grants (GRANT and RGRANT), then an END; between calls the order is not specified (section 7.7).
 
 What the core may return in each state:
 
@@ -345,7 +345,7 @@ A message is whole if 3 + header + payload fits in the packet size S of section 
 
 Best effort: send the packets once; nothing is kept after the last one is taken.
 
-Acknowledged: at most ONE acknowledged message in flight per channel and direction (message window 1 in v1). It is kept in its transmit slot until the final ACK; a CANCEL is the exception: it is kept in its call entry (section 7.4). Variables: acked_offset (0 at the start), next_offset, sent_end (the highest end offset taken in this transfer; never lowered; it bounds the progress ACKs the sender accepts), retries (0), timeout (initial ack_timeout). When progress ACKs are in use (not both sides RELIABLE), at most W fragments may be outstanding, where W is the peer's frag_window and outstanding means fragments whose end offset is in (acked_offset, next_offset]; a timeout sets next_offset = acked_offset and so empties the window. When both sides are RELIABLE there is no limit, acked_offset stays 0, and a retransmission repeats the message from offset 0.
+Acknowledged: at most ONE acknowledged message in flight per channel and direction (message window 1 in v1). It is kept in its transmit slot until the final ACK; a CANCEL, an END, a GRANT and an RGRANT are the exception: each is kept in its call entry (sections 7.4 and 7.7). Variables: acked_offset (0 at the start), next_offset, sent_end (the highest end offset taken in this transfer; never lowered; it bounds the progress ACKs the sender accepts), retries (0), timeout (initial ack_timeout). When progress ACKs are in use (not both sides RELIABLE), at most W fragments may be outstanding, where W is the peer's frag_window and outstanding means fragments whose end offset is in (acked_offset, next_offset]; a timeout sets next_offset = acked_offset and so empties the window. When both sides are RELIABLE there is no limit, acked_offset stays 0, and a retransmission repeats the message from offset 0.
 
 ### 6.2 Receiver slots
 
@@ -373,7 +373,7 @@ The reassembly timeout (3000 ms, local) of a slot restarts on every fragment of 
 
 | Packet | Condition | Action |
 |---|---|---|
-| final ACK | seq equals the in-flight message on that channel, and a packet of it was taken (a message that waits for its first packet, a resend after BUSY included, matches nothing) | complete the message with the status. OK frees the slot and reports OK. BUSY: section 6.6. Any other status completes the message and frees its entry (a REPLY or CANCEL too) and is reported at once |
+| final ACK | seq equals the in-flight message on that channel, and a packet of it was taken (a message that waits for its first packet, a resend after BUSY included, matches nothing) | complete the message with the status. OK frees the slot and reports OK. BUSY: section 6.6. Any other status completes the message and frees its entry (a REPLY, CANCEL, END, GRANT or RGRANT too) and is reported at once (for a stream message: section 7.7) |
 | final ACK | no match | drop silently (UNSOLICITED_ACK) |
 | progress ACK | both sides RELIABLE | drop silently (UNSOLICITED_ACK) |
 | progress ACK | message not fragmented or not in flight, or seq differs | drop silently (UNSOLICITED_ACK) |
@@ -408,11 +408,11 @@ Only max_packet, max_message, frag_window and RELIABLE are exchanged. Every time
 
 ### 6.6 BUSY
 
-A final ACK BUSY consumed the seq. The sender keeps its transmit slot and its channel position while it waits (state BusyWait holds the slot; the channel still returns WOULD_BLOCK). A message in BusyWait holds no seq: the BUSY consumed the old one, and the resend gets its seq when it is queued. The sender sends the same message again as a NEW message (next seq, same content; for a REQUEST the deadline field is the time remaining when the first packet of the new message is taken) after 100 ms, then 200, 400, ... up to 3200 ms. Each delay counts from the BUSY ACK. A message is sent at most 9 times (the first send and 8 resends). A BUSY for the 9th send ends the message: the entry and the slot are freed, and the completion is reported where the message has one: an acknowledged publish, a PING or a REQUEST completes with RESOURCE_EXHAUSTED (section 7.5). A SETUP, a REPLY and a CANCEL have no completion, so for them nothing is reported (the SETUP: section 8.5). This applies to every acknowledged message, and to a BUSY that answers a continuation fragment with no slot (section 6.2): it costs one of the 8 resends.
+A final ACK BUSY consumed the seq. The sender keeps its transmit slot and its channel position while it waits (state BusyWait holds the slot; the channel still returns WOULD_BLOCK). A message in BusyWait holds no seq: the BUSY consumed the old one, and the resend gets its seq when it is queued. The sender sends the same message again as a NEW message (next seq, same content; for a REQUEST the deadline field is the time remaining when the first packet of the new message is taken) after 100 ms, then 200, 400, ... up to 3200 ms. Each delay counts from the BUSY ACK. A message is sent at most 9 times (the first send and 8 resends). A BUSY for the 9th send ends the message: the entry and the slot are freed, and the completion is reported where the message has one: an acknowledged publish, a PING or a REQUEST completes with RESOURCE_EXHAUSTED (section 7.5); an ITEM, END or RGRANT ends its call in the same way, and an RITEM or GRANT is reported by STREAM_FAILED (section 7.7). An END, a GRANT and an RGRANT are built again when they are taken, so a grant that is sent again carries the limit of that moment. A SETUP, a REPLY and a CANCEL have no completion, so for them nothing is reported (the SETUP: section 8.5). This applies to every acknowledged message, and to a BUSY that answers a continuation fragment with no slot (section 6.2): it costs one of the 8 resends.
 
 ### 6.7 Backpressure
 
-A send call returns WOULD_BLOCK when the channel already has an acknowledged message in flight (acknowledged send only; a message in BusyWait counts, and so does a call that was cancelled, section 7.4) or no transmit slot is free. "Can send": the link has one flag. A send call that returns WOULD_BLOCK sets it. When it is set and a transmit slot, a channel's in-flight position or an entry of the issued-call table becomes free, CAN_SEND is reported once and the flag is cleared; the event has no argument. CAN_SEND is a hint: it says that something was freed, not that the next send will be accepted; a send made after it can return WOULD_BLOCK again (a waiting CANCEL takes a freed position before CAN_SEND is reported, section 7.4), which sets the flag again. A session loss clears the flag without the event. When the same step also completes a message or a call, the completion is reported first. A call is rejected locally, sending nothing, with: NOT_OPEN (state is not OPEN, except channel 0 messages in ESTABLISHED), TOO_LARGE (payload above min(peer max_message, own transmit slot size); on channel 0 above 64), UNKNOWN_ID (the local result for every id that section 9.3 rejects locally, id 0 and ids above 16383 included), NO_CODEC (no common codec for a message with a non-empty payload). A channel this side does not have, and a call deadline outside 1..2097151, are invalid arguments; a full table of issued calls is WOULD_BLOCK. When several local rejections apply to one send call, the first of this order is the result: invalid argument; NOT_OPEN; UNKNOWN_ID; TOO_LARGE; NO_CODEC; WOULD_BLOCK. For reply() the order is: invalid argument (a status above 16); "no such call" (NOT_FOUND, section 7.4); NOT_OPEN; TOO_LARGE; NO_CODEC; WOULD_BLOCK (a reply names no id, so there is no UNKNOWN_ID). Best-effort messages also wait in a transmit slot until all their packets are taken. Channel 0 has its own transmit buffer (section 13) so that SETUP and PING cannot be blocked.
+A send call returns WOULD_BLOCK when the channel already has an acknowledged message in flight (acknowledged send only; a message in BusyWait counts, and so does a call that was cancelled, section 7.4, and so does a message built from a call entry that waits for the position, section 7.7), or no transmit slot is free, or the send is an ITEM or an RITEM and its stream has no credit (sent equals limit, section 7.7). "Can send": the link has one flag. A send call that returns WOULD_BLOCK sets it. When it is set and a transmit slot, a channel's in-flight position or an entry of the issued-call table becomes free, or a grant raises the limit of a stream (section 7.7), CAN_SEND is reported once and the flag is cleared; the event has no argument. CAN_SEND is a hint: it says that something was freed, not that the next send will be accepted; a send made after it can return WOULD_BLOCK again (a waiting CANCEL takes a freed position before CAN_SEND is reported, section 7.4), which sets the flag again. A session loss clears the flag without the event. When the same step also completes a message or a call, the completion is reported first. A call is rejected locally, sending nothing, with: NOT_OPEN (state is not OPEN, except channel 0 messages in ESTABLISHED), UNSUPPORTED (a send of an ITEM, END or RITEM while the stream_window of either side is 0, section 7.7), TOO_LARGE (payload above min(peer max_message, own transmit slot size); on channel 0 above 64), UNKNOWN_ID (the local result for every id that section 9.3 rejects locally, id 0 and ids above 16383 included), NO_CODEC (no common codec for a message with a non-empty payload). A channel this side does not have, and a call deadline outside 1..2097151, are invalid arguments; a full table of issued calls is WOULD_BLOCK. When several local rejections apply to one send call, the first of this order is the result: invalid argument; NOT_OPEN; UNSUPPORTED; UNKNOWN_ID; TOO_LARGE; NO_CODEC; WOULD_BLOCK. For reply() the order is: invalid argument (a status above 16); "no such call" (NOT_FOUND, section 7.4); NOT_OPEN; TOO_LARGE; NO_CODEC; WOULD_BLOCK (a reply names no id, so there is no UNKNOWN_ID). For the sends of an item, an END and an RITEM, which name a call and no id, the order is: invalid argument (an item after the END of its call included); "no such call" (NOT_FOUND, section 7.4: the call is not open at this side); NOT_OPEN; UNSUPPORTED; TOO_LARGE; NO_CODEC (an item with a non-empty payload, section 9.2); WOULD_BLOCK. Best-effort messages also wait in a transmit slot until all their packets are taken. Channel 0 has its own transmit buffer (section 13) so that SETUP and PING cannot be blocked.
 
 ### 6.8 Loss, duplicate, reorder, stop, too large
 
@@ -434,16 +434,24 @@ A send call returns WOULD_BLOCK when the channel already has an acknowledged mes
 
 The kind nibble on channels 1..15:
 
-| Kind | Name | Message header | Payload |
-|---|---|---|---|
-| 0 | PUBLISH | id: varint, 1..2 bytes, 1..16383 | the message |
-| 1 | REQUEST | id (as above), call_id u16, deadline_ms varint 1..3 bytes (1..2097151, mandatory) | the request |
-| 2 | REPLY | call_id u16, status u8 | the response when status is 0, else optional error detail |
-| 3 | CANCEL | call_id u16 | none |
-| 4, 5 | ITEM, END | reserved for streaming calls | a v1 receiver answers UNSUPPORTED |
-| 6..15 | reserved | | UNSUPPORTED |
+| Kind | Name | Sent by | Message header | Payload | Looked up at the receiver in |
+|---|---|---|---|---|---|
+| 0 | PUBLISH | either side | id: varint, 1..2 bytes, 1..16383 | the message | |
+| 1 | REQUEST | caller | id (as above), call_id u16, deadline_ms varint 1..3 bytes (1..2097151, mandatory) | the request | creates an entry of the table of served calls |
+| 2 | REPLY | callee | call_id u16, status u8 | the response when status is 0, else optional error detail | issued calls |
+| 3 | CANCEL | caller | call_id u16 | none | served calls |
+| 4 | ITEM | caller | call_id u16 | one message of the request stream | served calls |
+| 5 | END | caller | call_id u16 | none | served calls |
+| 6 | RITEM | callee | call_id u16 | one message of the reply stream | issued calls |
+| 7 | GRANT | callee | call_id u16, limit u8 | none | issued calls |
+| 8 | RGRANT | caller | call_id u16, limit u8 | none | served calls |
+| 9..15 | reserved | | | | a receiver answers UNSUPPORTED |
 
-REQUEST, REPLY and CANCEL MUST be sent with ACKREQ (section 5.4 step 2). REPLY and CANCEL travel on the channel of the REQUEST, but a receiver does not check it (section 7.3): a call is identified by call_id alone. Any error in a message header is MALFORMED (section 5.4). call_id is 1..65535 in REQUEST, REPLY and CANCEL alike; call_id 0 is a header error (MALFORMED, section 5.4 step 5) in each of the three kinds. A CANCEL is never fragmented: a first fragment whose header is a CANCEL is MALFORMED (it would need a payload byte, and a CANCEL has none). A REPLY status of 17..255 is reserved: a receiver reports it as UNKNOWN (2).
+REQUEST, REPLY, CANCEL, ITEM, END, RITEM, GRANT and RGRANT MUST be sent with ACKREQ (section 5.4 step 2). The messages of a call MUST travel on the channel of its REQUEST: the order of its messages, and the rule that a late item cannot meet a reused call_id, rest on window 1 of that one channel (section 6.1). A receiver does not check the channel (section 7.3): a call is identified by call_id alone, in the table that the last column names. Any error in a message header is MALFORMED (section 5.4). call_id is 1..65535 in every kind that has one; call_id 0 is a header error (MALFORMED, section 5.4 step 5). A CANCEL, an END, a GRANT and an RGRANT have no payload: a payload byte is MALFORMED, and none of them is ever fragmented (a first fragment whose header is one of them is MALFORMED, because it would need a payload byte). A REPLY status of 17..255 is reserved: a receiver reports it as UNKNOWN (2).
+
+An item has no header beyond call_id: an ITEM or RITEM packet has 5 header bytes, so 15 payload bytes fit a 20-byte packet; an END has 5 header bytes and no payload, a GRANT or RGRANT 6.
+
+Why five kinds and not one: each side numbers its own calls from 1 and keeps two tables (section 7.4), so a call_id alone does not say which table is meant when items go both ways. A kind for each direction costs no byte per item, where a direction byte would cost one on every item; DATA flag bit 2, the last free flag, stays free. REQUEST, REPLY and CANCEL keep their bytes and their meaning. Streaming calls are section 7.7.
 
 ### 7.2 Topics and ids
 
@@ -455,30 +463,36 @@ One id space for topics and methods. A side's table is a list of n entries; the 
 |---|---|
 | PUBLISH | admission: section 5.4 step 8. Completion: a retired id: UNKNOWN_ID; no subscriber: NO_HANDLER; the subscriber may refuse now: BUSY; else deliver, OK |
 | REQUEST | admission: section 5.4 step 8 (the entry is reserved at once). Completion: a retired id: UNKNOWN_ID; no handler: NO_HANDLER; the handler refuses now: BUSY (the entry is freed); else the entry becomes HANDLING, its deadline starts, deliver, OK. A reply() made inside the handler, and a REQUEST that is served before this side is OPEN: below the table |
-| REPLY | call_id open at the caller and not cancelled: deliver, complete the call (while the REQUEST is still in flight the entry moves to Replied, section 7.4). Otherwise (unknown, completed, cancelled, Replied): drop the message but answer OK, so that the replier stops retrying. The channel is not checked. |
+| REPLY | call_id open at the caller and not cancelled: deliver, complete the call (while a message of the call is still in flight the entry moves to Replied, section 7.4). Otherwise (unknown, completed, cancelled, Replied): drop the message but answer OK, so that the replier stops retrying. The channel is not checked. |
 | CANCEL | a valid CANCEL is answered OK, whatever its channel. If the call is HANDLING: tell the handler (CALL_CANCELLED, section 8.7), free the entry, send no REPLY. If a REPLY was already accepted for sending, or the call is unknown: nothing else. |
+| ITEM | admission: section 5.4 step 8 (no open entry: OK, nothing delivered; after the END of the call, or outside the window: MALFORMED). Completion: deliver the item to the application with the call id; the delivery result is the final status (the results below; no handler for the items of that call: NO_HANDLER) |
+| END | admission: as ITEM. Completion: tell the handler that the request stream is complete (REQUEST_END, argument: the call id); OK |
+| RITEM | as ITEM, at the caller |
+| GRANT, RGRANT | admission: as ITEM, without the END and window checks. Completion: update the limit (section 7.7); OK |
 
 If reply() for the call was accepted before the handler returned, the handler's result is ignored: the final status is OK and the entry is REPLYING; a result other than OK is counted as HANDLER_BAD_RESULT (section 3.6).
 
 A REQUEST can reach the handler of a side that is receive-ready and not yet OPEN (its own SETUP is not acknowledged yet, section 5.4 step 3). A reply() made then returns NOT_OPEN (section 6.7), the entry stays HANDLING and its deadline runs, and the application replies again after the event OPEN. Only the event OPEN, or the loss of the session with the cause SETUP_TIMEOUT, ends this wait; that it normally lasts about one retransmission of the SETUP is an estimate, not a bound.
 
-The results a handler may give are OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED. Any other result is answered MALFORMED and counted in HANDLER_BAD_RESULT and in REFUSED_MALFORMED (it is a refused message like any other, section 3.6).
+The results a handler may give are OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED. Any other result is answered MALFORMED and counted in HANDLER_BAD_RESULT and in REFUSED_MALFORMED (it is a refused message like any other, section 3.6). The same list holds for the delivery of an item or of an END.
+
+While a served call is REPLYING (a reply was accepted), an ITEM, END or RGRANT for it is dropped and answered OK (section 5.4 step 8). RITEMs that were accepted before the reply are sent before the REPLY: a channel sends one acknowledged message at a time, in the order of acceptance (section 6.1).
 
 ### 7.4 Calls
 
-Call ids: the caller numbers calls with a u16 counter that starts at 1 in every session, skips 0 and skips the id of every entry still in the table of issued calls: open, cancelling, or Replied (its REQUEST is not yet acknowledged). A caller MUST NOT reuse an id within its longest deadline plus the retry time of a REPLY (the callee keeps the call open, in REPLYING, until the REPLY has its final ACK); with the counter that means not issuing 65536 calls in that time. Each side keeps two tables of open calls, each with a compile-time size (section 13): calls it has issued, and calls it is serving.
+Call ids: the caller numbers calls with a u16 counter that starts at 1 in every session, skips 0 and skips the id of every entry still in the table of issued calls: open, cancelling, or Replied (a message of the call is not yet acknowledged). A caller MUST NOT reuse an id within its longest deadline plus the retry time of a REPLY (the callee keeps the call open, in REPLYING, until the REPLY has its final ACK); with the counter that means not issuing 65536 calls in that time. Each side keeps two tables of open calls, each with a compile-time size (section 13): calls it has issued, and calls it is serving.
 
 Deadline: relative, in milliseconds. The deadline field of a REQUEST is the time remaining when the first packet of the REQUEST is taken, also for a resend after BUSY. A call is issued when it is accepted into a transmit slot; it can wait there only for the scheduler of section 5.5, never for another acknowledged message of its channel (that is WOULD_BLOCK). The caller counts the deadline from the moment it issues the call (a call that waited for the scheduler carries a smaller field than the application gave), the callee from the moment the REQUEST is delivered. At expiry the caller completes the call with DEADLINE_EXCEEDED and cancels as below. The rule about late replies is on accepting, not on the wire: after the deadline the callee frees the entry, tells the handler (CALL_EXPIRED, section 8.7), and a later reply() fails locally (below); a reply accepted before the deadline is sent and retransmitted until its final ACK, whatever the clock says. A reply() on an entry that was freed (by a CANCEL, by the deadline, or because it was already answered) fails locally with "no such call"; the specification does not name different results for the three causes.
 
-Replied: a REPLY that arrives while the REQUEST is still in flight completes the call and moves the entry to Replied (invisible to the application). The REQUEST's final ACK (any status; BUSY too, with no resend) or session loss frees it; a deadline expiry does nothing there, and cancel() returns "no such call" (the call is complete); another REPLY is handled by section 7.3.
+Replied: a REPLY that arrives while a message of the call is still in flight (the REQUEST; in a streaming call also an ITEM, END or RGRANT) completes the call and moves the entry to Replied (invisible to the application). The final ACK of that message (any status; BUSY too, with no resend) or session loss frees it; a deadline expiry does nothing there, and cancel() returns "no such call" (the call is complete); another REPLY is handled by section 7.3.
 
-Cancel: the caller completes the call locally with CANCELLED at once and marks the entry CANCELLING (invisible to the application). cancel() on a call that never existed, is completed, is in Replied, or was freed returns "no such call"; cancel() on a call that is already in Cancelling returns OK and has no effect. A deadline that expires does the same with DEADLINE_EXCEEDED.
+Cancel: the caller completes the call locally with CANCELLED at once and marks the entry CANCELLING (invisible to the application). cancel() on a call that never existed, is completed, is in Replied, or was freed returns "no such call"; cancel() on a call that is already in Cancelling returns OK and has no effect. A deadline that expires does the same with DEADLINE_EXCEEDED. The messages of the call that are queued with no packet taken (an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2); a stream message that waits for a BUSY resend is dropped (section 6.6); section 7.7.
 
-A cancelled call needs a CANCEL when a packet of its REQUEST was taken and the REQUEST did not end with a final ACK other than OK: the REQUEST is in flight, or its final ACK was OK and no REPLY has come. It needs none when its REQUEST is still queued with no packet taken (it is dropped with its entry, and its seq is given back, section 5.2), when it waits for a BUSY resend (dropped; no seq changes, section 6.6), when its final ACK was not OK (the callee has no call; BUSY included, also when that ACK arrives after the cancel), and in Replied.
+A cancelled call needs a CANCEL when a packet of its REQUEST was taken and the REQUEST did not end with a final ACK other than OK: the REQUEST is in flight, or its final ACK was OK and no REPLY has come. It needs none when its REQUEST is still queued with no packet taken (it is dropped with its entry, and its seq is given back, section 5.2), when its REQUEST waits for a BUSY resend (dropped; no seq changes, section 6.6), when its final ACK was not OK (the callee has no call; BUSY included, also when that ACK arrives after the cancel), and in Replied. A stream message of the call that waits for a BUSY resend does not remove the need: the callee has the call.
 
-The CANCEL is built from the call entry and needs no transmit slot. It uses the channel's in-flight position for acknowledged messages (window 1). It takes that position when it is free; it reserves it when another message of the channel holds it (the REQUEST of the call itself, or another message): the CANCEL is then next in line, the position does not become free in between, and no send of the application can take it first. When the REQUEST holds the position, the position passes to the CANCEL at the final ACK OK; at any other status the entry is freed, no CANCEL is sent, and the position is free (CAN_SEND, section 6.7). A CANCEL that takes or reserves the position does so before the completion is reported, so a send on that channel made inside the CANCELLED or DEADLINE_EXCEEDED completion callback returns WOULD_BLOCK. A waiting CANCEL takes a freed position before CAN_SEND is reported; when several CANCELs wait for the same channel, their order is not specified.
+The CANCEL is built from the call entry and needs no transmit slot. It uses the channel's in-flight position for acknowledged messages (window 1). It takes that position when it is free; it reserves it when another message of the channel holds it (a message of the call itself, that is its REQUEST or in a streaming call an ITEM, END or RGRANT, or another message): the CANCEL is then next in line, the position does not become free in between, and no send of the application can take it first. When a message of the call holds the position, the position passes to the CANCEL at that message's final ACK OK. At any other status: for the REQUEST the entry is freed, no CANCEL is sent, and the position is free (CAN_SEND, section 6.7); for an ITEM, END or RGRANT the callee has the call, so the position passes to the CANCEL all the same (a BUSY is not answered by a resend, because the call is cancelled). A CANCEL that takes or reserves the position does so before the completion is reported, so a send on that channel made inside the CANCELLED or DEADLINE_EXCEEDED completion callback returns WOULD_BLOCK. A waiting CANCEL takes a freed position before CAN_SEND is reported; when several CANCELs wait for the same channel, their order is not specified.
 
-From the moment a call that needs a CANCEL is cancelled until its CANCEL has its final ACK or the entry is freed without one, acknowledged application sends on that channel return WOULD_BLOCK (section 6.7): before the CANCEL is taken, by this rule; afterwards, because the CANCEL is the channel's in-flight acknowledged message (BusyWait included). The CANCEL goes on the same channel after the REQUEST's transfer ends (window 1), and only when the REQUEST got the final ACK OK: while that ACK is pending the CANCEL waits for it. The entry is freed when the CANCEL has its final ACK (any status but BUSY; BUSY follows section 6.6) or the session is lost. A REPLY that crossed the CANCEL: section 7.3.
+From the moment a call that needs a CANCEL is cancelled until its CANCEL has its final ACK or the entry is freed without one, acknowledged application sends on that channel return WOULD_BLOCK (section 6.7): before the CANCEL is taken, by this rule; afterwards, because the CANCEL is the channel's in-flight acknowledged message (BusyWait included). The CANCEL goes on the same channel after the transfer of the message that holds the position ends (window 1); when that message is the REQUEST, only when it got the final ACK OK. While that ACK is pending the CANCEL waits for it. The entry is freed when the CANCEL has its final ACK (any status but BUSY; BUSY follows section 6.6) or the session is lost. A REPLY that crossed the CANCEL: section 7.3.
 
 The REPLY is an ordinary acknowledged message of the callee, kept in its transmit slot until its final ACK. The callee frees its entry when the REPLY has a final ACK of any status but BUSY (BUSY follows section 6.6, which also frees the entry after the last resend), or the session is lost.
 
@@ -489,14 +503,15 @@ The REPLY is an ordinary acknowledged message of the callee, kept in its transmi
 | final ACK UNKNOWN_ID or NO_HANDLER | UNIMPLEMENTED |
 | final ACK BUSY after the 8 resends | RESOURCE_EXHAUSTED |
 | final ACK TOO_LARGE or MALFORMED | INVALID_ARGUMENT |
-| final ACK 8..15 (reserved) | INTERNAL |
+| final ACK AUTH (8) | UNAUTHENTICATED |
+| final ACK 9..15 (reserved) | INTERNAL |
 | final ACK NOT_OPEN | FAILED_PRECONDITION |
 | final ACK UNSUPPORTED | UNIMPLEMENTED |
 | deadline expired | DEADLINE_EXCEEDED |
 | cancel by the application | CANCELLED |
 | session lost | UNAVAILABLE |
 
-An acknowledged publish maps its final statuses by the same table (OK completes it with OK); so does a PING.
+An acknowledged publish maps its final statuses by the same table (OK completes it with OK); so does a PING; so does a stream message of a call (section 7.7).
 
 Status numbers in a REPLY are those of google.rpc.Code: 0 OK, 1 CANCELLED, 2 UNKNOWN, 3 INVALID_ARGUMENT, 4 DEADLINE_EXCEEDED, 5 NOT_FOUND, 6 ALREADY_EXISTS, 7 PERMISSION_DENIED, 8 RESOURCE_EXHAUSTED, 9 FAILED_PRECONDITION, 10 ABORTED, 11 OUT_OF_RANGE, 12 UNIMPLEMENTED, 13 INTERNAL, 14 UNAVAILABLE, 15 DATA_LOSS, 16 UNAUTHENTICATED.
 
@@ -508,8 +523,66 @@ Status numbers in a REPLY are those of google.rpc.Code: 0 OK, 1 CANCELLED, 2 UNK
 4. So the handler runs at most once per call, always. It ran exactly once if the caller received a REPLY. If the caller got DEADLINE_EXCEEDED, CANCELLED or UNAVAILABLE, the handler ran zero or one times and Link cannot say which.
 5. This holds across a restart of either peer: a restart is a new session, open calls fail with UNAVAILABLE, and nothing is replayed. An application that retries after UNAVAILABLE can cause a second run; that is the application's decision (the kiln fact aip.idempotent says when it is safe).
 6. The same holds for acknowledged publishes: at most once always; exactly once when the sender sees final ACK OK; unknown when the session is lost first. A best-effort publish arrives zero or one time, except for a copy reordered by 16 or more messages of the same channel (section 5.2).
+7. Items. An item (ITEM or RITEM) is an acknowledged message: within a session it is delivered at most once and in order within its stream, and exactly once when its sender sees final ACK OK. One case is the exception: an item that reaches a receiver whose call has ended is answered OK and not delivered (section 5.4 step 8); its sender learns of the end from the REPLY, the CANCEL, the deadline or the loss of the session. Every RITEM that is delivered is delivered before the REPLY. When the session is lost, the application cannot know whether the last item without a final ACK was delivered, and nothing is replayed in the next session (section 7.7).
 
 Conditions: the stale-copy bound of section 5.2 holds (it covers DATA and ACK copies); on a CRC binding, no packet of an older session passes the CRC by the collision of section 4.3; both peers follow this specification; no attacker injects packets (section 10).
+
+### 7.7 Streaming calls
+
+A streaming call is a call (section 7.4) in which a side also sends items. The ITEMs of the caller, closed by one END, are the request stream; the RITEMs of the callee are the reply stream. The kinds and their headers are in section 7.1. Every call, streaming or not, begins with one REQUEST and ends with one REPLY, a CANCEL, its deadline or the loss of the session. The core does not know method classes: a unary call is a call in which nobody sends an item.
+
+**Window.** W is the stream_window of a side (HELLO capabilities, section 3.4), 0..15. 0: this side has no streaming. 1..15: the number of items of one stream that this side accepts beyond those it has consumed. The peer's W is one of the peer sizes of section 8.1 and is frozen at ESTABLISHED. Streaming is usable in a session when both sides sent W >= 1. When it is not usable, a local send of an ITEM, an END or an RITEM is rejected UNSUPPORTED (section 6.7) and nothing is sent; a typed layer refuses a call to a streaming method in the same way before it sends the REQUEST (the core cannot: it does not know method classes). A side with W = 0 answers the kinds 4 to 8 UNSUPPORTED (section 5.4 step 4); a sender that ignored W sees that answer as a failure (below). HELLO and SETUP get no new byte. A window above 15 would need a SETUP TLV, which adds 3 bytes to a SETUP that fills one 20-byte packet already; 15 items are enough, because each item may be as large as max_message.
+
+**Credit.** Each stream direction of a call has a sender and a receiver. For the request stream the sender is the caller and the limit travels in GRANT (callee to caller); for the reply stream the sender is the callee and the limit travels in RGRANT (caller to callee). The call entry of each side keeps the counters of the end it plays. All counters are u8, modulo 256.
+
+| End | Counter | Meaning | Starts at |
+|---|---|---|---|
+| sender | sent | items accepted by send calls | 0 |
+| sender | limit | the count that sent may reach | the receiver's W (known from its HELLO) |
+| receiver | received | items delivered and answered OK | 0 |
+| receiver | consumed | items the application has taken | 0 |
+| receiver | granted | the limit of the last grant built, or the initial limit | the receiver's own W |
+
+1. A sender may send an item only while sent != limit; an accepted item adds 1 to sent. With no credit the send call returns WOULD_BLOCK (section 6.7). END, GRANT, RGRANT, CANCEL and REPLY need no credit.
+2. An item is consumed when the application says so (an API call; a runtime MAY also count an item as consumed when its delivery returns OK). The receiver's current limit is (consumed + W) mod 256, with its own W.
+3. Each time consumed changes, the receiver tests: when (current limit - granted) mod 256 >= ceil(W / 2), a grant is pending for the call.
+4. A pending grant is built when it is taken, from the call entry. It carries the current limit of that moment, and granted becomes that value. So newer credit replaces a grant that is not yet taken, as a pending ACK is replaced (section 5.3).
+5. On receipt of a GRANT (at the caller) or an RGRANT (at the callee) with the value v: when (v - sent) mod 256 <= 15 (the largest W), limit = v; any other value is ignored. Both cases are answered OK. A grant that raises the limit reports CAN_SEND (section 6.7).
+6. An ITEM or RITEM that reaches admission when received == granted is outside the window: MALFORMED (section 5.4 step 8), nothing stored. A correct sender never sends one.
+
+A grant is an acknowledged message, so none is lost or duplicated inside a session, and a cumulative value makes a repeat harmless. Rejected: (a) no credit, only BUSY and the resend of section 6.6: no cost while the receiver keeps up, but a slow receiver costs a full resend of every item at 100 to 3200 ms steps and the stream dies at the 9th send; Link never defers a final ACK (section 5.4), so there is no other way to hold a sender back. (b) Additive grants: they need a running delta and merge less easily than "the newest limit". (c) Credit in bytes: the cost of the receiver is a slot of max_message, so the item is the unit.
+
+**END and the entry-built messages.** END closes the request stream. It is sent once, after the last ITEM: it waits for the channel's position behind the ITEM, so it is never ahead of it. An ITEM sent after END is an invalid argument at its sender, and at its receiver it is MALFORMED (section 5.4 step 8), as is a second END. END, GRANT and RGRANT are built from the call entry when they are taken and need no transmit slot, like a CANCEL. They take the channel's in-flight position for acknowledged messages when it is free and reserve it when another message holds it; the rules of section 7.4 for a CANCEL apply, with "the message of the call that holds the position" (a REQUEST, ITEM, RITEM, END, GRANT or RGRANT) where they say "the REQUEST". While such a message waits for a channel, an acknowledged send of the application on that channel returns WOULD_BLOCK. The order among those that wait is in section 5.5: a CANCEL, then the grants, then an END. An ITEM or RITEM is an ordinary message in a transmit slot; so is the REPLY.
+
+Grants, END, CANCEL and REPLY never need credit, so the protocol cannot wait on credit for ever. Two applications that each wait to send before they consume can still block each other; this holds for any windowed stream. A stream holds its channel's in-flight position while an item is in flight, so other acknowledged messages of that channel wait (WOULD_BLOCK): a long stream SHOULD have a channel of its own.
+
+**Convention for typed layers and generated code (MUST, so that two generators agree).**
+
+| Method | REQUEST payload | Messages after the REQUEST | REPLY |
+|---|---|---|---|
+| single request, single reply | the request | none; no END | the response |
+| request stream, single reply | none | every request message as an ITEM, then END | the response |
+| single request, reply stream | the request | every reply message as an RITEM; no END | no payload when its status is 0 |
+| request stream, reply stream | none | every request message as an ITEM, then END; every reply message as an RITEM | no payload when its status is 0 |
+
+**Failure of a stream message at its sender.** A final status other than OK for an ITEM, END, RITEM, GRANT or RGRANT (a BUSY only after the 9th send, section 6.6):
+
+- At the caller (ITEM, END, RGRANT): the call completes with the status of the table of section 7.5 and is cancelled as section 7.4 says (a CANCEL is sent when section 7.4 says one is needed).
+- At the callee (RITEM, GRANT): the application is told STREAM_FAILED (arguments: the call id and the status of section 7.5). The entry stays HANDLING and the application decides, normally with a reply() that carries that status. Link sends no REPLY of its own.
+
+Only the sender acts; the side that gave the refusal does nothing more. A side with W = 0 gives UNSUPPORTED to the kinds 4 to 8, so a sender that ignored W ends its call with UNIMPLEMENTED.
+
+**Cancel and deadline.** Cancel is section 7.4, with these additions. The messages of the call that are queued with no packet taken (at the caller: an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2). A stream message in flight ends by its final ACK of any status (a BUSY is not answered by a resend, because the call is cancelled), and then the CANCEL goes. At the callee a CANCEL frees the entry (CALL_CANCELLED, section 7.3); its RITEMs with no packet taken and its pending GRANT are dropped in the same way, and an RITEM in flight ends by its final ACK with no report. The deadline_ms of the REQUEST covers the whole call with its streams, at both ends, exactly as for a call without streams (section 7.4): at expiry the messages are dropped as for a cancel. The limit of 2097151 ms stays, because a larger value would need a 4-byte varint, which today's receivers answer MALFORMED. A longer job is several calls.
+
+**REPLY.** The REPLY is the final status of the call, as before. When it arrives, the caller completes the call and drops its ITEM, END and RGRANT with no packet taken as on a cancel; when one of its messages has a packet in flight, the entry becomes Replied (section 7.4) until that message has its final ACK. A REPLY with status 0 and no payload ends a reply stream (the convention above); a REPLY with another status ends the call with that status, and the items that were delivered stay delivered. At the callee, once reply() was accepted the entry is REPLYING and the request stream is over for it (section 7.3).
+
+**Session lost** (section 8.7): every open call fails with UNAVAILABLE at the caller and is freed at the callee, its streams with it. Link resumes nothing in the next session: the counters of a stream exist only in a call, and a call exists only in a session. The guarantee for items is section 7.6.
+
+**Memory.** A receiver holds at most W unconsumed items of one stream, W <= 15, each at most max_message bytes. Where they are held is the business of the application or of the typed layer: the C core hands each item to a callback and stores none, so streaming adds no buffer to the core, only the counters in the call entries (section 13).
+
+**Events** (section 8.7): REQUEST_END (the call id), STREAM_FAILED (the call id and the status of section 7.5), and CAN_SEND when a grant raises a limit (section 6.7).
+
+**An update (informative).** Nothing in Link is specific to an update. An updater sends chunks as the ITEMs of a request-stream call, each chunk carrying its own offset in the application message. The device consumes a chunk when it is written, so the grant follows the write and the host never outruns the flash. A lost session ends the call with UNAVAILABLE; the updater asks the device for its stored offset and starts a new call there. A call lasts 2097151 ms at most; a longer transfer is several calls.
 
 ## 8. Session
 
@@ -860,14 +933,21 @@ A packet whose seq differs from the slot's seq is treated as having no slot (sec
 
 The diagram shows the usual ways through a call; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table.
 
-Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()).
+Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()). The rows from "ITEM, END or RGRANT final ACK OK" down are for streaming calls (section 7.7); the diagram shows the path of a call in which nobody sends an item. "In flight" means that a packet of the message was taken and it has no final ACK.
 
 | Event | Issued | Waiting | Replied | Cancelling |
 |---|---|---|---|---|
 | REQUEST final ACK OK | Waiting | n/a | free | send the CANCEL |
 | REQUEST final ACK BUSY | resend as new message (section 6.6) | n/a | free; no resend | do not resend; free the entry; send no CANCEL |
-| REQUEST final ACK other (8..15: INTERNAL) | complete with the status of section 7.5; free; no CANCEL | n/a | free | do not resend; free the entry; send no CANCEL |
-| REPLY received (acknowledged) | complete with its status; Replied | complete; free | drop; answer OK | drop; answer OK |
+| REQUEST final ACK other (AUTH: UNAUTHENTICATED; 9..15: INTERNAL) | complete with the status of section 7.5; free; no CANCEL | n/a | free | do not resend; free the entry; send no CANCEL |
+| ITEM, END or RGRANT final ACK OK | n/a | nothing more; the next message of the call may take the position | free | send the CANCEL |
+| ITEM, END or RGRANT final ACK BUSY | n/a | resend as new message (section 6.6; an END or an RGRANT is built again when taken); the 9th send answered BUSY: complete with RESOURCE_EXHAUSTED, then as for "other" | free; no resend | do not resend; send the CANCEL |
+| ITEM, END or RGRANT final ACK other | n/a | complete with the status of section 7.5; Cancelling, and the CANCEL goes (section 7.4) | free | do not resend; send the CANCEL |
+| REPLY received (acknowledged) | complete with its status; Replied | complete; free (Replied when a message of the call is in flight) | drop; answer OK | drop; answer OK |
+| RITEM received | deliver (section 7.3); outside the window: MALFORMED | same | drop; answer OK | drop; answer OK |
+| GRANT received | limit = the value (section 7.7); answer OK | same | drop; answer OK | drop; answer OK |
+| application: send ITEM or END | WOULD_BLOCK (the REQUEST holds the position) | accept (section 7.7), or WOULD_BLOCK, or a rejection of section 6.7 | "no such call" | "no such call" |
+| application: reply stream item consumed | grant pending when due (section 7.7) | same | no effect | no effect |
 | deadline expiry | complete DEADLINE_EXCEEDED; Cancelling (if the REQUEST waits for a BUSY resend: free, no resend, no CANCEL) | same | none | none |
 | cancel() | complete CANCELLED; Cancelling (if the REQUEST waits for a BUSY resend: free, no resend, no CANCEL; if it is still queued: next row) | same | none; returns "no such call" | returns OK, no effect |
 | REQUEST still queued, not yet taken: cancel or deadline | complete CANCELLED or DEADLINE_EXCEEDED; the REQUEST is dropped, the entry is freed, no CANCEL; its seq is given back (next_ack set back, section 5.2) | n/a | n/a | n/a |
@@ -875,13 +955,15 @@ Replied is not visible to the application: the call is complete (section 7.4, wh
 | CANCEL final ACK BUSY | n/a | n/a | n/a | resend by section 6.6 (as a new message, next seq); free when the 9th send is answered BUSY |
 | session lost | complete UNAVAILABLE; free | same | free | free |
 
+On cancel(), on a deadline expiry and on a REPLY, the messages of the call that are queued with no packet taken (an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2); an ITEM that waits for a BUSY resend is dropped (section 6.6). The CANCEL goes when section 7.4 says so.
+
 ### 14.5 Callee side of a call
 
 <p align="center">
   <img src="assets/callee.svg" alt="A REQUEST is delivered, handled once and answered; it ends early when it is refused, times out, is cancelled or expires." width="900">
 </p>
 
-The diagram shows how a call is served; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table.
+The diagram shows how a call is served; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table. The rows from "ITEM admitted" down are for streaming calls (section 7.7); the diagram shows the path of a call in which nobody sends an item.
 
 | Event | Reserved | Handling | Replying |
 |---|---|---|---|
@@ -889,10 +971,18 @@ The diagram shows how a call is served; "done" is the end, not a state. A lost s
 | REQUEST completes (delivered) | Handling; the deadline starts; OK | n/a | n/a |
 | handler returns, and reply() for this call was accepted inside it | n/a | n/a | the result is ignored: the final status is OK; a result other than OK is counted as HANDLER_BAD_RESULT (section 7.3) |
 | REQUEST completes with an error answer, or its slot times out | free | n/a | n/a |
-| reply() by the handler | n/a | accept into a transmit slot; Replying. The local results are those of section 6.7: NOT_OPEN while this side is not OPEN (section 7.3; the entry stays Handling), WOULD_BLOCK if the channel has an acknowledged message in flight or no slot is free | already replied: fails locally with "no such call" |
-| CANCEL received | n/a | tell the handler (CALL_CANCELLED, section 8.7); free; send no REPLY; answer OK | no effect; answer OK |
+| reply() by the handler | n/a | accept into a transmit slot; Replying. The local results are those of section 6.7: NOT_OPEN while this side is not OPEN (section 7.3; the entry stays Handling), WOULD_BLOCK if the channel has an acknowledged message in flight (a stream message or an entry-built message that waits included) or no slot is free | already replied: fails locally with "no such call" |
+| ITEM admitted | OK; deliver nothing (the entry is not Handling) | after END, or outside the window: MALFORMED; otherwise deliver (section 7.3); the delivery result is the final status; received + 1 when it is OK | drop; answer OK |
+| END admitted | OK; deliver nothing | after END: MALFORMED; otherwise REQUEST_END (the call id) to the handler; OK | drop; answer OK |
+| RGRANT admitted | OK; deliver nothing | limit = the value (section 7.7); OK | drop; answer OK |
+| application: send RITEM | n/a | accept (section 7.7), or WOULD_BLOCK, or a rejection of section 6.7 | fails locally with "no such call" |
+| application: request stream item consumed | n/a | grant pending when due (section 7.7) | no effect |
+| RITEM or GRANT final ACK OK | n/a | nothing more | n/a |
+| RITEM or GRANT final ACK BUSY | n/a | sent again as a new message (section 6.6; a GRANT is built again when taken); the 9th send answered BUSY: STREAM_FAILED (the call id, RESOURCE_EXHAUSTED) | n/a |
+| RITEM or GRANT final ACK other | n/a | STREAM_FAILED (the call id, the status of section 7.5); the entry stays Handling | n/a |
+| CANCEL received | n/a | tell the handler (CALL_CANCELLED, section 8.7); free; send no REPLY; drop the RITEMs and the GRANT with no packet taken (seq given back); answer OK | no effect; answer OK |
 | copy of the REQUEST (d = 255) | repeat the final ACK; deliver nothing; count STALE_SEQ (section 5.2) | same | same |
-| deadline expiry | n/a (the deadline starts at delivery) | tell the handler (CALL_EXPIRED, section 8.7); free; a later reply() fails locally with "no such call" | no effect (section 7.4) |
+| deadline expiry | n/a (the deadline starts at delivery) | tell the handler (CALL_EXPIRED, section 8.7); free; drop the RITEMs and the GRANT with no packet taken; a later reply() fails locally with "no such call" | no effect (section 7.4) |
 | REPLY final ACK OK or any other status but BUSY | n/a | n/a | free |
 | REPLY final ACK BUSY | n/a | n/a | sent again as a new message (section 6.6); free when the 9th send is answered BUSY |
 | session lost | free | free; no event of its own (section 8.7) | free |
@@ -940,6 +1030,26 @@ Worked case: session 1 has nonces A = 2, B = 4; session 2 has A = 3, B = 5. In s
 *Progress ACKs in use* (B's frag_window 2). B answers packet 1 with `21 30 00 0E` and A's acked_offset is 14. The higher-priority channel starves channel 3 for more than 3000 ms, so that no fragment of the message reaches B (a duplicate or a gap would restart the timer), and B's timer frees the slot silently at t0 + 3000 ms; the seq is not consumed. A's timer (400 ms) has fired meanwhile and set next_offset to the acked_offset 14, so when A goes on it resumes at offset 14. It sends packet 2, `13 30 00 0E 0E 0F 10 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D`, and packet 3, `13 30 00 1E 1E 1F 20 21 22 23 24 25 26 27` (with a window of 2 and acked_offset 14, A may send both at once). Packet 2 has d = 0, offset 14 and finds no slot, so B answers with final ACK BUSY: `20 31 00` (control 20 final ACK; 31 channel 3, status 1 BUSY; 00 seq 0). The seq is consumed (expected 1, last_status BUSY). Packet 3 has d = 255 and repeats the same `20 31 00` (counted STALE_SEQ); there is one pending ACK, so one or two copies leave B. A receives `20 31 00`, which matches seq 0 in flight: it keeps the slot (BusyWait) and, by section 6.6, sends the message again as a new message 100 ms after the BUSY ACK, with the next seq: `13 30 01 00 28 23 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D`, `13 30 01 0E 0E 0F 10 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D`, `13 30 01 1E 1E 1F 20 21 22 23 24 25 26 27`. A second copy of `20 31 00` matches nothing in flight and is dropped (UNSOLICITED_ACK). B has d = 0 for seq 1, takes a new slot at the first fragment and delivers the message once: it answers `21 30 01 0E` and `21 30 01 1E` on the way, and the final ACK is `20 30 01`.
 
 **Different name tables.** A has n = 3 and B has n = 3, but the third entries differ: the "Diverged" row of the table in section 9.3. The session opens, both applications are told NAMES_DIFFER and PING works. A PUBLISH with id 32 is rejected locally by its sender (UNKNOWN_ID, nothing is sent), and so is a call to it; one that reaches the peer anyway is answered UNKNOWN_ID, and a call that receives that final ACK completes with UNIMPLEMENTED (section 7.5). If instead B's table only extends A's (A has n = 2), see the row "One a prefix of the other".
+
+**A server stream with W = 2 and a slow consumer.** A, the caller (W = 2), has called a method with a reply stream on channel 3, as in X8. B, the callee, sends the items. In the reply stream B is the sender (sent 0, limit 2: A's W, known from its HELLO) and A the receiver (received 0, consumed 0, granted 2).
+
+1. B sends RITEM 1 and then RITEM 2, one at a time: an item waits for the final ACK of the one before it (window 1, section 6.1). Each is inside the window (received 0, then 1, against granted 2) and is delivered; A answers OK. Now B has sent 2 = limit, and A has received 2, consumed 0, granted 2: it holds two unconsumed items, which is the bound W.
+2. B's application offers item 3. B's send call finds sent = limit and returns WOULD_BLOCK (section 6.7), which sets the can-send flag. Nothing is sent: no BUSY, no resend, and no timer runs for the credit.
+3. A's application is slow. A's current limit is (0 + 2) = 2, equal to granted: below the threshold ceil(2 / 2) = 1, so A sends nothing. The clock that runs is the deadline of the call, 5000 ms from the REQUEST: it covers the call with its streams, so a consumer that stays slow ends the call with DEADLINE_EXCEEDED at A and CALL_EXPIRED at B (section 7.7).
+4. A's application takes item 1: consumed 1, current limit 3, granted 2; 3 - 2 = 1 >= 1, so a grant is pending. A sends its pending final ACK first (section 5.5) and then takes the RGRANT, which carries the current limit, 3; granted becomes 3. B answers OK, finds (3 - 2) mod 256 = 1 <= 15 and sets limit = 3. B reports CAN_SEND, and its application sends item 3 (sent 3 = limit).
+5. Item 3 reaches A: received 2 is not granted 3, so it is inside the window; it is delivered and received is 3. A's application then takes items 2 and 3 together: consumed 3, current limit 5, granted 3; 5 - 3 = 2 >= 1. The RGRANT that is taken carries 5. Had a grant for 4 been waiting, the newer limit would have replaced it. B finds (5 - 3) = 2 and sets limit = 5.
+6. A faulty sender that sends item 6 when A has received 5 = granted 5 gets MALFORMED at admission; nothing is stored, and the call goes on.
+
+**A CANCEL while an ITEM is in flight.** A, the caller, has called a method with a stream in each direction on channel 3 (REQUEST without payload, call_id 1, deadline 5000 ms; both sides RELIABLE, ack_timeout 2000 ms). B's W is 2, so A starts the request stream with sent 0, limit 2.
+
+1. The REQUEST (seq 0) has the final ACK OK. A sends ITEM 1 (seq 1; sent 1) and gets the final ACK OK. B delivers it; its application has not consumed it yet, so B sends no grant.
+2. A sends ITEM 2 (seq 2; sent 2 = limit). B delivers it, and its final ACK is lost. The ITEM holds the channel's position at A; its retransmission timer runs.
+3. A's application calls end(); the END reserves the position behind ITEM 2. Then A's application calls cancel(). The call completes with CANCELLED at once; the entry is Cancelling. The END is dropped (it was queued with no packet taken, so it has no seq to give back). A CANCEL is needed, because the REQUEST had its final ACK OK and no REPLY has come (section 7.4). It reserves the position: ITEM 2 holds it. A send of the application on channel 3 now returns WOULD_BLOCK, and a send of an item or END returns "no such call".
+4. After 2000 ms A sends ITEM 2 again, byte for byte. B has d = 255: it sends the final ACK again, delivers nothing and counts STALE_SEQ (section 5.2).
+5. The final ACK OK reaches A: the position passes to the CANCEL. A takes it (seq 3): `12 33 03 01 00`. B finds the call HANDLING: it tells its handler CALL_CANCELLED, frees the entry, drops the RITEMs and the GRANT that it had queued, sends no REPLY and answers OK. A frees its entry at that final ACK.
+6. An RITEM that B sent before it saw the CANCEL is in flight toward A, and it reaches A in state Cancelling. A answers OK and delivers nothing (section 5.4 step 8). B's entry was freed in step 5, so that RITEM ends by this final ACK and nothing is reported (section 7.7).
+
+B's handler received items 1 and 2 once each, and then CALL_CANCELLED. If the final ACK of ITEM 2 had been BUSY (the handler could not take it now), A would not send it again: the call is cancelled, the position would pass to the CANCEL at once, and item 2 would never be delivered. The same happens for a deadline in place of cancel(), with DEADLINE_EXCEEDED in place of CANCELLED.
 
 ## 16. Worked examples
 
@@ -1205,6 +1315,112 @@ Packet: `13 00 00 0F 02 01 04`
 **Packet 3, A to B, final ACK** (SETUP processed with OK): `20 00 00`.
 
 A sends the identical two packets to B, and B answers them with the same final ACK. With the CODECS list of X3 (`03 01 01`) the same SETUP is the single 20-byte packet of X3.
+
+### X8 A server-stream call on BLE: three items, one grant, a reply
+
+The session of X3 (A the phone, B the device, BLE, no CRC, both RELIABLE, ack_timeout 2000 ms), with one change: byte 15 of the HELLOs (capabilities) is `21` for A and `11` for B. Bit 0 is RELIABLE as before; bits 7-4 are stream_window, 2 for A and 1 for B (section 3.4). Both are at least 1, so streaming is usable. The SETUP packets and their final ACKs are those of X3, and the session is OPEN. The tables have n = 3, so id 34 (position 3) is usable.
+
+A calls method 34 on B: channel 3, call_id 1, deadline 5000 ms, request payload `01`. The method has a single request and a reply stream (section 7.7): B answers with three items `A1`, `A2`, `A3` and a REPLY with status 0 and no payload. Both directions of channel 3 start at seq 0 of the acknowledged space. A's application takes item 1 after item 2 was delivered, and items 2 and 3 after the REPLY.
+
+**Step 1, A to B, REQUEST** (9 bytes: header 8, payload 1):
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 31 | channel, kind | channel 3, kind 1 REQUEST |
+| 00 | seq | 0, acknowledged space of channel 3, A to B |
+| 22 | id | varint 34 |
+| 01 00 | call_id | 1 |
+| 88 27 | deadline_ms | varint 5000 (as in X2) |
+| 01 | payload | the request |
+
+Packet: `12 31 00 22 01 00 88 27 01`
+
+**Step 2, B to A, final ACK** (handler found and called; B's entry is HANDLING): `20 30 00` = control 20 (final ACK), channel 3 and status 0 OK, seq 00.
+
+**Step 3, B to A, RITEM 1** (6 bytes: header 5, payload 1). B's own seq 0 of channel 3. B has sent 1, limit 2 (A's W). A checks the window: received 0, granted 2, so the item is inside it; it is delivered and received is 1.
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 36 | channel, kind | channel 3, kind 6 RITEM |
+| 00 | seq | 0, B to A |
+| 01 00 | call_id | 1 |
+| A1 | payload | item 1 |
+
+Packet: `12 36 00 01 00 A1`
+
+**Step 4, A to B, final ACK** of the item: `20 30 00` (seq 0 of the direction B to A).
+
+**Step 5, B to A, RITEM 2:** B has the final ACK, so the position is free, and sent 1 is not limit 2: seq 1, payload `A2`. B has sent 2 = limit. A: received 1, granted 2: inside the window; received is 2.
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 36 | channel, kind | channel 3, kind 6 RITEM |
+| 01 | seq | 1, B to A |
+| 01 00 | call_id | 1 |
+| A2 | payload | item 2 |
+
+Packet: `12 36 01 01 00 A2`
+
+**Step 6, A to B, final ACK** of item 2: `20 30 01`. Then two things happen. B's application offers item 3: B's send call finds sent = limit and returns WOULD_BLOCK (section 6.7); nothing is sent. A's application takes item 1: consumed 1, current limit (1 + 2) = 3, granted 2; 3 - 2 = 1 >= ceil(2 / 2) = 1, so a grant is pending.
+
+**Step 7, A to B, RGRANT** (6 bytes: header 6, no payload). A built it when it took it: the current limit is 3; granted becomes 3. A's own seq 1 of channel 3 (the REQUEST had seq 0), taken after the pending ACK of step 6 (section 5.5).
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 38 | channel, kind | channel 3, kind 8 RGRANT |
+| 01 | seq | 1, A to B |
+| 01 00 | call_id | 1 |
+| 03 | limit | u8 3: B may send until it has sent 3 |
+
+Packet: `12 38 01 01 00 03`
+
+**Step 8, B to A, final ACK** of the RGRANT: `20 30 01` (seq 1 of the direction A to B). B finds (3 - 2) mod 256 = 1 <= 15 and sets limit = 3. The limit rose, so B reports CAN_SEND.
+
+**Step 9, B to A, RITEM 3:** B's application sends item 3 on CAN_SEND; the pending ACK of step 8 went first (section 5.5). Seq 2, payload `A3`; sent 3 = limit. A: received 2, granted 3: inside the window; received is 3.
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 36 | channel, kind | channel 3, kind 6 RITEM |
+| 02 | seq | 2, B to A |
+| 01 00 | call_id | 1 |
+| A3 | payload | item 3 |
+
+Packet: `12 36 02 01 00 A3`
+
+**Step 10, A to B, final ACK** of item 3: `20 30 02`.
+
+**Step 11, B to A, REPLY** (6 bytes: header 6, no payload). B's application replies with status 0 once item 3 has its final ACK: the channel's position is free. Seq 3.
+
+| Bytes | Field | Meaning |
+|---|---|---|
+| 12 | control | DATA, ACKREQ |
+| 32 | channel, kind | channel 3, kind 2 REPLY |
+| 03 | seq | 3, B to A |
+| 01 00 | call_id | 1 |
+| 00 | status | 0 OK; no payload ends the reply stream |
+
+Packet: `12 32 03 01 00 00`
+
+**Step 12, A to B, final ACK** of the REPLY: `20 30 03`. A completes the call with OK when it receives the REPLY at step 11, before this packet is sent. A's application then takes items 2 and 3: the call is complete, so no grant is built.
+
+The counters after each step (reply stream; B is the sender, A the receiver; steps that change none are left out):
+
+| After step | B: sent, limit | A: received, consumed, granted |
+|---|---|---|
+| start | 0, 2 | 0, 0, 2 |
+| 3 | 1, 2 | 1, 0, 2 |
+| 5 | 2, 2 | 2, 0, 2 |
+| 6 | 2, 2 | 2, 1, 2 |
+| 7 | 2, 2 | 2, 1, 3 |
+| 8 | 2, 3 | 2, 1, 3 |
+| 9 | 3, 3 | 3, 1, 3 |
+
+The call took 12 packets and 57 bytes: 27 from A to B and 30 from B to A. Each item costs 5 header bytes and one final ACK of 3 bytes; the grant costs 6 and 3.
 
 ## 17. Request items and where they are covered
 
