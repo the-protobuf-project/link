@@ -23,6 +23,7 @@ import gen_rel_sequence  # noqa: E402
 import gen_stream  # noqa: E402
 # --- security (vsec) ---
 import gen_sec  # noqa: E402
+import gen_sec_strm  # noqa: E402
 import lk_selfcheck  # noqa: E402
 
 import gen_strm  # noqa: E402  (streaming calls: the block of gen_strm*.py)
@@ -46,6 +47,7 @@ GENERATORS = [
     ("streaming.linkvec", gen_strm.build),   # streaming calls (spec 7.7)
     # --- security (vsec) ---
     ("security.linkvec", gen_sec.build),
+    ("security_streaming.linkvec", gen_sec_strm.build),   # security with streaming calls (spec 3.7, 7.7, X8)
 ]
 
 
