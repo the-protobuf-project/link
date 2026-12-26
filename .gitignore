@@ -8,3 +8,4 @@ MODULE.bazel.lock
 *.swp
 *~
 .DS_Store
+*.profraw
