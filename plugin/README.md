@@ -20,7 +20,8 @@ protoc --plugin=protoc-gen-link=target/release/protoc-gen-link \
        proto/acme/thermo/v1/thermo.proto
 ```
 
-The output directory gets `acme/thermo/v1/thermo.link.{h,c,hpp,json}` and `link.lock`. Copy `link.lock` to its place
+The output directory gets `acme/thermo/v1/thermo.link.{h,c,hpp,json}` and `link.lock` (with `target=kotlin` also
+`acme/thermo/v1/link/ThermometerLink.kt`, see "The kotlin target"). Copy `link.lock` to its place
 and commit it. Under buf, put the same string in the `opt:` of a plugin entry.
 
 ## Run it with kiln
@@ -52,11 +53,13 @@ A payload of size 0 (Empty, a message with no fields) keeps `..._MAX_SIZE 0u`, b
 
 ## The kotlin target
 
-`target=kotlin` (also `c+kotlin+contract`) writes one file per service, `PACKAGE/NAMELink.kt`, for the typed layer of
-runtime-kotlin (`dev.tpp.link`): an object with the ids, channels, deadlines, digests (d(0)..d(n) and the schema digest, the
-same numbers as the c target), the largest payload per direction and `config(base)`, which fills the part of `LinkConfig`
-that depends on the contract; and a generic class with a `Topic` or `Method` value per item. It emits no message classes and no
-codec: the class takes one `Codec<T>` for each payload type from you, so it compiles without protobuf-kotlin.
+`target=kotlin` (also `c+kotlin+contract`) writes one file per service, `PACKAGE/NAME.kt` (NAME is `kotlin_name`,
+else the service name plus `Link`; for the thermometer `acme/thermo/v1/link/ThermometerLink.kt`), for the typed layer of
+runtime-kotlin (`dev.tpp.link`): an object with the ids, channels, deadlines, digests (`NAMES_COUNT`, d(0)..d(n) and the
+schema digest, the same numbers as the c target), `CHANNELS_NEEDED`, the largest payload per direction and `MAX_MESSAGE`,
+the removed ids (`RETIRED`, `RETIRED_ID_n`), `NAME_ACKNOWLEDGED` for each acknowledged topic, and `config(base)`, which
+fills the part of `LinkConfig` that depends on the contract; and a generic class with a `Topic` or `Method` value
+per item. It emits no message classes and no codec: the class takes one `Codec<T>` for each payload type from you, so it compiles without protobuf-kotlin.
 
 ```kotlin
 // with protobuf-kotlin (or protobuf-java): a Codec for each message, written once
@@ -71,16 +74,30 @@ link.publish(codecs.reading, reading)                     // or link.subscribe(c
 val reply = link.call(codecs.setInterval, request, 2.seconds)
 ```
 
-Keys of link.yaml: `services[].kotlin_package` (default: the proto package plus `.link`) and `services[].kotlin_name` (default:
-the service name plus `Link`). `role` and `c_include` do not change the Kotlin file. A Kotlin keyword in the package or the
-name is an error (set `kotlin_package`). The golden files are compiled, linted (ktlint, detekt) and run end to end by
-`runtime-kotlin/gen`. Details: `../docs/generator.md` section 7.4.
+Keys of link.yaml:
+
+- `services[].kotlin_package`: default the proto package plus `.link` (`link` when there is no package).
+- `services[].kotlin_name`: default the service name plus `Link`; it names the object and the file.
+- `role` changes nothing in the Kotlin file, and the file has no `kotlin_include`: it names no payload class and
+  imports none.
+
+Errors only this target has, each naming the service:
+
+- A segment of the package or the name is a Kotlin keyword (set `kotlin_package` for the package, `kotlin_name` for
+  the name).
+- Two services would write the same file (set `kotlin_package` or `kotlin_name` for one).
+- Two payload types of a service have the same simple name.
+- A member name is the name of a codec parameter.
+- A payload is above 65535 bytes.
+
+The golden files are compiled, linted (ktlint, detekt) and run end to end by `runtime-kotlin/gen`.
+Details: `../docs/generator.md` section 7.4.
 
 ## Parameters
 
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin, joined with + (a comma is read only before a token without =) | required |
+| target | c, cpp, contract, kotlin, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
 | config | path of link.yaml | none |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
