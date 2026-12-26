@@ -307,13 +307,13 @@ int32_t tpp_link_close(tpp_link *l, uint32_t reason, uint64_t now_ms);
        before anything else, the state is CLOSED at once (spec.md section 8.5), and until the CLOSE is taken everything received is dropped. From HELLO
        the state is CLOSED at once and nothing is sent. A CLOSED link drops all packets and sends nothing until transport_up.
        BAD_STATE in a callback. */
-int32_t tpp_link_set_mtu(tpp_link *l, uint32_t mtu);
+int32_t tpp_link_set_mtu(tpp_link *l, uint32_t mtu, uint64_t now_ms);
     /* The transport reports a new unit size, >= 20 (>= 24 with the CRC trailer on a datagram binding; else INVALID_ARGUMENT);
-       a larger size is used by messages started afterwards, one already started keeps its size; a size below the packet size of a message in flight
-       requests the loss of the session with TPP_LINK_LOST_MTU (spec.md section 4.2). poll_send's buffer must hold it. It takes no now_ms: it runs
-       no timer and no callback, also when it requests a loss. The loss takes effect at the next entry point that takes now_ms (its callbacks
-       run there), and until then tpp_link_next_deadline returns the current time (the now_ms of the last entry point), so that the application
-       comes back at once. Inside a callback it works as outside: OK, or INVALID_ARGUMENT for a size out of range (BAD_STATE after deinit). */
+       a larger size is used by messages started afterwards, one already started keeps its size. It first runs the timers that are due
+       (spec.md section 1). A size below the packet size kept for a message in flight loses the session at once, inside the call, with
+       TPP_LINK_LOST_MTU (spec.md section 4.2): the completions and EV_LOST are reported before it returns. poll_send's buffer must hold
+       it. Callbacks can run inside it; called inside a callback it returns BAD_STATE, like the other entry points that are not publish,
+       call, cancel, reply or ping (BAD_STATE after deinit too). */
 /* ---- the three entry points ---- */
 int32_t tpp_link_receive(tpp_link *l, const uint8_t *data, uint32_t len, uint64_t now_ms);
     /* Bytes arrived: one unit (boundaries) or any chunk of a stream. Never keeps data. May run callbacks. */
@@ -352,7 +352,7 @@ int32_t tpp_link_get_counters(const tpp_link *l, tpp_link_counters *out);    /* 
 ~~~
 
 How the entry points are used: after every call into the link (receive, tick, publish, call, cancel, reply, ping,
-transport_up, transport_down, close), call poll_send until it reports 0 bytes, then sleep until tpp_link_next_deadline or the
+transport_up, transport_down, close, set_mtu), call poll_send until it reports 0 bytes, then sleep until tpp_link_next_deadline or the
 next event. A callback may call publish, call, cancel, reply and ping (they run no timers); the unit is sent by the loop
 afterwards. Units come out in the order of spec.md section 5.5, Which packet is sent next: a queued CLOSE, a pending HELLO,
 pending ACKs, then DATA of the lowest channel. On entering ESTABLISHED the core queues one HELLO (E = 1, spec.md section 8.2)
@@ -478,11 +478,11 @@ The six rules:
 4. poll_send writes into the caller's buffer and keeps nothing. The unit it returns is taken (spec.md section 1) and is not offered again.
 5. Every entry point that takes now_ms first runs the timers that are due (spec.md section 1), so a callback can run
    inside any of them (receive, tick, poll_send, transport_up, transport_down, publish, call, cancel, reply, ping,
-   close), on the thread of that call; never inside init, deinit, set_mtu, state_size, wire_unit_size, next_deadline or the get_ functions.
-   set_mtu takes no now_ms: it runs no timer and no callback; a session loss it requests (cause MTU) is taken at the next entry point that
-   takes now_ms, and until then next_deadline returns the current time. Inside a callback the application may call publish, call, cancel,
-   reply and ping, which run no timers, and set_mtu (it returns OK, or INVALID_ARGUMENT for a size out of range, as outside a callback); the
-   other entry points (receive, tick, poll_send, deinit, transport_up, transport_down, close) return BAD_STATE. When the completions and
+   close, set_mtu), on the thread of that call; never inside init, deinit, state_size, wire_unit_size, next_deadline or the get_ functions.
+   set_mtu is one of them: a size below the packet size kept for a message in flight loses the session (cause MTU) at once, inside the call,
+   and the completions and SESSION_LOST are reported before it returns. Inside a callback the application may call publish, call, cancel,
+   reply and ping, which run no timers; the other entry points (receive, tick, poll_send, set_mtu, deinit, transport_up, transport_down,
+   close) return BAD_STATE. When the completions and
    SESSION_LOST are reported, the state has already changed (HELLO or CLOSED): a publish, call or ping made from such a callback is refused
    with NOT_OPEN. One link has one owner thread; no locking.
 6. Every length read from the wire is checked before use (list below). A bad value drops the packet or answers it with a
@@ -523,8 +523,8 @@ C++ adds no behaviour. It makes the C contract hard to misuse. No exceptions, no
   integrity, ordered, reliable}.
 - Result<T> and Status replace exceptions: a value holding a T or a negative code, with explicit operator bool.
   WOULD_BLOCK is a normal Status.
-- Call is a scoped handle; Call::cancel() and its destructor cancel the call if it has not completed, without running the done callback
-  (a difference from C, where on_result runs with CANCELLED).
+- Call is a scoped handle; an explicit Call::cancel() cancels the call if it has not completed and runs the done callback with CANCELLED,
+  as in C. Only the destructor cancels without running the done callback, because what the callback captured may be gone by then.
 - Topic<T> carries id, channel and acknowledged; Method<Req, Rep> carries id and channel (a call is always acknowledged). A Codec concept: CodecFor<T>::encode(const T&,
   std::span<std::byte>) -> Result<std::size_t> and CodecFor<T>::decode(std::span<const std::byte>) -> Result<T>.
   Generated code instantiates exactly this; hand-written code specialises CodecFor.
@@ -534,7 +534,7 @@ C++ adds no behaviour. It makes the C contract hard to misuse. No exceptions, no
   an arriving one is answered UNKNOWN_ID.
 - link.pump(transport, now): receive, tick, poll_send and send in one call, returning when to come back. It asks poll_send
   only when the transport can send, and keeps a unit the transport refuses (spec.md section 1). Optional; the three entry
-  points stay public. up, down and mtu_changed are methods of Link: pump calls up and down only (never mtu_changed), and only when the transport has connected(),
+  points stay public. up, down and mtu_changed(mtu, now) are methods of Link: pump calls up and down only (never mtu_changed), and only when the transport has connected(),
   when its value changes; any other transport calls them (and mtu_changed) itself. The wrapper links the C core, it does not copy it.
 - link.close(reason, now) and link.ping(fn, now) wrap tpp_link_close and tpp_link_ping, with the same results; fn gets the final status.
 
@@ -656,7 +656,7 @@ typedef struct tpp_link_transport_ops {
 ~~~
 
 C++: concept Transport { facts(); send(span) -> Status; receive(span) -> Result<size_t>; }, with up, down and a changed
-mtu as the methods up, down and mtu_changed of Link (pump calls up and down when the transport has connected()). Kotlin: interface Transport with val facts (the mtu at the start), suspend fun
+mtu as the methods up, down and mtu_changed(mtu, now) of Link (pump calls up and down when the transport has connected()). Kotlin: interface Transport with val facts (the mtu at the start), suspend fun
 send(unit: ByteArray), val incoming: Flow<ByteArray>, val mtu: StateFlow<Int> (the unit size now; Link passes each change
 to the core) and val connected: StateFlow<Boolean>.
 
@@ -751,7 +751,7 @@ described in these terms without losing its meaning.
 | Tested frameworks | ESP-IDF, Arduino, PlatformIO, Zephyr, bare CMake (OPEN) | Promise only what has a CI job that builds the example. None is tested yet. Arduino forces sources under src/ (already the layout). |
 
 Choices made in this document that the owner should confirm: one memory block holds state and all slots; every entry point
-takes now_ms and callbacks carry no clock; callbacks can run inside every entry point that takes now_ms (section 4, rule 5), and inside none of init, deinit, set_mtu and the get_ functions;
+takes now_ms and callbacks carry no clock; callbacks can run inside every entry point that takes now_ms (section 4, rule 5), and inside none of init, deinit and the get_ functions;
 handler results map to final ACK statuses; the events CAN_SEND, CALL_CANCELLED and CALL_EXPIRED exist; a handshake restart takes
 its nonce from config.nonce or derives it; the names digest table is read by pointer, not copied; wire_unit_size, get_state,
 get_peer_info and the pump helper are additions; ping has no payload (the spec allows 0 to 8 bytes, ignored); the counters are
