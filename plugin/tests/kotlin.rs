@@ -133,20 +133,6 @@ fn no_kotlin_file_without_the_target() {
     assert_eq!(names, ["acme/thermo/v1/link/ThermometerLink.kt", "link.lock"]);
 }
 
-/// Cases whose Kotlin golden file runtime-kotlin does not list in link/tests/generated/BUILD.bazel yet. That repository is
-/// not changed from here; the test says so for each of them and fails once one is listed, so this list only gets shorter.
-const PENDING_IN_RUNTIME_KOTLIN: [&str; 9] = [
-    "ed2023_presence",
-    "ed2023_enums",
-    "ed2023_delimited",
-    "ed2023_delimited_file",
-    "ed2023_oneof",
-    "ed2023_equal",
-    "proto3_equal",
-    "ed2024_visibility",
-    "ed2024_features",
-];
-
 #[test]
 fn every_kotlin_golden_file_is_listed_in_the_bazel_package() {
     let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../runtime-kotlin");
@@ -166,12 +152,7 @@ fn every_kotlin_golden_file_is_listed_in_the_bazel_package() {
         for p in f.iter().filter(|p| p.extension().is_some_and(|x| x == "kt")) {
             let rel = p.strip_prefix(&golden).unwrap().display().to_string();
             let listed = text.contains(&format!("\"{case}\"")) && text.contains(&format!("\"{rel}\""));
-            let pending = PENDING_IN_RUNTIME_KOTLIN.contains(&case.as_str());
-            if pending && !listed {
-                eprintln!("NOTE {case}/{rel} is not in {} yet: runtime-kotlin has to list it", build.display());
-            }
-            assert!(listed || pending, "{case}/{rel} is not in {}", build.display());
-            assert!(!(listed && pending), "{case} is listed now: take it out of PENDING_IN_RUNTIME_KOTLIN");
+            assert!(listed, "{case}/{rel} is not in {}", build.display());
         }
     }
 }
