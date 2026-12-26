@@ -1,7 +1,7 @@
 """Security vectors: off against required, each as the link under test (spec 10.2, 8.2 step 3, 8.6, 3.5 step 2)."""
 
 import lk_pkt as P
-from gen_sec_lib import go, noprot, renew
+from gen_sec_lib import go, lost, noprot, renew
 from lk_out import count
 from lk_seal import PSK, seal, secure
 from lk_seal_pair import SPair
@@ -31,8 +31,7 @@ def required_vs_off(v):
     run = p.run()
     v.case("required_b_peer_off_initiator", "8.2 step 3, 8.6: SECURITY_DIFFERS; message 1 answered UNSUPPORTED: refused", p,
            [go(v, p, "estab"), p.rx(P.ack_final(0, 4, 0)), "got event SECURITY_REFUSED arg=UNSUPPORTED",
-            p.rx(P.data(0, P.SETUP, 0, p.setup_payload("pr"), True)), "tx -", "now 10000", "tx -", "state ESTABLISHED",
-            noprot(PLAIN=1)])
+            p.rx(P.data(0, P.SETUP, 0, p.setup_payload("pr"), True)), "tx -", lost(p), noprot(PLAIN=1)])
     q = SPair("qa", role="A", peer=dict(secure=0))
     v.case("required_a_peer_off_responder", "8.2 step 3, 8.6: SECURITY_DIFFERS once; the plain SETUP is PLAIN; SETUP_TIMEOUT", q,
            [go(v, q, "estab"), q.rx(q.hello_pr(1, q.nonce)), "tx -", q.rx(P.data(0, P.SETUP, 0, q.setup_payload("pr"), True)),

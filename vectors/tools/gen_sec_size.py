@@ -1,7 +1,7 @@
 """Security vectors: sizes in a protected session (spec 4.2, 10.3): unit 41, the unit floor, set_mtu, a fragmented SECURE message."""
 
 import lk_pkt as P
-from gen_sec_lib import ack, flow, got_ref, go, la, lb, noprot, renew, NAME
+from gen_sec_lib import ack, flow, got_ref, go, la, lb, lost, noprot, renew, NAME
 from lk_out import count, publish
 from lk_seal import secure
 
@@ -42,6 +42,7 @@ def floor_case(v, p, name, ref, status=2, answer=False):
 
     A responder is sent the SECURE message 1 of its peer, an initiator one only when answer is set (its message 2 is the stand-in);
     the link answers it with the status it reported and counts REFUSED_<status>, and no second event (10.3, 8.6).
+    The session stays ESTABLISHED until setup_timeout, then it is lost and the side starts again at HELLO (8.6).
     """
     me, pr = p.nonce, p.pr["nonce"]
     if p.second:
@@ -49,7 +50,7 @@ def floor_case(v, p, name, ref, status=2, answer=False):
     else:
         est = [p.rx(p.hello_pr(0, me)), got_ref(status), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
     extra = [p.rx(secure(0, p.run().payload(2 if p.init else 1))), p.tx(ack(status, 0)), count(**{"REFUSED_" + NAME[status]: 1})] if answer or not p.init else []
-    v.case(name, ref, p, [go(v, p, "hello"), est, extra, "tx -", "now 10000", "tx -", "state ESTABLISHED", noprot()])
+    v.case(name, ref, p, [go(v, p, "hello"), est, extra, "tx -", lost(p), "tx -", noprot()])
 
 
 def floor(v):

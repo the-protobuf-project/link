@@ -10,7 +10,7 @@ OK = P.ack_final(0, 0, 0)
 
 def retransmit(v):
     """A SECURE message that is not acknowledged is sent again as the same bytes (6.4, 10.3), at 2000 and then 4000 ms later."""
-    p = lb("tb")
+    p = lb("tb_long", setup_timeout=30000)  # 14000 ms is past the default setup_timeout (8.6)
     m1 = secure(0, p.run().payload(1))
     v.case("secure_retransmit_initiator_message_1", "6.4, 10.3: message 1 again as the same bytes at 2000 and 6000 ms", p,
            [go(v, p, "estab"), "now 1999", "tx -", "now 2000", p.tx(m1), "now 5999", "tx -", "now 6000", p.tx(m1), "tx -",

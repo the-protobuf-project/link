@@ -1,7 +1,7 @@
 """Security vectors, refusals at the responder (spec 10.3 step 2, 8.6): every check in its order, each with an event."""
 
 import lk_pkt as P
-from gen_sec_lib import NAME, ST, got_ref, go, la, noprot, refcount
+from gen_sec_lib import NAME, ST, got_ref, go, la, lost, noprot, refcount
 from lk_out import count
 from lk_seal import PSK, WRONG, flip, secure, zero_m1
 
@@ -9,9 +9,9 @@ ESTAB_ACK = lambda status, seq=0: P.ack_final(0, status, seq)  # noqa: E731
 
 
 def settle(p, status, seq=0):
-    """The steps after a refused message 1: the event, the plain final ACK, nothing more, and no setup_timeout."""
-    return [got_ref(status), p.tx(P.ack_final(0, status, seq)), "tx -", "state ESTABLISHED", "now 10000", "tx -",
-            "state ESTABLISHED"]
+    """The steps after a refused message 1: the event at once, the plain final ACK, nothing more; setup_timeout is not
+    stopped: the session is lost at 10000 ms and the side starts again at HELLO (8.6)."""
+    return [got_ref(status), p.tx(P.ack_final(0, status, seq)), "tx -", "state ESTABLISHED"] + lost(p)
 
 
 def refusals(v):
@@ -67,8 +67,7 @@ def after_refusal(v):
     v.case("responder_second_secure_after_refusal_unsupported", "10.3: a SECURE message after the refusal is not expected: "
            "UNSUPPORTED, no second event, no refusal", p,
            [go(v, p, "estab"), p.rx(bad), got_ref(7), p.tx(P.ack_final(0, 7, 0)), p.rx(again),
-            p.tx(P.ack_final(0, 4, 1)), "tx -", count(REFUSED_UNSUPPORTED=1, REFUSED_MALFORMED=1), "now 10000", "tx -",
-            "state ESTABLISHED"])
+            p.tx(P.ack_final(0, 4, 1)), "tx -", count(REFUSED_UNSUPPORTED=1, REFUSED_MALFORMED=1), lost(p)])
     v.case("responder_refusal_then_plain_ack_unsolicited", "3.7, 6.3: the refusal ACK is plain; a plain ACK then matches nothing", p,
            [go(v, p, "estab"), p.rx(secure(0, p.run(psk=WRONG).payload(1))), got_ref(8), p.tx(P.ack_final(0, 8, 0)),
             p.rx(P.ack_final(0, 0, 0)), "tx -", count(AUTH=1, UNSOLICITED_ACK=1), "state ESTABLISHED"])

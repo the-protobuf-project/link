@@ -14,6 +14,7 @@ import gen_sec_app  # noqa: E402
 import gen_sec_bind  # noqa: E402
 import gen_sec_busy  # noqa: E402
 import gen_sec_layout  # noqa: E402
+import gen_sec_lost  # noqa: E402
 import gen_sec_off  # noqa: E402
 import gen_sec_plain  # noqa: E402
 import gen_sec_refuse  # noqa: E402
@@ -33,7 +34,8 @@ GROUPS = [gen_sec_layout.layout, gen_sec_refuse.refusals, gen_sec_refuse.order, 
           gen_sec_tx.counters, gen_sec_tx.again, gen_sec_tx.exhausted,
           gen_sec_size.unit_41, gen_sec_size.app_messages, gen_sec_size.floor, gen_sec_size.own_key, gen_sec_size.mtu_change, gen_sec_size.busy_fragments,
           gen_sec_bind.crc_binding, gen_sec_bind.stream_binding,
-          gen_sec_app.x1, gen_sec_app.x2, gen_sec_app.ping_close]
+          gen_sec_app.x1, gen_sec_app.x2, gen_sec_app.ping_close,
+          gen_sec_lost.close_before_timeout, gen_sec_lost.second_refusal, gen_sec_lost.new_session]
 
 
 def build():

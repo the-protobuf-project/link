@@ -59,10 +59,22 @@ def got_pub(payload=b"\x01", ch=1, ident=32):
     return "got message ch=%d id=%d ack=0 payload=%s" % (ch, ident, payload.hex().upper())
 
 
-def renew(p, nonce=0x5566AA01):
-    """The steps (nonce for the source, tx of the HELLO of the new attempt) after a session loss at link p (8.1, 8.2)."""
+def renew(p, nonce=0x5566AA01, lead=False):
+    """The steps (nonce for the source, tx of the HELLO of the new attempt) after a session loss at link p (8.1, 8.2).
+
+    lead puts the extra 00 of 4.4 in front of the HELLO frame (a stream binding, a frame taken 100 ms or more after the last).
+    """
     h = p.hello_me(0, 0)
-    return "nonce %08X" % nonce, p.tx(h[:2] + u32(nonce) + h[6:])
+    return "nonce %08X" % nonce, p.tx(h[:2] + u32(nonce) + h[6:], lead)
+
+
+def lost(p, hello=True, nonce=0x5566AA01, at=10000):
+    """The steps of the loss at setup_timeout (8.6, 8.7) after a refused handshake: the session stays ESTABLISHED until the
+    time 'at' (10000 ms after ESTABLISHED), then SESSION_LOST arg=SETUP_TIMEOUT, state HELLO and (hello) the HELLO of the
+    new attempt with the next nonce."""
+    n, h = renew(p, nonce, p.stream)
+    return [n, "now %d" % (at - 1), "tx -", "state ESTABLISHED", "now %d" % at, "got event SESSION_LOST arg=SETUP_TIMEOUT",
+            "state HELLO"] + ([h] if hello else [])
 
 
 def noprot(**kw):

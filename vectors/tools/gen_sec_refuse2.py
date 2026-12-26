@@ -1,7 +1,7 @@
 """Security vectors, refusals at the initiator (message 2) and the refusal statuses of the own SECURE message (10.3, 8.6)."""
 
 import lk_pkt as P
-from gen_sec_lib import ST, flow, got_ref, go, la, lb, noprot, refcount
+from gen_sec_lib import ST, flow, got_ref, go, la, lb, lost, noprot, refcount
 from lk_out import count
 from lk_seal import PSK, WRONG, flip, secure, zero_m2
 
@@ -9,9 +9,9 @@ OK = P.ack_final(0, 0, 0)
 
 
 def settle(p, status):
-    """After a refused message 2: the event, the plain final ACK, then nothing, no SETUP and no setup_timeout."""
-    return [got_ref(status), p.tx(P.ack_final(0, status, 0)), "tx -", "state ESTABLISHED", "now 10000", "tx -",
-            "state ESTABLISHED"]
+    """After a refused message 2: the event at once, the plain final ACK, then nothing, no SETUP; the session is lost at
+    setup_timeout (10000 ms) and the side starts again at HELLO (8.6)."""
+    return [got_ref(status), p.tx(P.ack_final(0, status, 0)), "tx -", "state ESTABLISHED"] + lost(p)
 
 
 def refusals(v):
@@ -48,9 +48,9 @@ def own_message_refused(v):
             if not p.init:
                 pre += [p.rx(secure(0, run.payload(1))), p.tx(OK), p.tx(secure(0, run.payload(2)))]
             v.case("%s_own_secure_answered_%s" % (role, [k for k, x in ST.items() if x == status][0].lower()),
-                   "8.6, 10.3: the final ACK of the own SECURE message says %d: SECURITY_REFUSED, no resend, no SETUP" % status, p,
-                   pre + [p.rx(P.ack_final(0, status, 0)), got_ref(status), "tx -", "now 2000", "tx -", "now 10000", "tx -",
-                          "state ESTABLISHED", noprot()])
+                   "8.6, 10.3: the final ACK of the own SECURE message says %d: SECURITY_REFUSED, no resend, then "
+                   "SETUP_TIMEOUT" % status, p,
+                   pre + [p.rx(P.ack_final(0, status, 0)), got_ref(status), "tx -", "now 2000", "tx -", lost(p), noprot()])
 
 
 def unexpected(v):
