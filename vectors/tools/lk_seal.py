@@ -90,5 +90,6 @@ def zero_m2(pro, psk, m1):
 
 
 def flip(data, i=0, bit=1):
-    """data with one bit changed (byte i)."""
+    """data with one bit changed (byte i; a negative i counts from the end)."""
+    i %= len(data)
     return data[:i] + bytes([data[i] ^ bit]) + data[i + 1:]

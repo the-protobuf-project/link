@@ -72,4 +72,6 @@ class SPair(Pair):
         """Steps from 'up' to hello, estab, keyed, ready or open of the handshake of 10.3 (lk_seal_flow)."""
         import lk_seal_flow
         from lk_out import flat
+        if self.mode == "off":
+            return super().hs(upto, second)
         return list(flat(lk_seal_flow.stages(self, second)[upto]))

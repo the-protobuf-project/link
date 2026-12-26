@@ -12,13 +12,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_call_lib  # noqa: E402
 import gen_sec_busy  # noqa: E402
 import gen_sec_layout  # noqa: E402
+import gen_sec_off  # noqa: E402
+import gen_sec_plain  # noqa: E402
 import gen_sec_refuse  # noqa: E402
+import gen_sec_replay  # noqa: E402
+import gen_sec_rx  # noqa: E402
 import gen_sec_refuse2  # noqa: E402
 from gen_rel_vec import NVec  # noqa: E402
 
 GROUPS = [gen_sec_layout.layout, gen_sec_refuse.refusals, gen_sec_refuse.order, gen_sec_refuse.after_refusal,
           gen_sec_refuse2.refusals, gen_sec_refuse2.own_message_refused, gen_sec_refuse2.unexpected,
-          gen_sec_busy.retransmit, gen_sec_busy.busy, gen_sec_busy.setup_timeout]
+          gen_sec_busy.retransmit, gen_sec_busy.busy, gen_sec_busy.setup_timeout,
+          gen_sec_plain.not_keyed, gen_sec_plain.keyed, gen_sec_plain.repeats, gen_sec_plain.open_session,
+          gen_sec_off.off_vs_required, gen_sec_off.required_vs_off, gen_sec_off.off_everywhere,
+          gen_sec_rx.state_checks, gen_sec_rx.length_and_tag, gen_sec_rx.inner, gen_sec_replay.window]
 
 
 def build():

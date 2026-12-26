@@ -31,6 +31,10 @@ class Flow:
         self.cr = c + 1
         return [note("rx", c, inner), self.p.rx(seal(self.k_rx, c, inner))]
 
+    def raw(self, inner, c):
+        """The SEALED bytes of the peer for this inner packet and counter (no step, the counters stay)."""
+        return seal(self.k_rx, c, inner)
+
     def secure_tx(self, seq, payload):
         """Steps: the link sends a plain SECURE message (cut for the packet size; a progress ACK when 4.2 asks for it)."""
         pk = P.split(0, SECURE, seq, b"", payload, self.p.size(), True)
@@ -59,14 +63,15 @@ def stages(p, second):
     f, me, pr = Flow(p), p.nonce, p.pr["nonce"]
     ack = [p.tx(P.ack_final(0, 0, 0))]
     ups = ["ephemeral " + hx(p.e_lut), "up %08X" % me]
+    diff = ["got event SECURITY_DIFFERS"] if p.mode == "required" and not p.pr["secure"] else []
     s = {}
     if second:
         s["hello"] = ups + [p.rx(p.hello_pr(0, 0)), p.tx(p.hello_me(0, pr), p.stream), "state HELLO"]
-        s["estab"] = s["hello"] + [p.rx(p.hello_pr(1, me)), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
+        s["estab"] = s["hello"] + [p.rx(p.hello_pr(1, me)), diff, "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
     else:
         s["hello"] = ups + [p.tx(p.hello_me(0, 0), p.stream), "state HELLO"]
-        s["estab"] = s["hello"] + [p.rx(p.hello_pr(0, me)), "state ESTABLISHED", p.tx(p.hello_me(1, pr)),
-                                   p.rx(p.hello_pr(1, me))]
+        s["estab"] = s["hello"] + [p.rx(p.hello_pr(0, me)), diff, "state ESTABLISHED",
+                                   p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
     m1, m2 = f.run.payload(1), f.run.payload(2)
     if p.init:
         s["estab"] += f.secure_tx(0, m1)
