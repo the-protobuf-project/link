@@ -52,9 +52,9 @@ int main(void) {
         .max_packet = 244, .mtu = 244, .channels = 3, .max_message = 256, .rx_slots = 1, .tx_slots = 1, .max_calls = 2,
         .names_count = 2, .names_digest = THERMO_NAMES_DIGEST, .schema_digest = THERMO_SCHEMA_DIGEST,
         .codecs = g_codecs, .codecs_len = 1, .on_request = on_request };
-    tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_ip = "0.0.0.0", .bind_port = 4000 };
+    tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_port = 4000 };
     uint64_t next_reading = 0, next_ms;
-    /* the peer's address; the device binds the port that the phone sends to (the default bind is 127.0.0.1) */
+    /* the peer's address; the device binds the port that the phone sends to, on every local address (the default) */
     if (tpp_link_udp_connect(&g_conn, "192.0.2.9:4001", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK)
         board_halt();                                   /* nothing is open */
     tpp_link *link = tpp_link_conn_link(&g_conn);       /* the contract: every tpp_link_* call of section 2 */
@@ -92,7 +92,7 @@ int main() {
     Config config{.names = {.count = 2, .digest = kNamesDigest},
                   .schema_digest = kSchemaDigest, .codecs = {Codec::Protobuf}};   // no facts, no mtu: the driver sets them
     auto made = udp::Connect(storage, "192.0.2.9:4001", config,    // the peer's address; owns the socket
-                             {.bind_address = "0.0.0.0", .bind_port = 4000});   // where the phone finds this device
+                             {.bind_port = 4000});   // the port where the phone finds this device
     if (!made) board::halt();                          // made.status(): nothing is open
     Connection link = made.value();                    // the same type for every transport
     std::uint32_t interval_ms = 2000;
@@ -156,8 +156,8 @@ means the defaults of LinkOptions with the clock of the GATT client.
 
 ### 1.4 Connecting: Connect and Use
 This section says what the code does. The signatures and the short usages are copied from the drivers of runtime-cpp
-(link/drivers/conn, udp, serial and memory, with their tests and link/examples/thermometer.cc) and of runtime-kotlin
-(link/src, link/drivers/udp, link/drivers/memory and android/bluetooth/link). The model is the Connect and Use of
+(link/drivers/conn, shared, udp, serial and memory, with their tests and link/examples/thermometer.cc) and of
+runtime-kotlin (link/src, link/drivers/udp, link/drivers/memory and android/bluetooth/link). The model is the Connect and Use of
 runtime-go (streams/README.md, section Usage).
 
 The rule, in four sentences:
@@ -195,8 +195,8 @@ void      tpp_link_conn_close(tpp_link_conn *conn);    /* closes what connect op
 
 typedef struct tpp_link_udp_options {     /* TPP_LINK_HEAD(tpp_link_udp_options) first; NULL options are defaults */
     uint32_t struct_size, abi_version;
-    const char *bind_ip;       /* connect: IPv4 text to bind, NULL = 127.0.0.1; use ignores it */
-    uint32_t bind_port, mtu;   /* connect: local port, 0 = any; the unit size stated, 0 = TPP_HOST_UDP_MTU (1400) */
+    const char *bind_ip;       /* connect: IPv4 text to bind, NULL = 0.0.0.0 (every address); use ignores it */
+    uint32_t bind_port, mtu;   /* connect: local port, 0 = any; the unit size stated, 24..1400, 0 = 1400 */
     uint32_t *missing;         /* NULL, or receives the TPP_LINK_T_* bits that were required and are missing */
     int *os_error;             /* NULL, or receives errno when the result is TPP_LINK_E_IO */
 } tpp_link_udp_options;
@@ -227,16 +227,18 @@ What the C factories do:
   count. The link is started with the facts of the driver instead.
 - config.mtu is required: the unit size at the start, at least 20 (24 where the CRC trailer is on, section 2). Without
   it the result is INVALID_ARGUMENT. Above the unit size that the driver states (options->mtu, else UDP 1400, serial
-  128, memory the wire's) it is UNSUPPORTED with no bit missing.
+  128, memory the wire's) it is UNSUPPORTED with no bit missing. For UDP, options->mtu itself must be 24..1400
+  (TPP_LINK_UDP_MIN_UNIT is 24; spec.md section 4.5), or the result is UNSUPPORTED.
 - Results: OK; INVALID_ARGUMENT (null, address, option, configuration, memory not aligned to TPP_LINK_ALIGN, a
   descriptor that use cannot take); ABI_MISMATCH (struct_size too small); BUFFER_TOO_SMALL (memory_len below
   tpp_link_conn_memory_size); UNSUPPORTED; IO (the operating system refused, UDP and serial: options->os_error gets
   errno); BAD_STATE (memory: the end is closed). On any failure everything that connect opened is closed again and conn
   is zeroed. options->missing is 0 unless UNSUPPORTED names bits.
 - A factory zeroes conn without looking at it: close a conn before you connect it again.
-- UDP connect opens a socket, binds it and fixes the peer. The default bind is 127.0.0.1 and any port, which suits a
-  test on one machine. A device that a peer must find on a network gives bind_ip and bind_port, as sections 1.1 to
-  1.3 do. The address is IPv4 text, "a.b.c.d:port".
+- UDP connect opens a socket, binds it and fixes the peer. With NULL options, or a NULL bind_ip, it binds the wildcard
+  address 0.0.0.0 and any port; the route to the peer picks the local address. So a peer that is not on this machine
+  works with the default options. A device that a peer must find gives bind_port, as sections 1.1 to 1.3 do, and
+  bind_ip when one address must be used. The address is IPv4 text, "a.b.c.d:port".
 - Serial connect opens a tty by its path, raw and non-blocking. Link frames the byte stream.
 - Memory connect takes the end over: closing the conn closes the end, and its send and receive then answer
   BAD_STATE. Use leaves the end open, as it was.
@@ -248,9 +250,12 @@ What the C factories do:
 - Closing asks the link to close (tpp_link_close, reason 0, at the time of the latest step) and offers the units it then
   hands out, the CLOSE first, to the transport once each. A refusal ends it. Nothing waits. In state HELLO there is no
   CLOSE to send (spec.md section 8.5). Closing an empty conn, or twice, does nothing.
-- The first nonce is config.nonce when it is given. Without it, it is a weak mix of the clock and the address of the
-  conn: not random, and not a counter that survives a restart. Give config.nonce where the platform has a random
-  source, and a counter that survives a restart where it has none (spec.md section 8.1).
+- The nonce source is config.nonce when it is given, and it is used as it is. Without it, every factory of the three
+  host drivers uses tpp_host_nonce (link/drivers/shared/nonce.h): the operating system's generator, getentropy, never
+  0. The same source serves the first handshake and every restart. A conn with no source at all is refused at its
+  first step with INVALID_ARGUMENT, and a source that returns 0 with IO; in both the handshake is not started and the
+  next step asks again. Nothing is made up. Where the platform has no such generator, give config.nonce a counter
+  that survives a restart (spec.md section 8.1).
 
 For drivers, not for applications: tpp_link_conn_begin (zero conn, check the facts and the unit size against the
 configuration, cut the memory, start the link), tpp_link_conn_bind (the conn takes the transport's operations, its close
@@ -308,7 +313,12 @@ What the C++ factories do (they call the C attach functions, so the rules above 
   returns BadState and touches nothing. release(), and the destructor, end the link and close what Connect opened.
 - Connection::close() ends the link for every copy of the handle: open() is false, status() is BadState, pump() returns
   UINT64_MAX and operator-> is null. Closing twice does nothing. The CLOSE is offered once and nothing waits.
-- Without Config::nonce the first nonce is the weak mix of pump: the address, a counter and the clock.
+- Without Config::nonce the factories use tpp_host_nonce, as C does, for the first handshake and the restarts. A
+  source of the caller is used as it is, and one that returns 0 is refused as in C. One weak fallback is left: the
+  pump of the C++ core (link/include/tpp/link/cpp/pump.hpp) mixes the address, a counter and the clock for a Link<L>
+  that an application drives by hand without Config::nonce. The factories never reach it. It does not meet spec.md
+  section 8.1 (random where the platform can; else a counter that survives a restart) unless the application gives a
+  source.
 
 Kotlin (link/src, link/drivers/udp, link/drivers/memory, android/bluetooth/link of runtime-kotlin):
 ~~~kotlin
@@ -389,25 +399,27 @@ What the Kotlin factories do:
 - startLink and Ownership are the public parts that a driver in another module is made of: startLink is the Link
   constructor plus who closes the transport. A BORROWED transport is never closed. When the link cannot be started (a
   configuration that the core refuses: IllegalArgumentException), an OWNED transport is closed again.
-- FreshNonces applies spec.md section 8.1 to the first nonce of every attempt, the one that the core takes as it is. A
-  value that is 0 or the previous own nonce of any attempt, a restart nonce too, becomes the previous nonce plus 1, and
-  plus 1 again while it is forbidden. No peer nonce is held at that moment, so there is none to compare with. The core
-  applies the whole rule to the nonces that it picks itself. FreshNonces cannot know one case: a restart nonce that the
-  core changed because it equalled the peer nonce, which the core does not report. The next first nonce then equals
-  the changed value only when the source gives that value itself.
+- FreshNonces applies spec.md section 8.1 to the first nonce of every attempt, the one that the core takes as it is. It
+  does not predict the previous nonce: it reads latestNonce, a read-only property of the core's endpoint (Ports.kt),
+  which is the own nonce of the latest attempt, whoever picked it (the caller, a restart, or the replacement in state
+  HELLO). A value of the source that is 0 or equals latestNonce becomes latestNonce plus 1, and plus 1 again while it
+  is forbidden. No peer nonce is held at that moment, so there is none to compare with. The core applies the whole
+  rule to the nonces that it picks itself. No case is left that FreshNonces cannot know.
 
 Where the languages differ, one sentence each:
 - Requiring facts: C has config.transport_flags and C++ has Options::require; Kotlin has no way to require one, and
   refuses only a unit size, a channel or an end that cannot work.
 - Unit size: C and C++ state 1400 for UDP unless told, and config.mtu or Limits::mtu caps it; Kotlin sends 1200 unless
-  UdpOptions.unitSize says (24..1400).
-- Local address of UDP connect: C and C++ bind 127.0.0.1 and take IPv4 text; Kotlin binds every address of the host and
-  takes host names and IPv6.
+  UdpOptions.unitSize says. The range is 24..1400 in all three; outside it C and C++ return UNSUPPORTED and Kotlin
+  throws LinkUnsupported.
+- Local address of UDP connect: all three bind every address of the host by default; C and C++ take IPv4 text for one
+  address (bind_ip, Options::bind_address), Kotlin takes host names and IPv6 (UdpOptions.local).
 - A used socket: C and C++ need a non-blocking descriptor; Kotlin needs a DatagramChannel in blocking mode.
 - Closing: C and C++ offer the CLOSE once and never wait; Kotlin's close suspends until the transport has taken it.
 - Errors: C returns codes, C++ returns Status (BadState for a Storage in use), Kotlin throws exceptions.
 - Byte streams: C++ needs Limits::stream = true for serial, while C sizes its memory for a stream every time.
-- First nonce without a source: C and C++ use the weak mix; Kotlin uses SecureRandom.
+- First nonce without a source: the C and C++ factories use the operating system's generator (tpp_host_nonce) and
+  refuse a source that gives 0; Kotlin uses SecureRandom and FreshNonces replaces a 0 (section 5.2).
 - Drivers: serial exists in C and C++ only, and Bluetooth in Kotlin only.
 
 ## 2. The C contract (tpp/link.h, sketch)
@@ -528,8 +540,9 @@ typedef struct tpp_link_config {
                                                                       returns, the result is ignored (spec.md section
                                                                       7.3). */
     void    (*on_event)(void *user, const tpp_link_event *e);      /* Session and flow events (TPP_LINK_EV_*). */
-    uint32_t (*nonce)(void *user);       /* NULL (a source that gives 0: section 6.3 of this document), or a fresh
-                                            non-zero nonce for each restart of the handshake. */
+    uint32_t (*nonce)(void *user);       /* NULL (a source that gives 0: section 6.3 of this document; the host
+                                            factories then use tpp_host_nonce, section 1.4), or a fresh non-zero
+                                            nonce for each restart of the handshake. */
     uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding. For a driver's connect or use:
                                             the ORDERED and RELIABLE bits the caller requires; the facts of the driver
                                             replace them (section 1.4). */
@@ -1063,8 +1076,9 @@ Link (coroutines): behaviour
 - The first nonce of every transport up comes from the NonceSource and is corrected by the rule of spec.md section 8.1:
   a value that is 0 or equals this side's previous nonce, of any attempt (a restart nonce too), becomes the previous
   nonce plus 1, and 1 is added again while the value is still forbidden; FFFFFFFF + 1 wraps to 0, which is forbidden, so
-  the result is 1. FreshNonces cannot know a restart nonce that the core changed because it equalled the peer nonce
-  (section 1.4).
+  the result is 1. FreshNonces does not predict the previous nonce; it reads latestNonce, the read-only property of the
+  core's endpoint that holds the own nonce of the latest attempt, so a restart nonce that the core changed because it
+  equalled the peer nonce is known too (section 1.4).
 - close(reason) closes the Link for good: it waits until the CLOSE has been handed to the transport, later calls throw
   LinkClosed, and the transport is closed when the link was made by connect; a link made by use leaves what it was
   given (the channel, the GATT client, the end) as it was (section 1.4). A session-only close is not offered in v1.
@@ -1149,11 +1163,11 @@ the slot's next_offset is a gap (drop_gap) and later fragments find no slot (dro
 | No common codec, or established but not open (a SETUP was refused; the application decides, for example tpp_link_close with reason 2) | EV_NO_CODEC or EV_NOT_OPEN; publish with a payload returns NO_CODEC, or NOT_OPEN (an empty payload and a CANCEL are exempt); the session still opens when only a codec is missing | CodecMismatch; LinkState.Established |
 
 Nonce on restart: transport_up takes the first nonce. For each later handshake on the same transport connection the
-core asks config.nonce and applies the rule of spec.md section 8.1 to the value. A NULL nonce source counts as a source
+core asks config.nonce and applies the rule of spec.md section 8.1 to the value. In the core, a NULL nonce source counts as a source
 that gives 0, so that rule yields the previous own nonce plus 1, skipping the values the rule forbids. Use the callback
 where the platform has a random source, and where it has none, give nonce a counter that survives a restart, as the spec
-requires. The first nonce of a driver's link is config.nonce, or without it a weak mix of the clock and an address
-(section 1.4).
+requires. The host factories never leave the source NULL: without config.nonce they give tpp_host_nonce, the operating
+system's generator (section 1.4). The first nonce of a driver's link comes from the same source.
 
 ## 7. The transport interface
 A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair. Link never calls it; the application
@@ -1248,8 +1262,8 @@ UDP (UdpTransport, spec.md section 4.5)
 
 UDP, serial and memory in C and C++ (link/drivers/udp, serial, memory)
 - UDP: a non-blocking IPv4 datagram socket, connected to one peer, so that the system drops datagrams from other
-  addresses. Facts: BOUNDARIES. The unit size is 20..1400 and 1400 unless told (the core needs 24 where Link adds the CRC
-  trailer).
+  addresses. Facts: BOUNDARIES. The unit size is 24..1400 and 1400 unless told, as in spec.md section 4.5; outside it is UNSUPPORTED (a config.mtu
+  below 24 is INVALID_ARGUMENT: the CRC trailer needs room). connect binds 0.0.0.0 unless bind_ip says otherwise.
 - Serial: a tty, raw and non-blocking. Facts: ORDERED. The unit size is 20..65535 and 128 unless told. Link frames the
   stream (spec.md section 4.4).
 - Memory: one end of a wire (tpp_host_pair, memory::Wire). The wire states the facts and the unit size that it was made
