@@ -1165,6 +1165,54 @@ case calls_two_x_cancel_waits_y_expired_busy_arrives_later
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=2
 end
 
+case deadline_and_reply_same_time_waiting
+  ref 1, 7.4, 14.4: deadline due and the REPLY arrives at 1000: DEADLINE_EXCEEDED first; REQUEST acknowledged
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=1000 payload=08D00F -> OK call=1
+  tx 122100210100E80708D00F
+  rx 202000
+  now 999
+  tx -
+  clock 1000
+  rx 12220001000008D00F
+  got result call=1 status=4 payload=-
+  count CALLS_EXPIRED=1
+  tx 202000
+  tx 1223010100
+  tx -
+  rx 202001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
+end
+
+case deadline_and_reply_same_time_issued
+  ref 1, 7.4, 14.4: deadline due and the REPLY arrives at 1000: DEADLINE_EXCEEDED first; REQUEST not acknowledged
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=1000 payload=08D00F -> OK call=1
+  tx 122100210100E80708D00F
+  now 999
+  tx -
+  clock 1000
+  rx 12220001000008D00F
+  got result call=1 status=4 payload=-
+  count CALLS_EXPIRED=1
+  tx 202000
+  tx -
+  now 1100
+  rx 202000
+  tx 1223010100
+  tx -
+  rx 202001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
+end
+
 case cancel_needs_no_slot
   ref 6.7, 7.4: every transmit slot and channel 3 are busy; the CANCEL is built anyway
   link tx_slots=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

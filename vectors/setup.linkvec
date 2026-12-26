@@ -948,3 +948,42 @@ case setup_fragmented_eight_codecs
   state OPEN
 end
 
+case setup_timeout_and_peer_setup_same_time
+  ref 1, 8.3, 8.6: setup_timeout due and the peer's SETUP arrives at 10000: SETUP_TIMEOUT first; mine acknowledged
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run estab_a
+  rx 200000
+  now 9999
+  tx -
+  clock 10000
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  got event SESSION_LOST arg=SETUP_TIMEOUT
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 10500
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0 NOT_ESTABLISHED=1 RETRANSMITS=0
+end
+
+case setup_timeout_and_peer_setup_same_time_unacked
+  ref 1, 8.3, 8.6: setup_timeout due and the peer's SETUP arrives at 10000: SETUP_TIMEOUT first; mine sent at 2000, 6000
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run estab_a
+  now 2000
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  now 6000
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  now 9999
+  tx -
+  clock 10000
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  got event SESSION_LOST arg=SETUP_TIMEOUT
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 10500
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0 NOT_ESTABLISHED=1 RETRANSMITS=2
+end
+

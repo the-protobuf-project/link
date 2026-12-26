@@ -11,7 +11,7 @@ OUT = os.path.dirname(HERE)
 
 import lk_pkt as P  # noqa: E402
 import lk_selfcheck  # noqa: E402
-from lk_out import count, flat, got_msg, got_res  # noqa: E402,F401
+from lk_out import clock, count, flat, got_msg, got_res  # noqa: E402,F401
 from lk_pair import Pair  # noqa: E402
 from lk_wire import varint  # noqa: E402
 

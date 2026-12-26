@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gen_rel_lib as L  # noqa: E402
-from gen_rel_lib import P, Slot, count, ends_of, got_msg, pair, pl  # noqa: E402
+from gen_rel_lib import P, Slot, clock, count, ends_of, got_msg, pair, pl  # noqa: E402
 from gen_rel_vec import refused  # noqa: E402
 
 HDR = P.h_publish(32)
@@ -86,3 +86,21 @@ def timeouts(v):
     s = slot()
     v.case("frag_reasm_timeout_new_slot", ref + ": the seq is not consumed; a repeated first fragment takes a new slot", a,
            [v.run(a, "open"), s.feed(0), "now 3000", "tx -", s.feed(0), "deadline 6000", "now 3100", s.feed(1), s.feed(2)])
+
+
+def timer_and_fragment(v):
+    """The reassembly timer is due at 3000 and the next fragment arrives at exactly 3000 (clock 3000, then rx): the timer runs
+    first and frees the slot silently (no seq consumed), so the fragment finds none (spec 1, 6.2)."""
+    ref = "1, 6.2: reassembly timer due, a fragment arrives at 3000: the slot is gone first; "
+    a, pk, be = pair("A"), frags(3), frags(3, False, 7)
+    n = pair("A", reliable=0)
+    for name, p, text in (("", a, "continuation BUSY"), ("_progress_acks", n, "BUSY in every mode")):
+        v.case("frag_reasm_due_continuation" + name, ref + text, p,
+               [v.run(p, "open"), p.rx(pk[0]), "tx -", clock(3000), p.rx(pk[1]), p.tx(P.ack_final(3, 1, 0)),
+                count(REFUSED_BUSY=1), "tx -", "deadline -"])
+    s = Slot(a, pk, ends_of(pk, HDR, 40), 8, False, ch=3, payload=pl(40))
+    v.case("frag_reasm_due_first_fragment_again", ref + "the first fragment: a new slot", a,
+           [v.run(a, "open"), a.rx(pk[0]), "tx -", clock(3000), s.feed(0), "deadline 6000", s.feed(1), s.feed(2),
+            count(STALE_SEQ=0)])
+    v.case("frag_reasm_due_continuation_best_effort", ref + "best effort: NO_SLOT", a,
+           [v.run(a, "open"), a.rx(be[0]), "tx -", clock(3000), a.rx(be[1]), count(NO_SLOT=1), "tx -", "deadline -"])

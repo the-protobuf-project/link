@@ -104,6 +104,23 @@ macro open_b_names3_second
   state OPEN
 end
 
+macro open_a_names3_reliable0
+  up 11223344
+  tx 00114433221100000000F400000408000300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104000300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408000300
+  rx 0111D4C3B2A144332211F400000104000300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case frag_send_40_at_20
   ref 6.1: 3 packets of 20 bytes for 40 payload bytes
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -947,6 +964,74 @@ case frag_reasm_timeout_new_slot
   tx 203000
   tx -
   count PACKETS_IN=8 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case frag_reasm_due_continuation
+  ref 1, 6.2: reassembly timer due, a fragment arrives at 3000: the slot is gone first; continuation BUSY
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  rx 133000002820000102030405060708090A0B0C0D
+  tx -
+  clock 3000
+  rx 1330000E0E0F101112131415161718191A1B1C1D
+  tx 203100
+  count REFUSED_BUSY=1
+  tx -
+  deadline -
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case frag_reasm_due_continuation_progress_acks
+  ref 1, 6.2: reassembly timer due, a fragment arrives at 3000: the slot is gone first; BUSY in every mode
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_reliable0
+  rx 133000002820000102030405060708090A0B0C0D
+  tx -
+  clock 3000
+  rx 1330000E0E0F101112131415161718191A1B1C1D
+  tx 203100
+  count REFUSED_BUSY=1
+  tx -
+  deadline -
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case frag_reasm_due_first_fragment_again
+  ref 1, 6.2: reassembly timer due, a fragment arrives at 3000: the slot is gone first; the first fragment: a new slot
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  rx 133000002820000102030405060708090A0B0C0D
+  tx -
+  clock 3000
+  rx 133000002820000102030405060708090A0B0C0D
+  tx -
+  deadline 6000
+  rx 1330000E0E0F101112131415161718191A1B1C1D
+  tx -
+  rx 1330001E1E1F2021222324252627
+  got message ch=3 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627
+  tx 203000
+  tx -
+  count STALE_SEQ=0
+  count PACKETS_IN=8 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case frag_reasm_due_continuation_best_effort
+  ref 1, 6.2: reassembly timer due, a fragment arrives at 3000: the slot is gone first; best effort: NO_SLOT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  rx 113007002820000102030405060708090A0B0C0D
+  tx -
+  clock 3000
+  rx 1130070E0E0F101112131415161718191A1B1C1D
+  count NO_SLOT=1
+  tx -
+  deadline -
+  count PACKETS_IN=6 PACKETS_OUT=4 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

@@ -1,5 +1,5 @@
 """Session vectors, part d: set_mtu and the cause MTU (spec 4.2, 8.7): a unit smaller than the packet size of a message in
-flight loses the session at the next "now"; the cases without a loss; a larger unit."""
+flight loses the session inside set_mtu itself (the step takes the time of the case); the cases without a loss; a larger unit."""
 
 import os
 import sys
@@ -35,8 +35,8 @@ def next_session(p, new_mtu, kind):
 
 
 def lost(v, name, ref, p, new_mtu, kind="publish", taken=None):
-    """Case: the message is in flight (taken: how many of its packets were taken, all by default), set_mtu to a size below its
-    packet size, then "now": the completion (UNAVAILABLE), SESSION_LOST (MTU), state HELLO, a new nonce, the next session."""
+    """Case: the message is in flight (taken: how many of its packets were taken, all by default), at 1000 set_mtu to a size
+    below its packet size: the completion (UNAVAILABLE), SESSION_LOST (MTU), state HELLO, a new nonce, the next session."""
     size = p.size()
     pk = pkts(p, size, 0, kind)
     assert len(pk) > 2 and all(len(x) <= size for x in pk)
@@ -45,13 +45,13 @@ def lost(v, name, ref, p, new_mtu, kind="publish", taken=None):
     assert q.size() < size
     v.case(name, ref, p,
            [L.nonce(L.NEW[0]), v.run(p, "open"), send(kind), [p.tx(x) for x in pk[:taken]], "tx -" if taken is None else [],
-            "set_mtu %d" % new_mtu, "now 1000", done, L.lost("MTU"), "state HELLO", again,
+            "now 1000", "set_mtu %d" % new_mtu, done, L.lost("MTU"), "state HELLO", again,
             count(SESSIONS_LOST=1, SESSIONS_OPENED=2)], io=True)
 
 
 def losses(v):
     """8.7, 4.2: every shape of a message in flight, and the boundary one byte below the packet size (unit or peer max_packet)."""
-    ref = "4.2, 8.7: set_mtu below the size in flight, MTU at next now: "
+    ref = "4.2, 8.7: set_mtu below the size in flight, MTU reported by set_mtu: "
     a = L.pa("mt40", mtu=40)
     lost(v, "session_lost_mtu_publish_all_taken", ref + "unit 40 to 30, all packets taken", a, 30)
     lost(v, "session_lost_mtu_publish_partly_taken", ref + "unit 40 to 30, one packet taken", a, 30, taken=1)
@@ -65,7 +65,7 @@ def losses(v):
 
 def no_loss(v):
     """4.2: a smaller unit that still holds the packet size of the message in flight (the peer's max_packet limits it), or with
-    nothing in flight: no loss at "now"; the message is retransmitted at its packet size."""
+    nothing in flight: no loss; the message is retransmitted at its packet size."""
     ref = "4.2: set_mtu smaller, no loss: "
     for name, p, new, text in (("100_peer_limited", L.pa("mtp", mtu=244, peer=dict(max_packet=40)), 100, "unit 100, size 40 (peer max_packet)"),
                                ("40_equal_to_size", L.pa("mtp", mtu=244, peer=dict(max_packet=40)), 40, "unit 40 = size 40"),
@@ -73,16 +73,16 @@ def no_loss(v):
                                 "CRC trailer: unit 44 is usable 40")):
         pk, nxt = pkts(p, 40), pkts(p, 40, 1)
         v.case("mtu_smaller_enough_" + name, ref + text, p,
-               [v.run(p, "open"), send("publish"), [p.tx(x) for x in pk], "tx -", "set_mtu %d" % new, "now 1000", "tx -",
+               [v.run(p, "open"), send("publish"), [p.tx(x) for x in pk], "tx -", "now 1000", "set_mtu %d" % new, "tx -",
                 "state OPEN", "now 2000", [p.tx(x) for x in pk], "tx -", p.rx(P.ack_final(1, 0, 0)), got_res(0, 0),
                 send("publish"), [p.tx(x) for x in nxt], "tx -", count(SESSIONS_LOST=0, RETRANSMITS=len(pk)), "state OPEN"], io=True)
     p = L.pa("mt40", mtu=40)
     v.case("mtu_smaller_nothing_in_flight", ref + "nothing in flight; next message cut for 20", p,
-           [v.run(p, "open"), "set_mtu 20", "now 1000", "tx -", "state OPEN", send("publish"),
+           [v.run(p, "open"), "now 1000", "set_mtu 20", "tx -", "state OPEN", send("publish"),
             [p.tx(x) for x in pkts(p, 20)], "tx -", count(SESSIONS_LOST=0), "state OPEN"], io=True)
     v.case("mtu_smaller_after_message_completed", ref + "message done; next one cut for 20", p,
            [v.run(p, "open"), send("publish"), [p.tx(x) for x in pkts(p, 40)], p.rx(P.ack_final(1, 0, 0)), got_res(0, 0),
-            "set_mtu 20", "now 1000", "tx -", "state OPEN", send("publish"), [p.tx(x) for x in pkts(p, 20, 1)], "tx -",
+            "now 1000", "set_mtu 20", "tx -", "state OPEN", send("publish"), [p.tx(x) for x in pkts(p, 20, 1)], "tx -",
             count(SESSIONS_LOST=0), "state OPEN"], io=True)
 
 
@@ -92,6 +92,6 @@ def larger(v):
     p = L.pa("mt40", mtu=40)
     pk = pkts(p, 40)
     v.case("mtu_larger_message_in_flight_keeps_size", "4.2: unit 80 with a message in flight: it keeps 40; the next uses 80", p,
-           [v.run(p, "open"), send("publish"), [p.tx(x) for x in pk], "tx -", "set_mtu 80", "now 1000", "tx -", "now 2000",
+           [v.run(p, "open"), send("publish"), [p.tx(x) for x in pk], "tx -", "now 1000", "set_mtu 80", "tx -", "now 2000",
             [p.tx(x) for x in pk], "tx -", p.rx(P.ack_final(1, 0, 0)), got_res(0, 0), send("publish"),
             [p.tx(x) for x in pkts(p, 80, 1)], "tx -", count(SESSIONS_LOST=0, RETRANSMITS=len(pk)), "state OPEN"], io=True)

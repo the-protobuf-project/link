@@ -6,7 +6,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_hs_lib as L  # noqa: E402
-from gen_hs_lib import P, count  # noqa: E402
+from gen_hs_lib import P, clock, count  # noqa: E402
 
 NAMES = P.tlv(1, bytes([3, 0]) + bytes.fromhex("7FBEBB14"))
 SCHEMA = P.tlv(2, bytes.fromhex("E5AFA9BC"))
@@ -85,6 +85,24 @@ def unacked(v, p, q):
            "before the sixth (12400)", n,
            steps + ["now 9999", "tx -", "now 10000", L.lost("SETUP_TIMEOUT"), "state HELLO", qn.tx(qn.hello_me(0, 0)),
                     "tx -", count(SESSIONS_LOST=1, RETRANSMITS=5)])
+
+
+def at_timeout(v):
+    """setup_timeout is due at 10000 and the peer's SETUP arrives at exactly that time (clock 10000, then rx): SETUP_TIMEOUT first
+    (a SETUP has no completion), then the SETUP is a DATA packet in state HELLO: NOT_ESTABLISHED, one HELLO (spec 1, 8.3, 8.6)."""
+    p = L.pa("a")
+    q = L.renew(p, L.NEW[0])
+    ref = "1, 8.3, 8.6: setup_timeout due and the peer's SETUP arrives at 10000: SETUP_TIMEOUT first; "
+    after = [L.lost("SETUP_TIMEOUT"), "state HELLO", q.tx(q.hello_me(0, 0)), "tx -", "deadline 10500"]
+    v.case("setup_timeout_and_peer_setup_same_time", ref + "mine acknowledged", p,
+           [L.nonce(L.NEW[0]), v.run(p, "estab"), p.rx(L.ACK), "now 9999", "tx -", clock(10000), L.setup_rx(p), after,
+            count(SESSIONS_LOST=1, SESSIONS_OPENED=0, NOT_ESTABLISHED=1, RETRANSMITS=0)])
+    steps = [L.nonce(L.NEW[0]), v.run(p, "estab")]
+    for t in (2000, 6000):
+        steps += ["now %d" % t, L.setup_tx(p)]
+    v.case("setup_timeout_and_peer_setup_same_time_unacked", ref + "mine sent at 2000, 6000", p,
+           steps + ["now 9999", "tx -", clock(10000), L.setup_rx(p), after,
+                    count(SESSIONS_LOST=1, SESSIONS_OPENED=0, NOT_ESTABLISHED=1, RETRANSMITS=2)])
 
 
 def resend(v):

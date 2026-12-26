@@ -25,9 +25,9 @@ def msg(kind, payload):
 
 
 def loss(v, name, ref, p, new_mtu, kind, payload, taken=None):
-    """Case: the message is made at the size of p (taken: how many of its packets are taken, all by default), set_mtu to
-    new_mtu, then "now": the completion (UNAVAILABLE; a best-effort message has none), SESSION_LOST (MTU), state HELLO, a new
-    nonce, and the next session sends the same message cut for new_mtu with seq 0."""
+    """Case: the message is made at the size of p (taken: how many of its packets are taken, all by default), at 1000 set_mtu
+    to new_mtu: the completion (UNAVAILABLE; a best-effort message has none), SESSION_LOST (MTU), state HELLO, a new nonce,
+    and the next session sends the same message cut for new_mtu with seq 0."""
     send, cut = msg(kind, payload)
     q = L.renew(p, L.NEW[0])
     q.cfg = dict(p.cfg, mtu=new_mtu)
@@ -36,7 +36,7 @@ def loss(v, name, ref, p, new_mtu, kind, payload, taken=None):
     again = [q.tx(q.hello_me(0, 0)), "tx -", "deadline 1500", L.reopen(q), send, [q.tx(x) for x in cut(q.size())], "tx -"]
     v.case(name, ref, p,
            [L.nonce(L.NEW[0]), v.run(p, "open"), send, [p.tx(x) for x in cut(p.size())[:taken]],
-            "tx -" if taken is None else [], "set_mtu %d" % new_mtu, "now 1000", done, L.lost("MTU"), "state HELLO", again,
+            "tx -" if taken is None else [], "now 1000", "set_mtu %d" % new_mtu, done, L.lost("MTU"), "state HELLO", again,
             count(SESSIONS_LOST=1, SESSIONS_OPENED=2)], io=True)
 
 
@@ -64,5 +64,5 @@ def best_effort(v):
     loss(v, "session_lost_mtu_best_effort_unit_20", ref + "two taken, unit 20", a, 20, "be", PAY, taken=2)
     send, cut = msg("be", PAY)
     v.case("mtu_smaller_best_effort_last_packet_taken", ref + "all taken: not in flight, unit 30, no loss", a,
-           [v.run(a, "open"), send, [a.tx(x) for x in cut(40)], "tx -", "set_mtu 30", "now 1000", "tx -", "state OPEN", send,
+           [v.run(a, "open"), send, [a.tx(x) for x in cut(40)], "tx -", "now 1000", "set_mtu 30", "tx -", "state OPEN", send,
             [a.tx(x) for x in cut(30, 1)], "tx -", count(SESSIONS_LOST=0), "state OPEN"], io=True)

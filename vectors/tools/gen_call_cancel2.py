@@ -1,8 +1,9 @@
 """Two calls on one channel (spec 6.6, 6.7, 7.4): X waits for its CANCEL while Y holds the channel's in-flight position."""
 
 import lk_pkt as P
-from gen_call_lib import PL, ack, caller, cnl, handshake, req
-from lk_out import call, got_res, publish
+from gen_call_caller import inflight as request_taken
+from gen_call_lib import PL, ack, caller, cnl, handshake, rep, req
+from lk_out import call, clock, got_res, publish
 
 XDL, YDL = 60, 100   # X issued at 0 (expires at 60), Y issued at 10 (expires at 110, before its BUSY resend at 120)
 BUSY_Y = ack(1, 1)   # Y's REQUEST (seq 1) is refused BUSY by the callee
@@ -52,3 +53,18 @@ def inflight(v):
     v.case("calls_two_x_cancel_waits_y_expired_busy_arrives_later", ref + "expires at 110, its BUSY ACK comes at 120", a,
            [start(v, a), "now 60", got_res(1, 4), "tx -", "now 110", got_res(2, 4), "tx -", "now 120", a.rx(BUSY_Y),
             a.tx(cnl(2, 1)), finish(a, 300)])
+
+
+def reply_at_deadline(v):
+    """The deadline of a call is due at 1000 and its REPLY arrives at exactly 1000 (clock 1000, then rx): the deadline first
+    (DEADLINE_EXCEEDED, the call is Cancelling), then the REPLY is dropped and answered OK (spec 1, 7.4, 14.4); the ACK goes
+    before the CANCEL (5.5)."""
+    a = caller()
+    ref = "1, 7.4, 14.4: deadline due and the REPLY arrives at 1000: DEADLINE_EXCEEDED first; "
+    exp = got_res(1, 4)
+    v.case("deadline_and_reply_same_time_waiting", ref + "REQUEST acknowledged", a,
+           [request_taken(v, a, 1000), a.rx(ack()), "now 999", "tx -", clock(1000), a.rx(rep()[0]), exp, "count CALLS_EXPIRED=1",
+            a.tx(ack()), a.tx(cnl()), "tx -", a.rx(ack(0, 1)), "tx -", "state OPEN"])
+    v.case("deadline_and_reply_same_time_issued", ref + "REQUEST not acknowledged", a,
+           [request_taken(v, a, 1000), "now 999", "tx -", clock(1000), a.rx(rep()[0]), exp, "count CALLS_EXPIRED=1", a.tx(ack()),
+            "tx -", "now 1100", a.rx(ack()), a.tx(cnl()), "tx -", a.rx(ack(0, 1)), "tx -", "state OPEN"])

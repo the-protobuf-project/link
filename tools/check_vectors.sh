@@ -17,6 +17,13 @@ function err(m) { printf "%s:%d: %s\n", FILENAME, FNR, m > "/dev/stderr"; bad = 
 function isnum(s) { return s ~ /^[0-9]+$/ }
 function ishex(s) { return s == "-" || (s ~ /^[0-9A-F]+$/ && length(s) % 2 == 0) }
 function ish8(s) { return s ~ /^[0-9A-F]+$/ && length(s) == 8 }
+function ge(a, b) { a = a ""; b = b ""; sub(/^0+/, "", a); sub(/^0+/, "", b); return length(a) != length(b) ? length(a) > length(b) : a >= b }
+function when(   t) {   # now MS and clock MS: a u64, never less than the time of the case so far
+  t = T[2]
+  if (n != 2 || !isnum(t) || length(t) > 20) err(kw " MS (a u64)")
+  else if (!ge(t, tm)) err(kw " " t " is less than the time of the case: " tm)
+  else tm = t
+}
 function okval(t, v) {
   if (t == "n") return isnum(v)
   if (t == "b") return v == "0" || v == "1"
@@ -75,7 +82,8 @@ function got(  k) {
   else err("got message|request|result|event")
 }
 function step(   i, p, v) {
-  if (kw == "now" || kw == "set_mtu") { if (n != 2 || !isnum(T[2])) err(kw " N") }
+  if (kw == "now" || kw == "clock") when()
+  else if (kw == "set_mtu") { if (n != 2 || !isnum(T[2])) err(kw " N") }
   else if (kw == "up" || kw == "nonce") { if (n != 2 || !ish8(T[2])) err(kw " NONCE (8 hex digits)") }
   else if (kw == "down") { if (n != 1) err("down takes nothing") }
   else if (kw == "rx" || kw == "tx") { if (n != 2 || !ishex(T[2])) err(kw " BYTES") }
@@ -113,7 +121,7 @@ FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
   if (kw == "case" || kw == "macro") {
     if (blk != "") err("blocks do not nest"); else if (n != 2 || T[2] !~ /^[a-z0-9_]+$/) err(kw " NAME (lower case, digits, _)")
     else if (T[2] in NAMES) err("name used twice: " T[2])
-    blk = kw; name = T[2]; NAMES[name] = 1; started = 0; fn = 0
+    blk = kw; name = T[2]; NAMES[name] = 1; started = 0; fn = 0; tm = "0"
     if (kw == "case") ncase++; else { nmac++; MAC[name] = 1 }
   } else if (kw == "end") { if (blk == "" || n != 1) err("misplaced end"); blk = "" }
   else if (blk == "") err("outside a block: " kw)

@@ -80,6 +80,11 @@ def count(**kw):
     return "count " + " ".join("%s=%d" % kv for kv in kw.items())
 
 
+def clock(ms):
+    """Step: the time of the case becomes ms without entering the core (no timer runs); the next entering step runs the due timers."""
+    return "clock %d" % ms
+
+
 def got_msg(ch, ident, ack, payload):
     """Step: the oldest callback is a delivered message."""
     return "got message ch=%d id=%d ack=%d payload=%s" % (ch, ident, ack, hx(payload))

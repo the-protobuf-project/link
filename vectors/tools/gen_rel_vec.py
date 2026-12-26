@@ -53,7 +53,7 @@ class NVec(Vec):
                                         "WOULD_BLOCK", "CALLS_EXPIRED"), 0), {}, 0
         for s in self.expand(steps):
             w = s.split(" ")
-            if w[0] == "now":
+            if w[0] in ("now", "clock"):
                 epoch += 1
             elif w[0] == "state":
                 state = w[1]

@@ -11,7 +11,7 @@ if HERE not in sys.path:
 OUT = os.path.dirname(HERE)
 
 import lk_pkt as P  # noqa: E402,F401
-from lk_out import Vec as _Vec, call, count, got_msg, got_res, publish  # noqa: E402,F401
+from lk_out import Vec as _Vec, call, clock, count, got_msg, got_res, publish  # noqa: E402,F401
 from lk_pair import Pair  # noqa: E402
 
 ACK = P.ack_final(0, 0, 0)

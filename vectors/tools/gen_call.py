@@ -23,6 +23,7 @@ GROUPS = [gen_call_caller.basic, gen_call_caller.errors, gen_call_caller.unknown
           gen_call_caller.resend, gen_call_caller.replied,
           gen_call_cancel.in_each_state, gen_call_cancel.queued_and_busywait, gen_call_cancel.cancelling_deadline,
           gen_call_cancel.deadlines, gen_call_cancel2.busywait, gen_call_cancel2.inflight,
+          gen_call_cancel2.reply_at_deadline,
           gen_call_cancel.blocking, gen_call_table.table_7_5, gen_call_table.ids_and_tables, gen_call_table.refusals,
           gen_call_callee.inside_and_later, gen_call_callee.handler_replies_then_refuses,
           gen_call_callee.lost_and_repeated, gen_call_callee.deadlines, gen_call_callee.cancels,
