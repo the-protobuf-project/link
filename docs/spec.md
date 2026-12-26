@@ -628,7 +628,7 @@ Grants, END, CANCEL and REPLY never need credit, so the protocol cannot wait on 
 
 Only the sender acts; the side that gave the refusal does nothing more. A side with W = 0 gives UNSUPPORTED to the kinds 4 to 8, so a sender that ignored W ends its call with UNIMPLEMENTED.
 
-**Cancel and deadline.** Cancel is section 7.4, with these additions. The messages of the call that are queued with no packet taken (at the caller: an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2). A stream message in flight ends by its final ACK of any status (a BUSY is not answered by a resend, because the call is cancelled), and then the CANCEL goes. At the callee a CANCEL frees the entry (CALL_CANCELLED, section 7.3); its RITEMs with no packet taken and its pending GRANT are dropped in the same way, and an RITEM in flight ends by its final ACK with no report. The deadline_ms of the REQUEST covers the whole call with its streams, at both ends, exactly as for a call without streams (section 7.4): at expiry the messages are dropped as for a cancel. The limit of 2097151 ms stays, because a larger value would need a 4-byte varint, which today's receivers answer MALFORMED. A longer job is several calls.
+**Cancel and deadline.** Cancel is section 7.4, with these additions. The messages of the call that are queued with no packet taken (at the caller: an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2). A stream message in flight ends by its final ACK of any status (a BUSY is not answered by a resend, because the call is cancelled), and then the CANCEL goes. A message of the call that waits for a BUSY resend is dropped too; it holds no seq. At the callee a CANCEL frees the entry (CALL_CANCELLED, section 7.3); its RITEMs with no packet taken or waiting for a BUSY resend and its pending GRANT are dropped in the same way, and an RITEM or GRANT in flight ends by its final ACK of any status with no report and no resend. The deadline_ms of the REQUEST covers the whole call with its streams, at both ends, exactly as for a call without streams (section 7.4): at expiry the messages are dropped as for a cancel. The limit of 2097151 ms stays, because a larger value would need a 4-byte varint, which today's receivers answer MALFORMED. A longer job is several calls.
 
 **REPLY.** The REPLY is the final status of the call, as before. When it arrives, the caller completes the call and drops its ITEM, END and RGRANT with no packet taken as on a cancel; when one of its messages has a packet in flight, the entry becomes Replied (section 7.4) until that message has its final ACK. A REPLY with status 0 and no payload ends a reply stream (the convention above); a REPLY with another status ends the call with that status, and the items that were delivered stay delivered. At the callee, once reply() was accepted the entry is REPLYING and the request stream is over for it (section 7.3).
 
@@ -1229,7 +1229,7 @@ Replied is not visible to the application: the call is complete (section 7.4, wh
 | CANCEL final ACK BUSY | n/a | n/a | n/a | resend by section 6.6 (as a new message, next seq); free when the 9th send is answered BUSY |
 | session lost | complete UNAVAILABLE; free | same | free | free |
 
-On cancel(), on a deadline expiry and on a REPLY, the messages of the call that are queued with no packet taken (an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2); an ITEM that waits for a BUSY resend is dropped (section 6.6). The CANCEL goes when section 7.4 says so.
+On cancel(), on a deadline expiry and on a REPLY, the messages of the call that are queued with no packet taken (an ITEM in its transmit slot, an END, a pending RGRANT) are dropped and their seq is given back (section 5.2); an ITEM, an END or an RGRANT that waits for a BUSY resend is dropped too (section 6.6; it holds no seq). The CANCEL goes when section 7.4 says so.
 
 ### 14.5 Callee side of a call
 
@@ -1254,9 +1254,9 @@ The diagram shows how a call is served; "done" is the end, not a state. A lost s
 | RITEM or GRANT final ACK OK | n/a | nothing more | n/a |
 | RITEM or GRANT final ACK BUSY | n/a | sent again as a new message (section 6.6; a GRANT is built again when taken); the 9th send answered BUSY: STREAM_FAILED (the call id, RESOURCE_EXHAUSTED) | n/a |
 | RITEM or GRANT final ACK other | n/a | STREAM_FAILED (the call id, the status of section 7.5); the entry stays Handling | n/a |
-| CANCEL received | n/a | tell the handler (CALL_CANCELLED, section 8.7); free; send no REPLY; drop the RITEMs and the GRANT with no packet taken (seq given back); answer OK | no effect; answer OK |
+| CANCEL received | n/a | tell the handler (CALL_CANCELLED, section 8.7); free; send no REPLY; drop the RITEMs and the GRANT with no packet taken (seq given back) or waiting for a BUSY resend; answer OK | no effect; answer OK |
 | copy of the REQUEST (d = 255) | repeat the final ACK; deliver nothing; count STALE_SEQ (section 5.2) | same | same |
-| deadline expiry | n/a (the deadline starts at delivery) | tell the handler (CALL_EXPIRED, section 8.7); free; drop the RITEMs and the GRANT with no packet taken; a later reply() fails locally with "no such call" | no effect (section 7.4) |
+| deadline expiry | n/a (the deadline starts at delivery) | tell the handler (CALL_EXPIRED, section 8.7); free; drop the RITEMs and the GRANT with no packet taken or waiting for a BUSY resend; a later reply() fails locally with "no such call" | no effect (section 7.4) |
 | REPLY final ACK OK or any other status but BUSY | n/a | n/a | free |
 | REPLY final ACK BUSY | n/a | n/a | sent again as a new message (section 6.6); free when the 9th send is answered BUSY |
 | session lost | free | free; no event of its own (section 8.7) | free |
