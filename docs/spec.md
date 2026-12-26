@@ -530,7 +530,7 @@ If reply() for the call was accepted before the handler returned, the handler's 
 
 A REQUEST can reach the handler of a side that is receive-ready and not yet OPEN (its own SETUP is not acknowledged yet, section 5.4 step 3). A reply() made then returns NOT_OPEN (section 6.7), the entry stays HANDLING and its deadline runs, and the application replies again after the event OPEN. Only the event OPEN, or the loss of the session with the cause SETUP_TIMEOUT, ends this wait; that it normally lasts about one retransmission of the SETUP is an estimate, not a bound.
 
-The results a handler may give are OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED. Any other result is answered MALFORMED and counted in HANDLER_BAD_RESULT and in REFUSED_MALFORMED (it is a refused message like any other, section 3.6). The same list holds for the delivery of an item or of an END.
+The results a handler may give are OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED. Any other result is answered MALFORMED and counted in HANDLER_BAD_RESULT and in REFUSED_MALFORMED (it is a refused message like any other, section 3.6). The same list holds for the delivery of an item. The END of a request stream is reported to the handler as the event REQUEST_END and is always answered OK.
 
 While a served call is REPLYING (a reply was accepted), an ITEM, END or RGRANT for it is dropped and answered OK (section 5.4 step 8). RITEMs that were accepted before the reply are sent before the REPLY: a channel sends one acknowledged message at a time, in the order of acceptance (section 6.1).
 
