@@ -17,6 +17,8 @@ import gen_sec_plain  # noqa: E402
 import gen_sec_refuse  # noqa: E402
 import gen_sec_replay  # noqa: E402
 import gen_sec_rx  # noqa: E402
+import gen_sec_size  # noqa: E402
+import gen_sec_tx  # noqa: E402
 import gen_sec_refuse2  # noqa: E402
 from gen_rel_vec import NVec  # noqa: E402
 
@@ -25,7 +27,9 @@ GROUPS = [gen_sec_layout.layout, gen_sec_refuse.refusals, gen_sec_refuse.order, 
           gen_sec_busy.retransmit, gen_sec_busy.busy, gen_sec_busy.setup_timeout,
           gen_sec_plain.not_keyed, gen_sec_plain.keyed, gen_sec_plain.repeats, gen_sec_plain.open_session,
           gen_sec_off.off_vs_required, gen_sec_off.required_vs_off, gen_sec_off.off_everywhere,
-          gen_sec_rx.state_checks, gen_sec_rx.length_and_tag, gen_sec_rx.inner, gen_sec_replay.window]
+          gen_sec_rx.state_checks, gen_sec_rx.length_and_tag, gen_sec_rx.inner, gen_sec_replay.window,
+          gen_sec_tx.counters, gen_sec_tx.again, gen_sec_tx.exhausted,
+          gen_sec_size.unit_41, gen_sec_size.app_messages, gen_sec_size.floor, gen_sec_size.mtu_change, gen_sec_size.busy_fragments]
 
 
 def build():
