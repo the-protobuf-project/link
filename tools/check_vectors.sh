@@ -67,9 +67,25 @@ function finish(   k) {
   printf "%s: %d cases, %d macros\n", file, ncase, nmac
   delete NAMES; delete MAC; delete RUNS
 }
+# --- security (vsec): the link keys security, key_id and keys are checked here and taken out of the link line ---
+function seclink(   i, j, p, k, v, m, a, b, c) {
+  m = 1
+  for (i = 2; i <= n; i++) {
+    p = index(T[i], "="); k = substr(T[i], 1, p - 1); v = substr(T[i], p + 1)
+    if (p == 0 || (k != "security" && k != "key_id" && k != "keys")) { T[++m] = T[i]; continue }
+    if (k == "security" && v != "off" && v != "required") err("security=off|required")
+    if (k == "key_id" && (!isnum(v) || v + 0 > 255)) err("key_id 0..255")
+    if (k == "keys") {
+      c = split(v, a, ",")
+      for (j = 1; j <= c; j++) if (split(a[j], b, ":") != 2 || !isnum(b[1]) || b[1] + 0 > 255 || length(b[2]) != 64 || b[2] !~ /^[0-9A-F]+$/) err("keys=ID:KEY,... (ID 0..255, KEY 64 hex digits)")
+    }
+  }
+  n = m
+}
 function header(  k) {
   if (kw == "ref") { if (n < 2) err("ref needs a text"); return }
   if (kw == "ignore") { if (n != 3 || T[2] != "event" || !(T[3] in EVT)) err("ignore event NAME"); return }
+  if (kw == "link") seclink()
   if (kw == "link") {
     if (fn) err("a function case has no link")
     kvs(2, "max_packet:n mtu:n channels:n max_message:n rx_slots:n tx_slots:n max_calls:n frag_window:n ack_timeout:n retries:n reassembly_timeout:n setup_timeout:n boundaries:b integrity:b ordered:b reliable:b names:n digests:d schema:h codecs:c stream_window:n", 1, 1)
@@ -110,11 +126,16 @@ function step(   i, p, v) {
   else if (kw == "crc") { kvs(2, "prefix:x packet:x", 0); if (n != 5 || T[4] != "->" || !ish8(T[5])) err("crc ... -> CRC (8 hex digits)") }
   else if (kw == "cobs_encode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !ishex(T[4])) err("cobs_encode BYTES -> BYTES") }
   else if (kw == "cobs_decode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !(ishex(T[4]) || T[4] == "ERROR")) err("cobs_decode BYTES -> BYTES|ERROR") }
+  # --- security (vsec): steps that only set something ---
+  else if (kw == "ephemeral") { if (n != 2 || length(T[2]) != 64 || T[2] !~ /^[0-9A-F]+$/) err("ephemeral KEY (64 hex digits)") }
+  else if (kw == "send_counter") { if (n != 2 || !ish8(T[2])) err("send_counter HEX8") }
   else err("unknown keyword " kw)
 }
 BEGIN {
   split("OK WOULD_BLOCK NOT_OPEN TOO_LARGE UNKNOWN_ID NO_CODEC INVALID_ARGUMENT NOT_FOUND BUSY NO_HANDLER UNSUPPORTED", a, " "); for (i in a) RES[a[i]] = 1
   split("OPEN ESTABLISHED_NOT_OPEN INCOMPATIBLE_VERSION SESSION_LOST NAMES_DIFFER SCHEMAS_DIFFER NO_COMMON_CODEC CAN_SEND CALL_CANCELLED CALL_EXPIRED REQUEST_END STREAM_FAILED", a, " "); for (i in a) EVT[a[i]] = 1
+  # --- security (vsec): events of a build with security ---
+  split("SECURITY_REFUSED SECURITY_DIFFERS", a, " "); for (i in a) EVT[a[i]] = 1
 }
 FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
 {
