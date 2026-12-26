@@ -281,3 +281,65 @@ sent, locally); -8 TOO_LARGE; -9 NO_CODEC.
 
 STREAM_FAILED is the one event line with four words ("event NAME ARG ARG2"); the other events keep their three. Like message and request, the lines come in the order the callbacks ran, before the
 rc line of the command that caused them.
+
+### 8.4 What the orchestrator does with it
+
+The orchestrator (link/tests/interop of runtime-cpp) has a **World**: two peers (any command line, so C or Kotlin, in any pairing), one seeded bad link per direction (the profiles of section 4, plus a "latency" profile with a delay of 1000 ms and nothing else), and one virtual clock. A command goes to a peer, the clock moves by `tick` and `advance`, the units of one peer go through its link to the other, and every line a peer prints is given to a Hook. There are two users of the World:
+
+- **Scripts** (section 8.5, scenarios): a script is a function that sends commands, waits for lines (`Until`, with a limit in virtual time) and checks them (`Expect`). A command that answers -1 is retried by `Retry` while the clock moves, because a send that waits for a position or for credit is not an error.
+- **The long run** (section 8.6): an application hook that starts calls, sends items as credit allows, consumes what arrives and checks every line.
+
+Both runs are lockstep, so a run is replayable from its seed, and `--trace FILE` writes every command, every unit and every line in order. The two runtimes are compared by that trace (section 8.7).
+
+Options (all lockstep only; they cannot be combined with `--udp`):
+
+| option | meaning |
+|---|---|
+| `--scenario NAME\|all` | run the scenario NAME, or all of them; each one runs with the caller on side A and then on side B |
+| `--streams` | the long run of section 8.6 |
+| `--items N` | at least N items in each direction per seed (default 10000) |
+| `--call-items N` | the mean number of items of one stream of one call (default 1000; 2..100000) |
+| `--stream-window A[,B]` | the stream window of the two peers (default 4,4); with one value both get it |
+| `--seeds N`, `--first-seed S`, `--profile P`, `--mtu N` | as in section 5 |
+
+### 8.5 The scenarios
+
+Each scenario runs twice (caller on A, caller on B). The "link" is the bad link: none (a link that delivers), or latency (1000 ms each way, so that a message stays in flight for a while).
+
+| scenario | windows | link | what it checks |
+|---|---|---|---|
+| unary | 4, 4 | none | a call with no stream still works with streaming on |
+| request-stream | 4, 4 | none | 5 items and the END at the caller: the callee gets items 1..5 in order, REQUEST_END, the reply ends the call |
+| reply-stream | 4, 4 | none | 5 RITEMs: the caller gets them in order, then the reply |
+| both-streams | 4, 4 | none | both at once |
+| slow-consumer-request | 4, 4 | none | the callee does not consume: the 5th item answers -1 and stays so for 20 s of virtual time; one consume gives no grant yet (the grant is built at ceil(W/2) = 2); the second one gives CAN_SEND; no call is refused BUSY |
+| slow-consumer-reply | 4, 4 | none | the same for the RITEMs, the caller being the slow side |
+| cancel-caller | 4, 4 | latency | cancel at the caller with an item in flight: the result is CANCELLED, the callee's items are a prefix 1..3 in order, and the call is gone at both sides (item, end, ritem and reply give -10) |
+| cancel-callee | 4, 4 | latency | the callee answers CANCELLED (status 1) with an item in flight: the caller's result is CANCELLED, nothing more is accepted |
+| deadline | 4, 4 | latency | a deadline of 2000 ms with the callee silent: the result of the caller is DEADLINE_EXCEEDED at the deadline, and the callee ends the served call (event CALL_EXPIRED) |
+| window-zero-caller | 0, 4 | none | a peer with window 0 against one with 4: item, end and ritem answer -13 UNSUPPORTED, nothing is sent (the packet counter of the link does not move), and a call without stream still completes |
+| window-zero-callee | 4, 0 | none | the same with the zero on the other side |
+
+### 8.6 The long run
+
+`interop --streams` runs, for each seed and profile, rounds of three calls at a time: a request stream with one reply, one request with a reply stream, and both streams. Channels 1..3 carry them, the calls have ids 32..34, and the caller side alternates from one round to the next. The items are generated from a serial number and a length (8 bytes of header, filler after), so a lost, repeated or moved item shows at once. A call has a deadline of 1,500,000 ms of virtual time.
+
+The run fails when:
+
+- an item arrives twice, out of order or with a wrong byte inside its call, or in a call that no peer started;
+- a call ends with a status other than OK, DEADLINE_EXCEEDED (4), RESOURCE_EXHAUSTED (8, the peer stayed BUSY) or UNAVAILABLE (14); UNAVAILABLE counts only when a LOST event of a session came before it;
+- a call ends OK before all its items were sent, delivered and replied;
+- a call is stuck (no result after its deadline and a margin), a round stays open too long, or the rounds run out before N items in each direction;
+- a command gives a code that it should not give (WOULD_BLOCK and NOT_OPEN are retried, anything else fails), or a line comes that no open call explains.
+
+The output has one row per seed and profile: the profile, the seed, the windows, the MTU, the items in each direction, the calls and how they ended, the sessions lost and opened, the units of the bad link and how many of them were dropped, repeated, reordered, delayed and corrupted, the virtual time and the wall time. A failing row is followed by a "replay" line to run the same case again.
+
+A call that ends UNAVAILABLE is not a failure but it is not an item count either: the items that arrived before it count, and a call is only complete with OK. On a **harsh** link a long call does not live long, because a session is lost by RETRIES or PEER_RESTART about every 500 messages; so the harsh tests use `--call-items 60`.
+
+### 8.7 The tests, and the Kotlin peer
+
+The tests are in link/tests/interop/BUILD.bazel and stream_tests.bzl of runtime-cpp: for each pairing cc, ck, kc and kk (c = the C peer, k = the Kotlin peer, the first letter is side A): the scenarios (`stream_scenarios_*_test`), the long runs mild (window 4,4), reorder-heavy (windows 1,15) and harsh (windows 15,2, calls of 60 items), and for the three pairings with a Kotlin peer the equality tests (`stream_equal_*_test`): the same run with the Kotlin peer on one side or both must write the same trace as two C peers, byte for byte. `stream_fault_dup_delivery_test` has the C peers deliver every item twice and expects the run to fail.
+
+The tests of a pairing with a k run `run_cross.sh`. The Kotlin peer is a program of the other repository, so it must be built there before: `cd runtime-kotlin && bazelisk build //link/tests/interop:peer_deploy.jar --repo_env=ANDROID_HOME=...`. The script finds the jar at `TPP_KOTLIN_PEER_JAR`, or at ../runtime-kotlin/bazel-bin/link/tests/interop/peer_deploy.jar next to the repository, and java at `TPP_JAVA`, `JAVA_HOME`, or on the path. When the jar or java is missing the test **fails** and prints the command to build it; only with `TPP_INTEROP_KOTLIN=skip` in the test environment does it print SKIPPED and pass, and that run proves nothing about the Kotlin peer. The test log names both peers in its first line (`peers: A=k B=c (c = C peer ..., k = Kotlin peer ...peer_deploy.jar)`) and the header of the orchestrator prints the two command lines.
+
+The Kotlin side of the peer (runtime-kotlin/link/tests/interop) has the same commands, and its own tests (StreamTest in the peer test suite) run one pair of Kotlin peers through the grammar of this section, with no bad link.
