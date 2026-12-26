@@ -162,6 +162,8 @@ fn resolve_maps(r: &mut Request) {
     for f in r.messages.iter_mut().flat_map(|m| m.fields.iter_mut()) {
         if let (true, Some((k, v, t))) = (f.card == "repeated" && f.ty == "message", entries.get(&f.type_name)) {
             (f.card, f.map_key, f.ty, f.type_name) = ("map", k.clone(), v.clone(), t.clone());
+            // A message_encoding feature of the file or message does not reach a map: its values always have a length prefix.
+            f.delimited = false;
         }
     }
 }

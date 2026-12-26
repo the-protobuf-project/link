@@ -1,0 +1,10 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.lamp.v1.Lamp.PushFrame
+    input: acme.lamp.v1.PushFrameRequest
+    output: acme.lamp.v1.PushFrameResponse
+    hash: 3515eb46
+    digest: 129f0e3a

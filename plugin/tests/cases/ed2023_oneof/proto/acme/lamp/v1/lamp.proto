@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package acme.lamp.v1;
+
+import "acme/lamp/v1/frame.proto";
+import "google/api/annotations.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "LampProto";
+option java_package = "com.acme.lamp.v1";
+
+// A lamp on a device.
+service Lamp {
+  // Pushes one frame to the lamp.
+  rpc PushFrame(PushFrameRequest) returns (PushFrameResponse) {
+    option (google.api.http) = {
+      post: "/v1/lamps:pushFrame"
+      body: "*"
+    };
+  }
+}

@@ -1,0 +1,36 @@
+// A minimal copy of google/api/field_behavior.proto for the tests: the enum with the real numbers and the extension 1052.
+// Not the real schema.
+syntax = "proto3";
+package google.api;
+import "google/protobuf/descriptor.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "FieldBehaviorProto";
+option java_package = "com.google.api";
+
+// How a field is used.
+enum FieldBehavior {
+  // Not specified.
+  FIELD_BEHAVIOR_UNSPECIFIED = 0;
+  // The field is optional.
+  OPTIONAL = 1;
+  // The field is required.
+  REQUIRED = 2;
+  // The field is set by the server only.
+  OUTPUT_ONLY = 3;
+  // The field is set by the client only.
+  INPUT_ONLY = 4;
+  // The field is set once and does not change.
+  IMMUTABLE = 5;
+  // The field is a set of unordered values.
+  UNORDERED_LIST = 6;
+  // The field is not used by a client.
+  NON_EMPTY_DEFAULT = 7;
+  // The field identifies the resource.
+  IDENTIFIER = 8;
+}
+
+extend google.protobuf.FieldOptions {
+  // The behaviors of a field.
+  repeated FieldBehavior field_behavior = 1052;
+}

@@ -1,0 +1,1 @@
+--link_out: acme/lamp/v1/frame.proto: acme.lamp.v1.PushFrameRequest.text: string has no bound; add (buf.validate.field).string.max_len

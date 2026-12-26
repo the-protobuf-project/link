@@ -1,0 +1,39 @@
+// A minimal copy of google/api/annotations.proto for the tests: HttpRule with the members the lint rules and the tests use.
+// The extension number equals the real file (72295728). Not the real schema.
+syntax = "proto3";
+package google.api;
+import "google/protobuf/descriptor.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AnnotationsProto";
+option java_package = "com.google.api";
+
+// The HTTP mapping of a method.
+message HttpRule {
+  // The resource the rule applies to.
+  string selector = 1;
+  // One of the verbs.
+  oneof pattern {
+    // The path for GET.
+    string get = 2;
+    // The path for PUT.
+    string put = 3;
+    // The path for POST.
+    string post = 4;
+    // The path for DELETE.
+    string delete = 5;
+    // The path for PATCH.
+    string patch = 6;
+  }
+  // The field that holds the request body, or "*".
+  string body = 7;
+  // The field that holds the response body.
+  string response_body = 12;
+  // More rules for the same method.
+  repeated HttpRule additional_bindings = 11;
+}
+
+extend google.protobuf.MethodOptions {
+  // See HttpRule.
+  HttpRule http = 72295728;
+}

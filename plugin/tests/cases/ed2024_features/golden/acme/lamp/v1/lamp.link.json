@@ -1,0 +1,54 @@
+{
+  "channels_needed": 3,
+  "digests": [
+      "00000000",
+      "129f0e3a"
+  ],
+  "entries": [
+    {
+      "digest": "129f0e3a",
+      "hash": "3515eb46",
+      "id": 32,
+      "input": "acme.lamp.v1.PushFrameRequest",
+      "kind": "call",
+      "name": "acme.lamp.v1.Lamp.PushFrame",
+      "output": "acme.lamp.v1.PushFrameResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 1024,
+  "schema_digest": {"hex": "39a93091", "u32": 2435885369},
+  "services": [
+    {
+      "c_prefix": "lamp_link",
+      "cpp_namespace": "acme::lamp::v1::link",
+      "doc": "A lamp on a device.",
+      "file": "acme/lamp/v1/lamp.proto",
+      "full_name": "acme.lamp.v1.Lamp",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Pushes one frame to the lamp.",
+          "full_name": "acme.lamp.v1.Lamp.PushFrame",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "acme/lamp/v1/frame.proto", "fixed": false, "full_name": "acme.lamp.v1.PushFrameRequest", "max_size": 14},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "push_frame",
+          "output": {"file": "acme/lamp/v1/frame.proto", "fixed": false, "full_name": "acme.lamp.v1.PushFrameResponse", "max_size": 2},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "lamp",
+      "package": "acme.lamp.v1"
+    }
+  ]
+}

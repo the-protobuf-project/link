@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package acme.lamp.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "FrameProto";
+option java_package = "com.acme.lamp.v1";
+
+// A request to push one frame.
+message PushFrameRequest {
+  // Implicit presence.
+  int32 level = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Explicit presence.
+  optional int32 shade = 2 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Numbers written one tag each.
+  repeated int32 spread = 3 [packed = false, (google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 3];
+  // Numbers written packed.
+  repeated int32 packed = 4 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 3];
+}
+// The answer to a pushed frame.
+message PushFrameResponse {
+  // The level now shown.
+  int32 level = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}

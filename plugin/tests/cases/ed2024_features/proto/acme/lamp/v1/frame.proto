@@ -1,0 +1,45 @@
+edition = "2024";
+
+package acme.lamp.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+
+option features.field_presence = IMPLICIT;
+option java_outer_classname = "FrameProto";
+option java_package = "com.acme.lamp.v1";
+
+// A small payload.
+message Inner {
+  // A value.
+  int32 value = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// A request to push one frame.
+message PushFrameRequest {
+  // Implicit, from the file.
+  int32 level = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Explicit, set on the field.
+  int32 shade = 2 [features.field_presence = EXPLICIT, (google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // A closed enum needs explicit presence.
+  Mode mode = 3 [features.field_presence = EXPLICIT, (google.api.field_behavior) = REQUIRED];
+  // Group encoding, set on the field.
+  Inner inner = 4 [features.message_encoding = DELIMITED, (google.api.field_behavior) = REQUIRED];
+  // A length prefix, the default.
+  Inner plain = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The answer to a pushed frame.
+message PushFrameResponse {
+  // The level now shown.
+  int32 level = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// A closed enum, set on the enum.
+enum Mode {
+  option features.enum_type = CLOSED;
+  // Not set.
+  MODE_UNSPECIFIED = 0;
+  // Steady.
+  MODE_STEADY = 1;
+}

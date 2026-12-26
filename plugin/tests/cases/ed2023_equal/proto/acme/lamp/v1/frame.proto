@@ -1,0 +1,46 @@
+edition = "2023";
+
+package acme.lamp.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/descriptor.proto";
+
+option features.field_presence = IMPLICIT;
+option java_multiple_files = true;
+option java_outer_classname = "FrameProto";
+option java_package = "com.acme.lamp.v1";
+
+// A request to push one frame.
+message PushFrameRequest {
+  // Implicit presence, from the file.
+  int32 level = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Explicit presence.
+  int32 shade = 2 [features.field_presence = EXPLICIT, (google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Numbers written one tag each.
+  repeated int32 spread = 3 [features.repeated_field_encoding = EXPANDED, (google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 3];
+  // Numbers written packed.
+  repeated int32 packed = 4 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 3];
+}
+
+// The answer to a pushed frame.
+message PushFrameResponse {
+  // The level now shown.
+  int32 level = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// Link test feature: it does nothing. It makes this file one that defines an edition feature, which the lint rule
+// core::0191::proto-version does not ask to be proto3.
+message LampFeatures {
+  // Not used.
+  bool mirrored = 1 [
+    targets = TARGET_TYPE_FIELD,
+    feature_support = {edition_introduced: EDITION_2023},
+    edition_defaults = {edition: EDITION_LEGACY, value: "false"}
+  ];
+}
+
+extend google.protobuf.FeatureSet {
+  // Not used.
+  LampFeatures lamp = 9990;
+}

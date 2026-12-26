@@ -1,0 +1,45 @@
+edition = "2024";
+
+package acme.lamp.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+
+option java_outer_classname = "FrameProto";
+option java_package = "com.acme.lamp.v1";
+
+// A message only this file can use.
+local message Detail {
+  // A value.
+  int32 value = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// A message other files can use: top level is exported by default.
+message Inner {
+  // A value.
+  int32 value = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// A request to push one frame.
+message PushFrameRequest {
+  // A local message, as a field.
+  Detail detail = 1 [(google.api.field_behavior) = REQUIRED];
+  // A local enum, as a field.
+  Tone tone = 2 [(google.api.field_behavior) = REQUIRED];
+  // An exported message, as a field.
+  Inner inner = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The answer to a pushed frame.
+message PushFrameResponse {
+  // The level now shown.
+  int32 level = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 100}];
+}
+
+// A local enum.
+local enum Tone {
+  // Not set.
+  TONE_UNSPECIFIED = 0;
+  // Low.
+  TONE_LOW = 1;
+}
