@@ -31,7 +31,7 @@ GROUPS = [gen_sec_layout.layout, gen_sec_refuse.refusals, gen_sec_refuse.order, 
           gen_sec_off.off_vs_required, gen_sec_off.required_vs_off, gen_sec_off.off_everywhere,
           gen_sec_rx.state_checks, gen_sec_rx.length_and_tag, gen_sec_rx.inner, gen_sec_replay.window,
           gen_sec_tx.counters, gen_sec_tx.again, gen_sec_tx.exhausted,
-          gen_sec_size.unit_41, gen_sec_size.app_messages, gen_sec_size.floor, gen_sec_size.mtu_change, gen_sec_size.busy_fragments,
+          gen_sec_size.unit_41, gen_sec_size.app_messages, gen_sec_size.floor, gen_sec_size.own_key, gen_sec_size.mtu_change, gen_sec_size.busy_fragments,
           gen_sec_bind.crc_binding, gen_sec_bind.stream_binding,
           gen_sec_app.x1, gen_sec_app.x2, gen_sec_app.ping_close]
 

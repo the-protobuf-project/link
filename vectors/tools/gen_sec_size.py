@@ -37,13 +37,13 @@ def app_messages(v):
                [go(v, p, "open"), rx, got, g.tx(ack(0, 0, 3)), "tx -", noprot(), "state OPEN"])
 
 
-def floor_case(v, p, name, ref):
-    """A case for a required link p below the unit floor of 41: no SECURE message sent, one answered TOO_LARGE, one event."""
+def floor_case(v, p, name, ref, status=2):
+    """A case for a required link p that does not start (unit floor, own key): no SECURE message sent, one event with status."""
     me, pr = p.nonce, p.pr["nonce"]
     if p.second:
-        est = [p.rx(p.hello_pr(1, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
+        est = [p.rx(p.hello_pr(1, me)), got_ref(status), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
     else:
-        est = [p.rx(p.hello_pr(0, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
+        est = [p.rx(p.hello_pr(0, me)), got_ref(status), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
     extra = [] if p.init else [p.rx(secure(0, p.run().payload(1))), p.tx(ack(2, 0)), count(REFUSED_TOO_LARGE=1)]
     v.case(name, ref, p, [go(v, p, "hello"), est, extra, "tx -", "now 10000", "tx -", "state ESTABLISHED", noprot()])
 
@@ -56,6 +56,15 @@ def floor(v):
         p = make("fl%d" % i, **kw)
         floor_case(v, p, "floor_%s_%s_%s" % (text.replace(" ", "_"), "initiator" if p.init else "responder", p.role.lower()),
                    "10.3: " + text + ": no SECURE message sent; one is answered TOO_LARGE; one event")
+
+
+def own_key(v):
+    """An initiator with no key for its own key_id does not start (10.3 own key): UNKNOWN_ID; below the floor too: TOO_LARGE."""
+    p = lb("nk", key_id=2)
+    floor_case(v, p, "initiator_without_key_for_its_key_id_does_not_start", "10.3, 8.6: no key for key_id 2: no SECURE message, no SETUP, UNKNOWN_ID once", 3)
+    p = lb("nk2", key_id=2, mtu=40)
+    floor_case(v, p, "initiator_without_key_and_below_the_floor_reports_the_floor", "10.3: no key for key_id 2 and unit 40: "
+               "the unit floor is the one reported (TOO_LARGE)")
 
 
 def mtu_change(v):
