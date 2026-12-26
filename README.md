@@ -69,10 +69,13 @@ has every option and the kiln command.
   learns the final status.
 - **Best-effort messages** arrive once or not at all.
 - **Calls** have a deadline, one reply and a status code, and can be cancelled.
+- **Streaming calls** (spec 7.7) work in the C core, the C++ layer and the Kotlin runtime, tested
+  with the shared vectors and against each other (docs/interop.md section 8). The generator does
+  not generate streaming methods yet.
 - **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
-  optional protected session (pre-shared key, Noise NNpsk0, section 10) and streaming calls (7.7);
-  no runtime has either, and the security design needs an independent review before a product
-  relies on it. Without it, use a transport that has security.
+  optional protected session (pre-shared key, Noise NNpsk0, section 10); no runtime has it, and
+  the design needs an independent review before a product relies on it. Without it, use a
+  transport that has security.
 
 ## Check it
 
