@@ -61,10 +61,32 @@ def queued_and_busywait(v):
     busy = [inflight(v, b, 80), b.rx(ack(1, 0))]
     v.case("cancel_while_busy_resend_waits", "14.4: cancel while the REQUEST waits for a BUSY resend: freed, nothing sent",
            b, busy + ["now 50", "cancel call=1 -> OK", GOT_CANCELLED, "now 100", "tx -", "now 5000", "tx -",
-                      call(2, 33, 5000, PL, "OK call=2")])
+                      call(2, 33, 5000, PL, "OK call=2"), b.tx(req(seq=1, call=2)[0]), "state OPEN"])
     v.case("deadline_while_busy_resend_waits", "14.4: deadline (80 ms) before the BUSY resend (100 ms): freed, nothing sent",
            b, busy + ["now 79", "tx -", "now 80", GOT_EXPIRED, "count CALLS_EXPIRED=1", "now 100", "tx -", "now 5000", "tx -",
-                      call(2, 33, 5000, PL, "OK call=2")])
+                      call(2, 33, 5000, PL, "OK call=2"), b.tx(req(seq=1, call=2)[0]), "state OPEN"])
+    nxt = [publish(2, 32, 1, b"\x06"), b.tx(P.data(2, P.PUBLISH, 1, P.h_publish(32) + b"\x06", True)), "state OPEN"]
+    v.case("cancel_while_busy_resend_waits_next_seq", "6.6, 7.4: the BUSY consumed seq 0; dropping the REQUEST changes no "
+           "seq: the next message carries 1", b, busy + ["now 50", "cancel call=1 -> OK", GOT_CANCELLED, "now 100", "tx -", nxt])
+    v.case("deadline_while_busy_resend_waits_next_seq", "6.6, 7.4: the same after the deadline: the next message carries 1",
+           b, busy + ["now 80", GOT_EXPIRED, "count CALLS_EXPIRED=1", "now 100", "tx -", nxt])
+
+
+def cancelling_deadline(v):
+    """3.6, 7.4: the deadline of a call that the application already cancelled (Cancelling) does nothing: no completion,
+    no second CANCEL, no CALLS_EXPIRED."""
+    a, ref = caller(), "3.6, 7.4: deadline of a Cancelling call: nothing, not counted: "
+    v.case("deadline_in_cancelling_after_cancel_taken", ref + "CANCEL taken", a,
+           [inflight(v, a, 1000), a.rx(ack()), "now 300", "cancel call=1 -> OK", GOT_CANCELLED, a.tx(cnl()), "now 999", "tx -",
+            "now 1000", "tx -", "count CALLS_EXPIRED=0", "now 1100", a.rx(ack(0, 1)), "tx -", "count CALLS_EXPIRED=0",
+            "state OPEN"])
+    v.case("deadline_in_cancelling_cancel_waits", ref + "CANCEL waits for the REQUEST's ACK", a,
+           [inflight(v, a, 1000), "now 300", "cancel call=1 -> OK", GOT_CANCELLED, "now 1000", "tx -", "count CALLS_EXPIRED=0",
+            "now 1100", a.rx(ack()), a.tx(cnl()), "tx -", "count CALLS_EXPIRED=0", a.rx(ack(0, 1)), "tx -", "state OPEN"])
+    v.case("deadline_in_cancelling_still_blocks", ref + "the channel stays blocked", a,
+           [inflight(v, a, 1000), a.rx(ack()), "cancel call=1 -> OK", GOT_CANCELLED, a.tx(cnl()), "now 1000",
+            publish(2, 32, 1, b"\x01", "WOULD_BLOCK"), "count CALLS_EXPIRED=0", a.rx(ack(0, 1)), "got event CAN_SEND",
+            "state OPEN"])
 
 
 def deadlines(v):

@@ -7,27 +7,28 @@ the application calls, and states what must be observed. Everything is written i
 
 Every byte, callback, counter and state in the files comes from the spec text, by a script written from the spec
 (`vectors/tools/`, see "Regenerating"). No vector was taken from a runtime. Section numbers and line numbers are those of spec.md
-after the corrections of the sheets S1 to S9 and T1 to T19 (what they decided is stated in the sections they name; a case checks it).
+after the corrections of the sheets S1 to S9, T1 to T19 and E1 to E13 (sheet 8); what they decided is stated in the sections they
+name, and a case checks it.
 
 ## 1. Files
 
 | File | Cases | What it holds |
 |---|---|---|
-| `vectors/frame.linkvec` | 44 | Function cases (no link): the CRC check value and the CRC cases of spec 4.3, 15 and 16 (X1 serial, X5, the A=2,B=4 then A=3,B=5 case, the reflected X2 packet); every row of the COBS encoder table of 4.4, the X1 and X5 frames, more runs of 253 and 254 bytes; the decoder (inverse of every encoding, non-canonical input, the empty input, 257 bytes of 01) and its errors. |
+| `vectors/frame.linkvec` | 44 | Function cases (no link): the CRC check value and the CRC cases of spec 4.3, 15 and 16 (X1 serial, X5, the A=2,B=4 then A=3,B=5 case, the reflected X2 packet); every row of the COBS encoder table of 4.4, the X1 and X5 frames, more runs of 253 and 254 bytes; the decoder (inverse of every encoding, non-canonical input, the empty input, the frame 01, 257 bytes of 01) and its errors. |
 | `vectors/examples.linkvec` | 41 | X1 to X7 of section 16 as link cases, each side as the link under test where the example shows both: X1 (BLE send and receive, serial receive), X2 (caller, callee; the deadline field when the first packet is taken, a retransmission, a BUSY resend), X3 (A and B handshake, with the counters of a session), X4 (sender, receiver, the progress-ACK variant with a gap), X5 (framed HELLO received, and taken as the first frame after up with its extra 00), X6 (header arithmetic, the 1024-byte transfer at packet sizes 20, 244 and 1396, readings beside a transfer, CANCEL, PING, CLOSE), X7 (fragmented SETUP). |
-| `vectors/bad_input.linkvec` | 239 | At least one case for every drop reason of 3.6 (all 20) and every step of 3.5, in the state where it applies (the format check before the type check, HELLO and every other type against own max_packet, units shorter than 5 bytes in every state, stream frames of exactly Fmax and decodes longer than n); the refused statuses (counted as REFUSED_*, best effort too); handler results (7.3); ACKs that change nothing (6.3); SETUP errors and differences (8.5, 9); a received CLOSE. Each case checks the counter, that nothing is sent (`tx -`), and the state; most end with a probe that the sequence state is unchanged. |
-| `vectors/handshake.linkvec` | 57 | Section 8.1 to 8.4 and 15: the order of the HELLOs, the repeat schedule, the reply and stray rules, own nonce, the 100 ms limits at 99 and 100 ms, stale and restart HELLOs (a wrong ESTABLISHED that is not corrected), versions, sizes frozen at ESTABLISHED, `set_mtu`, the echo after a session loss. |
+| `vectors/bad_input.linkvec` | 270 | At least one case for every drop reason of 3.6 (all 20) and every step of 3.5, in the state where it applies (the format check before the type check, HELLO and every other type against own max_packet, units shorter than 5 bytes in every state, stream frames of exactly Fmax and decodes longer than n, the frame 01 and `PACKETS_IN` beside bad frames); the order inside the parse of 3.5 step 5 (reserved flags, fixed part, progress-ACK status nibble, each varint in turn, BAD_FRAGMENT; a varint of maximum length with the continuation bit set at the end of the packet is BAD_VARINT, one cut before it TRUNCATED); the refused statuses (counted as REFUSED_*, best effort too; an absent channel moves NO_CHANNEL only); handler results (7.3: MALFORMED is allowed; a result Link cannot use counts HANDLER_BAD_RESULT and REFUSED_MALFORMED); ACKs that change nothing (6.3); SETUP errors and differences (8.5, 9); a received CLOSE (a CLOSE above 64 bytes: REFUSED_TOO_LARGE). Each case checks the counter, that nothing is sent (`tx -`), and the state; most end with a probe that the sequence state is unchanged. |
+| `vectors/handshake.linkvec` | 60 | Section 8.1 to 8.4 and 15: the order of the HELLOs, the repeat schedule, the reply and stray rules (the first stray-caused HELLO of a state HELLO at once, then one per 100 ms), own nonce, the 100 ms limits at 99 and 100 ms, stale and restart HELLOs (a wrong ESTABLISHED that is not corrected), versions, sizes frozen at ESTABLISHED, `set_mtu`, the echo after a session loss. |
 | `vectors/setup.linkvec` | 42 | Sections 8.5, 8.6 and 9: SETUP and receive-ready, the agreement (names, schema, codecs; events in the order of 8.6), refused SETUPs, BUSY, setup_timeout (also with an unacknowledged SETUP), resends, fragmented SETUP, ids outside 32..31+m. |
-| `vectors/session.linkvec` | 69 | Sections 8.3, 8.5 and 8.7: a session lost by every cause with what is in flight (also a SETUP and a served call), retries, CLOSE received and sent, transport down and up, PING (timers, WOULD_BLOCK, CAN_SEND), a fresh session, the counters SESSIONS_OPENED, SESSIONS_LOST, PACKETS_IN, PACKETS_OUT, RETRANSMITS. |
-| `vectors/reliability.linkvec` | 87 | Sections 6.3 to 6.8: progress ACKs, retransmission, BUSY, backpressure, local rejections. |
-| `vectors/sequence.linkvec` | 42 | Sections 5.1 to 5.3: the two sequence spaces, d = 0/255/ahead/old, wrap, the best-effort window, ACK flags. |
+| `vectors/session.linkvec` | 71 | Sections 8.3, 8.5 and 8.7: a session lost by every cause with what is in flight (also a SETUP and a served call), retries, CLOSE received and sent, transport down and up, PING (timers, WOULD_BLOCK, CAN_SEND), a fresh session, the counters SESSIONS_OPENED, SESSIONS_LOST (LOCAL_CLOSE counted, in ESTABLISHED and OPEN, not in HELLO), PACKETS_IN, PACKETS_OUT, RETRANSMITS. |
+| `vectors/reliability.linkvec` | 96 | Sections 6.3 to 6.8: progress ACKs, retransmission, BUSY, backpressure, local rejections and their order (6.7: invalid argument, NOT_OPEN, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK; a rejected call sets no CAN_SEND flag). |
+| `vectors/sequence.linkvec` | 49 | Sections 5.1 to 5.3: the two sequence spaces, d = 0/255/ahead/old, wrap, the best-effort window, ACK flags, every refused status and the d = 255 copy of a refused message (STALE_SEQ only). |
 | `vectors/fragments.linkvec` | 36 | Sections 6.1 and 6.2: the sender cuts, the receiver reassembles. |
 | `vectors/scheduler.linkvec` | 20 | Sections 5.5 and X6: which packet is returned next, priorities. |
-| `vectors/calls.linkvec` | 110 | Sections 7.1 to 7.6, 14.4 and 14.5: calls as caller and callee. |
+| `vectors/calls.linkvec` | 117 | Sections 7.1 to 7.6, 14.4 and 14.5: calls as caller and callee (a REQUEST cancelled or expired while it waits for a BUSY resend changes no seq; the deadline of a Cancelling call does nothing; handlers that return MALFORMED). |
 | `vectors/crc_binding.linkvec` | 39 | Section 4.3 and 15 on a datagram binding with the CRC trailer. |
-| `vectors/stream.linkvec` | 32 | Section 4.4: the stream binding, the extra 00, chunks, resynchronisation, Fmax. |
+| `vectors/stream.linkvec` | 35 | Section 4.4: the stream binding, the extra 00, chunks, resynchronisation, Fmax, the frame 01, PACKETS_IN (a frame that fails COBS or is too long is not counted). |
 
-The case counts of the last seven rows are those of the files when this table was written; `tools/check_vectors.sh` prints the current ones.
+The case counts (920 cases in all) are those of the files after sheet 8; `tools/check_vectors.sh` prints the current ones.
 
 Case names are the prefix of what they test (`bad_varint_*`, `stale_seq_*`, `crc_*`, ...); the `ref` line of every case names the
 section of the spec that decides it.
@@ -95,17 +96,27 @@ the record must be empty.
 - `got result call=N status=N payload=BYTES` (call=0: an acknowledged publish or a ping; status: google.rpc.Code number)
 - `got event NAME [arg=VALUE]`. NAME: OPEN (arg: the agreed id count), ESTABLISHED_NOT_OPEN (arg: the status name, e.g.
   MALFORMED), INCOMPATIBLE_VERSION, SESSION_LOST (arg: RETRIES, CLOSE_RECEIVED, PEER_RESTART, SETUP_TIMEOUT or TRANSPORT_DOWN,
-  the causes of 8.7; there is none for LOCAL_CLOSE and none when the state was HELLO), NAMES_DIFFER, SCHEMAS_DIFFER,
+  the causes of 8.7; there is none for LOCAL_CLOSE, which is still counted in SESSIONS_LOST, and none when the state was HELLO), NAMES_DIFFER, SCHEMAS_DIFFER,
   NO_COMMON_CODEC (one event, no argument, 9.2), CAN_SEND (no argument, 6.7), CALL_CANCELLED (arg: call id), CALL_EXPIRED (arg:
   call id). The key of the argument is literally `arg`. Order (8.6, 8.7, 6.7): at the peer's SETUP NAMES_DIFFER, SCHEMAS_DIFFER,
   NO_COMMON_CODEC, then OPEN; at a session loss first the completions of what was in flight, then SESSION_LOST; a completion
   before CAN_SEND. A SETUP and a CLOSE have no completion.
 - `state CLOSED|HELLO|ESTABLISHED|OPEN`
-- `count NAME=N ...`: the local counter NAME has exactly this value. Counters start at 0 in every case. The 35 names of 3.6:
-  the 20 drop reasons, REFUSED_NOT_OPEN, REFUSED_UNKNOWN_ID, REFUSED_UNSUPPORTED, REFUSED_NO_HANDLER, REFUSED_MALFORMED,
-  REFUSED_TOO_LARGE, REFUSED_BUSY, HANDLER_BAD_RESULT, PACKETS_IN, PACKETS_OUT, RETRANSMITS, SESSIONS_OPENED, SESSIONS_LOST,
-  WOULD_BLOCK, CALLS_EXPIRED. A case that ends with PACKETS_IN and PACKETS_OUT has them from its own `rx` and `tx` steps:
-  every non-empty `rx` unit (datagram bindings) and every `tx` that returns bytes (retransmissions included).
+- `count NAME=N ...`: the local counter NAME has exactly this value. Counters start at 0 in every case; a session loss does not clear them (8.7 lists what it
+  clears). The 35 names of 3.6 (any of them may be written):
+  - the 20 drop reasons: BAD_FORMAT, BAD_TYPE, RESERVED_FLAG, TRUNCATED, BAD_VARINT, BAD_FRAGMENT, BAD_HELLO, CRC, COBS,
+    FRAME_TOO_LONG, EMPTY_FRAME, OVERSIZE, NOT_ESTABLISHED, STALE_SEQ, GAP, NO_SLOT, NO_CHANNEL, UNSOLICITED_ACK, BAD_ACK, PROTOCOL;
+  - the 7 refused counters: REFUSED_NOT_OPEN, REFUSED_UNKNOWN_ID, REFUSED_UNSUPPORTED, REFUSED_NO_HANDLER, REFUSED_MALFORMED,
+    REFUSED_TOO_LARGE, REFUSED_BUSY;
+  - HANDLER_BAD_RESULT (not a drop reason: a handler result that Link could not use, counted together with REFUSED_MALFORMED, 7.3);
+  - the 7 other local counters: PACKETS_IN, PACKETS_OUT, RETRANSMITS, SESSIONS_OPENED, SESSIONS_LOST, WOULD_BLOCK, CALLS_EXPIRED.
+
+  A case that ends with PACKETS_IN and PACKETS_OUT has them from its own `rx` and `tx` steps: PACKETS_OUT is every `tx` that
+  returns bytes (retransmissions included). PACKETS_IN is every non-empty `rx` unit on a datagram binding; on a stream binding it
+  is every frame that is handed to 3.5 (a CRC or OVERSIZE failure included), not an empty frame, a frame that fails COBS, a
+  frame longer than Fmax, or the frame `01` (3.5 step 1, 3.6). SESSIONS_LOST counts every loss of a session (also a LOCAL_CLOSE
+  from ESTABLISHED or OPEN, which reports no event; not the end of state HELLO). WOULD_BLOCK counts only the send calls whose
+  result is WOULD_BLOCK; CALLS_EXPIRED does not count the deadline of a call in Replied, REPLYING or Cancelling.
 - `deadline MS` or `deadline -`: the next time the link needs "time is now" (absolute), or none. Used only where a single
   timer of 6.5 runs (the HELLO repeat in state HELLO).
 
@@ -141,7 +152,8 @@ A function case is a `case` block with its `ref` and one line:
   `open_b_second` is the side that answers first (B in X3).
 - Stream (serial) cases: the first frame the link takes after `up`, and a frame taken 100 ms or more after the previous one,
   starts with the extra `00` in the same unit (`tx 00 FRAME`, spec 4.4); a frame taken less than 100 ms after the previous
-  one does not. A received `00` in front of a frame is an empty frame (EMPTY_FRAME, not counted in PACKETS_IN).
+  one does not. A received `00` in front of a frame is an empty frame, and so is the frame `01` (it decodes to zero bytes): EMPTY_FRAME, not counted in
+  PACKETS_IN.
 - Payload bytes of the large transfers are `i mod 256`; the packets are cut by the rule of 6.1 (fill every packet but the last).
 
 ## 5. Regenerating and checking
@@ -169,13 +181,14 @@ library only; every file is at most 200 lines and every function has a docstring
 | `lk_pkt` | `data`, `frag`, `split(ch, kind, seq, header, payload, size, ack)` (6.1), `ack_final`, `ack_progress`, `hello`, `h_publish`, `h_request`, `h_reply`, `h_cancel`, `tlv`, `setup_payload`, `trailer(sender, receiver, packet)`, `frame`; constants for statuses, kinds and opcodes |
 | `lk_pair` | `Pair(key, role, peer, **link keys)`: the link under test and its peer; `.link()` lines, `.tx(pkt, lead=False)` / `.rx(pkt, lead=False)` steps with CRC and framing applied (`lead`: the extra 00 of 4.4), `.hello_me`, `.hello_pr`, `.setup_packets`, `.size()`, `.hs(state, second)` handshake steps |
 | `lk_out` | `Vec(title, strict=False)` (strict: no case ignores an event) with `.run(pair, state)`, `.case(name, ref, pair, steps, ignore=None, io=False)` (io: end with PACKETS_IN and PACKETS_OUT counted from the steps), `.fn(name, ref, line)`, `.text()`; step builders `count`, `got_msg`, `got_res`, `publish`, `call` |
+| `lk_units` | `stream_units(chunks, max_packet, crc=True)`: the units a 4.4 stream receiver hands to 3.5 (empty frames, COBS errors and FRAME_TOO_LONG left out); `rx_count(steps, pair)`: PACKETS_IN of a list of steps (datagram: non-empty `rx`; stream: framed units) |
 | `gen_bad_lib` | `A` (default link), `Raw`, `pub`, `drop(...)`, `probe_ack`, `probe_be`, `probe_ping` |
 
 ## 6. Where this package departs from format.md or fills a silence
 
 - **Width.** A byte string of 32 bytes or more can make a line longer than 120 columns (the 254 and 255 byte COBS rows of 4.4,
   the 1024-byte transfers of X6, the 40-byte publish of X4). The files allow this for such lines and for nothing else
-  (`check_vectors.sh` enforces it); the format has no continuation line. 43 lines are affected in the files frame to session.
+  (`check_vectors.sh` enforces it); the format has no continuation line. 121 lines are affected, in every file but crc_binding, sequence and session.
 - **Function cases** sit in `case` ... `end` blocks; the format did not say.
 - **`got event ... arg=VALUE`**: the key is literally `arg`.
 - **Hand-written digests.** `digests` lists every d(k); the format cannot say "one constant digest for the whole table" (9.3).
@@ -185,25 +198,16 @@ library only; every file is at most 200 lines and every function has a docstring
 
 ## 7. What is still open
 
-These are things that spec.md (after the sheets S1 to S9 and T1 to T19) still does not decide, or that this format cannot say.
-No case checks them; each is listed with its place in spec.md (section, line).
+These are things that spec.md (after the sheets S1 to S9, T1 to T19 and E1 to E13) still does not decide, or that this format cannot
+say. No case checks them; each is listed with its place in spec.md (section, line). The open points of the earlier sheets about
+PACKETS_IN beside bad frames, HANDLER_BAD_RESULT with REFUSED_MALFORMED, the REFUSED counters of a d = 255 copy, the order of the
+local rejections of 6.7 and the counter of an oversize CLOSE are decided (3.5, 3.6, 5.2, 6.7, 8.5) and are checked now.
 
-- 3.6 line 123 (PACKETS_IN): "units handed to section 3.5 after deframing, dropped ones included, empty ones not" does not say
-  whether a frame that fails the framing itself (COBS, FRAME_TOO_LONG, which 3.5 step 1 also names) is such a unit. No vector checks
-  PACKETS_IN in a case with a bad frame.
-- 3.6 line 123 and 7.3 line 417 (HANDLER_BAD_RESULT): a message answered MALFORMED because the handler's result could not be used
-  is "counted as HANDLER_BAD_RESULT"; whether it is also counted REFUSED_MALFORMED (a refused message "under the name of the
-  status it is answered with") is not said. The cases check HANDLER_BAD_RESULT, the final ACK MALFORMED and the freed entry only.
-- 3.6 line 123 and 5.2 line 248: a copy (d = 255) that only gets the final ACK of a refused message repeated is counted STALE_SEQ;
-  whether it is also counted again under REFUSED_x is not said. The cases check STALE_SEQ only.
-- 6.7 line 371: a send call that breaks several of the local rules (NOT_OPEN, TOO_LARGE, UNKNOWN_ID, NO_CODEC, invalid argument,
-  WOULD_BLOCK) at once: which result. The list has no order, so no case combines two rules.
-- 8.5 line 526: a CLOSE above 64 bytes is dropped "(TOO_LARGE counter)"; the counters of 3.6 have REFUSED_TOO_LARGE and no
-  TOO_LARGE. The case `too_large_close_65` counts REFUSED_TOO_LARGE.
 - 8.7 lines 557 and 590: the SESSION_LOST events "of a flood of HELLOs may be coalesced": no rule says how many are delivered, so
-  no vector floods a session with HELLOs that reset it. With more than one item in flight at a loss the order of their
-  completions is "no specified order": every case has one item in flight.
+  no vector floods a session with HELLOs that reset it.
+- 8.7 line 555: with more than one item in flight at a loss the order of their completions is "no specified order": every case
+  has one item in flight.
 - 9.3 line 580 and 16 (X4, X6): digests are "opaque u32 numbers", but the 4-entry table of X4 and X6 needs d(4), which no example
   gives (section 4 above).
-- Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the codec of a direction (tx_codec, rx_codec of
-  9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.
+- Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads
+  the codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.

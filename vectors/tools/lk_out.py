@@ -1,5 +1,6 @@
 """Writer of linkvec text (Vec) and the step lines that cases use."""
 
+from lk_units import rx_count
 from lk_wire import hx
 
 
@@ -34,25 +35,21 @@ class Vec:
         with the counters PACKETS_IN and PACKETS_OUT (spec 3.6) computed from its rx and tx steps.
         """
         self._name(name)
+        assert len(ref) <= 114, "ref over 120 columns in " + name
         steps = list(flat(steps))
         if io:
-            steps.append(self.io_count(steps))
+            steps.append(self.io_count(steps, pair))
         lines = ["case " + name, "  ref " + ref]
         if pair is not None:
             lines += ["  " + x for x in pair.link()]
         lines += ["  ignore event " + e for e in (self.ignore if ignore is None else ignore)]
         self.cases.append(lines + ["  " + s for s in steps] + ["end"])
 
-    def io_count(self, steps):
-        """The step 'count PACKETS_IN=n PACKETS_OUT=m': non-empty rx units and tx packets, macros expanded."""
-        n_in = n_out = 0
-        for s in steps:
-            for t in (self.macros[s[4:]] if s.startswith("run ") else [s]):
-                w = t.split(" ")
-                if len(w) == 2 and w[1] != "-":
-                    n_in += w[0] == "rx"
-                    n_out += w[0] == "tx"
-        return "count PACKETS_IN=%d PACKETS_OUT=%d" % (n_in, n_out)
+    def io_count(self, steps, pair=None):
+        """The step 'count PACKETS_IN=n PACKETS_OUT=m': rx units handed to 3.5 (frames of a stream, 4.4) and tx packets."""
+        flat_steps = [t for s in steps for t in (self.macros[s[4:]] if s.startswith("run ") else [s])]
+        n_out = sum(1 for t in flat_steps if t.startswith("tx ") and t != "tx -")
+        return "count PACKETS_IN=%d PACKETS_OUT=%d" % (rx_count(flat_steps, pair), n_out)
 
     def fn(self, name, ref, line):
         """Add a function case (crc, cobs_encode or cobs_decode) of one line."""

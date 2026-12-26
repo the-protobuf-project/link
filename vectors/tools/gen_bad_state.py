@@ -23,8 +23,7 @@ def not_established(v):
     for t in (0, 99, 100, 199, 200):
         steps += ["now %d" % t] if t else []
         steps += [A.rx(pub(0, True))] + ([A.tx(A.hello_me(0, 0))] if t in (0, 100, 200) else []) + ["tx -"]
-    v.case("stray_hello_rate", "6.5, 8.2: stray HELLOs: one per 100 ms, 100 ms is allowed, 99 ms not; "
-           "schedule untouched", A,
+    v.case("stray_hello_rate", "6.5, 8.2: stray HELLOs: the first at once, then one per 100 ms (100 yes, 99 no)", A,
            steps + [count(NOT_ESTABLISHED=5), "deadline 500", "state HELLO"])
     steps = [v.run(A, "hello"), "deadline 500"]
     for t, nxt in ((500, 1500), (1500, 3500), (3500, 7500), (7500, 11500), (11500, 15500)):
@@ -32,7 +31,7 @@ def not_established(v):
     v.case("hello_repeat_schedule", "8.2: repeats after 500, 1000, 2000, 4000, 4000 ms from the moment taken", A, steps)
     v.case("closing_drops_everything", "8.5: after a local close only the CLOSE can be returned", A,
            [v.run(A, "open"), "close reason=0 -> OK", "state CLOSED", A.rx(pub(0, True)), count(NOT_ESTABLISHED=1),
-            A.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -", "state CLOSED"])
+            A.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -", count(SESSIONS_LOST=1), "state CLOSED"])
 
 
 def hello_rules(v):

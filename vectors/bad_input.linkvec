@@ -285,40 +285,70 @@ case empty_frame_stream_two
 end
 
 case cobs_error_cut
-  ref 4.4 decoder: fewer than c-1 bytes remain
+  ref 4.4 decoder: fewer than c-1 bytes remain; not handed to 3.5, not in PACKETS_IN (3.6)
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   rx 0200
-  count COBS=1
+  count COBS=1 PACKETS_IN=0
   tx -
   state CLOSED
 end
 
 case cobs_error_short_run
-  ref 4.4 decoder: fewer than c-1 bytes remain
+  ref 4.4 decoder: fewer than c-1 bytes remain; not handed to 3.5, not in PACKETS_IN (3.6)
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   rx 05112200
-  count COBS=1
+  count COBS=1 PACKETS_IN=0
   tx -
   state CLOSED
 end
 
 case cobs_error_short_ff
-  ref 4.4 decoder: fewer than c-1 bytes remain
+  ref 4.4 decoder: fewer than c-1 bytes remain; not handed to 3.5, not in PACKETS_IN (3.6)
   link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   rx FF010200
-  count COBS=1
+  count COBS=1 PACKETS_IN=0
+  tx -
+  state CLOSED
+end
+
+case empty_frame_cobs_01
+  ref 3.5 step 1, 4.4: the frame 01 decodes to zero bytes: an empty unit (EMPTY_FRAME, not COBS; not in PACKETS_IN)
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 0100
+  count EMPTY_FRAME=1 COBS=0 PACKETS_IN=0
+  tx -
+  state CLOSED
+end
+
+case empty_frame_cobs_01_and_00
+  ref 3.5 step 1, 4.4: 01 00, 00 and 01 00 are three empty units; none in PACKETS_IN
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 0100
+  rx 00
+  rx 0100
+  count EMPTY_FRAME=3 COBS=0 PACKETS_IN=0 NOT_ESTABLISHED=0
+  tx -
+  state CLOSED
+end
+
+case empty_frame_cobs_01_then_frame
+  ref 4.4: after the frame 01 the next frame is read: DATA in CLOSED is NOT_ESTABLISHED, counted once in PACKETS_IN
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  rx 0100
+  rx 03121007200168EA44B000
+  count EMPTY_FRAME=1 NOT_ESTABLISHED=1 COBS=0 PACKETS_IN=1
   tx -
   state CLOSED
 end
 
 case frame_too_long_resync
-  ref 4.4: Fmax is 25 for max_packet 20 with CRC; 26 bytes overflow, 00 resyncs
+  ref 4.4: Fmax is 25 for max_packet 20 with CRC; 26 bytes overflow (not in PACKETS_IN), 00 resyncs
   link max_packet=20 boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
   rx 111111111111111111111111111111111111111111111111111100
-  count FRAME_TOO_LONG=1
+  count FRAME_TOO_LONG=1 PACKETS_IN=0
   rx 19300102030405060708090A0B0C0D0E0F10111213AAAAAAAA00
-  count FRAME_TOO_LONG=1 BAD_TYPE=1
+  count FRAME_TOO_LONG=1 BAD_TYPE=1 PACKETS_IN=1
   tx -
   state CLOSED
 end
@@ -330,7 +360,7 @@ case frame_too_long_chunks
   rx 1111111111111111111111111111111111111111
   rx 11111111111111111111
   rx 00
-  count FRAME_TOO_LONG=1
+  count FRAME_TOO_LONG=1 PACKETS_IN=0
   tx -
   state CLOSED
 end
@@ -1089,6 +1119,314 @@ case bad_varint_progress_4_bytes
   tx -
 end
 
+case parse_order_reserved_before_truncated_data
+  ref 3.5 step 5 order: (1) before (2)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 14
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_reserved_before_truncated_ack
+  ref 3.5 step 5 order: (1) before (2)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 2210
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_reserved_before_truncated_offset
+  ref 3.5 step 5 order: (1) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 15100080
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_reserved_before_bad_varint
+  ref 3.5 step 5 order: (1) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1D10008000AA
+  count RESERVED_FLAG=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_reserved_progress_before_status
+  ref 3.5 step 5 order: (1) before (3)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 23110080
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_after_truncated
+  ref 3.5 step 5 order: (2) before (3)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 2111
+  count TRUNCATED=1 RESERVED_FLAG=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_after_truncated_f
+  ref 3.5 step 5 order: (2) before (3)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 211F
+  count TRUNCATED=1 RESERVED_FLAG=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_before_no_offset
+  ref 3.5 step 5 order: (3) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 211100
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_before_cut_offset
+  ref 3.5 step 5 order: (3) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 21110080
+  count RESERVED_FLAG=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_before_offset_0
+  ref 3.5 step 5 order: (3) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 21110000
+  count RESERVED_FLAG=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_progress_status_before_long_varint
+  ref 3.5 step 5 order: (3) before (4)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 211100808080
+  count RESERVED_FLAG=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_offset_nonminimal_before_total_len
+  ref 3.5 step 5 order: (4) in turn: offset first
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1110008000
+  count BAD_VARINT=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_varint_before_bad_fragment_total_0
+  ref 3.5 step 5 order: (4) before (5)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1110000000
+  count BAD_VARINT=1 BAD_FRAGMENT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case parse_order_varint_before_bad_fragment_offset
+  ref 3.5 step 5 order: (4) before (5)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1310008000
+  count BAD_VARINT=1 BAD_FRAGMENT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case final_ack_status_nibble_not_checked
+  ref 3.3, 3.5 step 5 (3): the status nibble matters for a progress ACK only
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 201F00
+  count UNSOLICITED_ACK=1 RESERVED_FLAG=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_offset_3_bytes_at_end
+  ref 3.5 step 5 (4): offset at its maximum of 3 bytes, continuation set, packet ends
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 111000808080
+  count BAD_VARINT=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_offset_3_bytes_ackreq_ff
+  ref 3.5 step 5 (4): same with FF FF FF
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 131000FFFFFF
+  count BAD_VARINT=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_total_len_3_bytes_at_end
+  ref 3.5 step 5 (4): total_len at 3 bytes, continuation set, packet ends
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 11100000808080
+  count BAD_VARINT=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_progress_offset_3_bytes_at_end
+  ref 3.5 step 5 (4): progress ACK offset at 3 bytes, continuation set
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 211000808080
+  count BAD_VARINT=1 TRUNCATED=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_offset_cut_at_2_bytes
+  ref 3.5 step 5 (4): offset cut at 2 of 3 bytes
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1110008080
+  count TRUNCATED=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_total_len_cut_at_2_bytes
+  ref 3.5 step 5 (4): total_len cut at 2 of 3 bytes
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 111000008080
+  count TRUNCATED=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
+case varint_progress_offset_cut_at_2_bytes
+  ref 3.5 step 5 (4): progress offset cut at 2 of 3 bytes
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 211000FFFF
+  count TRUNCATED=1 BAD_VARINT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
 case bad_fragment_empty_continuation_ack
   ref 3.2 rule 3: a continuation fragment carries a payload byte
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -1425,7 +1763,7 @@ case stray_hello_ack
 end
 
 case stray_hello_rate
-  ref 6.5, 8.2: stray HELLOs: one per 100 ms, 100 ms is allowed, 99 ms not; schedule untouched
+  ref 6.5, 8.2: stray HELLOs: the first at once, then one per 100 ms (100 yes, 99 no)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run hello_a
   rx 1210002001
@@ -1487,6 +1825,7 @@ case closing_drops_everything
   count NOT_ESTABLISHED=1
   tx 10020000
   tx -
+  count SESSIONS_LOST=1
   state CLOSED
 end
 
@@ -1864,11 +2203,13 @@ case protocol_before_state
 end
 
 case no_channel_be
-  ref 5.1: best-effort DATA on channel 9 (4 channels)
+  ref 5.1: best-effort DATA on channel 9 (4 channels); no REFUSED counter
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_a
   rx 1090002001
   count NO_CHANNEL=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx -
   state OPEN
   rx 1210002001
@@ -1878,11 +2219,13 @@ case no_channel_be
 end
 
 case no_channel_ack_packet
-  ref 5.1, 3.3: an ACK for channel 9 is dropped
+  ref 5.1, 3.3: an ACK for channel 9 is dropped; no REFUSED counter
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_a
   rx 209000
   count NO_CHANNEL=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx -
   state OPEN
   rx 1210002001
@@ -1892,15 +2235,19 @@ case no_channel_ack_packet
 end
 
 case no_channel_ackreq_answer
-  ref 5.1: acknowledged DATA on channel 9 is answered UNSUPPORTED, no seq consumed
+  ref 5.1: acknowledged DATA on channel 9: UNSUPPORTED sent, NO_CHANNEL only, no seq used
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_a
   rx 1290052001
   count NO_CHANNEL=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx 209405
   tx -
   rx 1290052001
   count NO_CHANNEL=2
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx 209405
   tx -
   state OPEN
@@ -1911,7 +2258,9 @@ case no_channel_checked_before_state
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run estab_a
   rx 1290052001
-  count NO_CHANNEL=1 REFUSED_NOT_OPEN=0
+  count NO_CHANNEL=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx 209405
   tx -
   state ESTABLISHED
@@ -1924,8 +2273,25 @@ case no_channel_one_global_answer
   rx 1290052001
   rx 1280062001
   count NO_CHANNEL=2
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx 208406
   tx -
+end
+
+case no_channel_copy_is_no_stale_seq
+  ref 5.1: no seq state for an absent channel: a repeat is not STALE_SEQ
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1290052001
+  tx 209405
+  rx 1290052001
+  tx 209405
+  count NO_CHANNEL=2 STALE_SEQ=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
 end
 
 case not_open_consumes_seq
@@ -1940,7 +2306,7 @@ case not_open_consumes_seq
   tx 200000
   rx 1210002001
   tx 201500
-  count STALE_SEQ=1
+  count STALE_SEQ=1 REFUSED_NOT_OPEN=1
   rx 1210012001
   got message ch=1 id=32 ack=1 payload=01
   tx 201001
@@ -2414,7 +2780,7 @@ case too_large_ping_fragment_total_65
 end
 
 case too_large_close_65
-  ref 8.5: a CLOSE above 64 bytes is dropped and counted TOO_LARGE
+  ref 8.5: a CLOSE above 64 bytes is dropped, counted REFUSED_TOO_LARGE
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_a
   rx 1002000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
@@ -2548,7 +2914,7 @@ case handler_bad_result_after_reply
   got request ch=2 id=33 call=1 deadline=5000 payload=01
   tx 202000
   tx 122200010000
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_BUSY=0 REFUSED_MALFORMED=0
   tx -
   state OPEN
 end
@@ -2609,7 +2975,7 @@ case busy_continuation_without_slot
   rx 13100005EEFF
   tx 201100
   tx -
-  count STALE_SEQ=1
+  count STALE_SEQ=1 REFUSED_BUSY=1
   state OPEN
 end
 
@@ -3243,7 +3609,7 @@ case frame_fmax_exact_in_chunks
   link schema=BCA9AFE5
   rx 19300102030405060708090A0B0C0D0E0F101112
   rx 13AAAAAAAA00
-  count FRAME_TOO_LONG=0 BAD_TYPE=1
+  count FRAME_TOO_LONG=0 BAD_TYPE=1 PACKETS_IN=1
   tx -
   state CLOSED
 end
@@ -3262,7 +3628,7 @@ case oversize_stream_decode_longer_than_n
   link max_packet=251 mtu=251 boundaries=0 integrity=0 reliable=0 names=3
   link digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   rx 010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101051B70A99100
-  count OVERSIZE=1 CRC=0 COBS=0 FRAME_TOO_LONG=0 NOT_ESTABLISHED=0
+  count OVERSIZE=1 CRC=0 COBS=0 FRAME_TOO_LONG=0 NOT_ESTABLISHED=0 PACKETS_IN=1
   tx -
   state CLOSED
 end
@@ -3275,7 +3641,7 @@ case handler_bad_result_too_large_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3293,7 +3659,7 @@ case handler_bad_result_not_open_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3311,7 +3677,7 @@ case handler_bad_result_invalid_argument_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3329,7 +3695,7 @@ case handler_bad_result_not_found_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3347,7 +3713,7 @@ case handler_bad_result_would_block_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3365,7 +3731,7 @@ case handler_bad_result_no_codec_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_message -> OK
   rx 1210012001
@@ -3376,13 +3742,13 @@ case handler_bad_result_no_codec_ack
 end
 
 case handler_bad_result_be
-  ref 7.3: a bad handler result, best effort: counted, nothing sent
+  ref 7.3, 3.6: a bad handler result, best effort: counted HANDLER_BAD_RESULT and REFUSED_MALFORMED, nothing sent
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_a
   on_message -> TOO_LARGE
   rx 1010002001
   got message ch=1 id=32 ack=0 payload=01
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   state OPEN
 end
@@ -3395,7 +3761,7 @@ case handler_bad_result_request
   rx 122100210100882701
   got request ch=2 id=33 call=1 deadline=5000 payload=01
   tx 202700
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
   tx -
   on_request -> OK
   rx 122101210100882701
@@ -3413,7 +3779,7 @@ case handler_unsupported_ack
   rx 1210002001
   got message ch=1 id=32 ack=1 payload=01
   tx 201400
-  count REFUSED_UNSUPPORTED=1 HANDLER_BAD_RESULT=0
+  count REFUSED_UNSUPPORTED=1 REFUSED_MALFORMED=0 HANDLER_BAD_RESULT=0
   tx -
   state OPEN
 end
@@ -3425,7 +3791,92 @@ case handler_unsupported_be
   on_message -> UNSUPPORTED
   rx 1010002001
   got message ch=1 id=32 ack=0 payload=01
-  count REFUSED_UNSUPPORTED=1 HANDLER_BAD_RESULT=0
+  count REFUSED_UNSUPPORTED=1 REFUSED_MALFORMED=0 HANDLER_BAD_RESULT=0
+  tx -
+  state OPEN
+end
+
+case handler_malformed_ack
+  ref 7.3, 3.6: the handler returns MALFORMED: final ACK 7, counted REFUSED_MALFORMED only
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> MALFORMED
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count REFUSED_MALFORMED=1 HANDLER_BAD_RESULT=0
+  tx -
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+  state OPEN
+end
+
+case handler_malformed_be
+  ref 7.3, 3.6: the handler returns MALFORMED: best effort: counted, nothing sent
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> MALFORMED
+  rx 1010002001
+  got message ch=1 id=32 ack=0 payload=01
+  count REFUSED_MALFORMED=1 HANDLER_BAD_RESULT=0
+  tx -
+  state OPEN
+end
+
+case handler_malformed_request
+  ref 7.3, 3.6: the handler returns MALFORMED: a REQUEST: final ACK 7, the entry is freed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_request -> MALFORMED
+  rx 122100210100882701
+  got request ch=2 id=33 call=1 deadline=5000 payload=01
+  tx 202700
+  count REFUSED_MALFORMED=1 HANDLER_BAD_RESULT=0
+  tx -
+  on_request -> OK
+  rx 122101210100882701
+  got request ch=2 id=33 call=1 deadline=5000 payload=01
+  tx 202001
+  count REFUSED_MALFORMED=1 HANDLER_BAD_RESULT=0
+  tx -
+  state OPEN
+end
+
+case handler_malformed_after_reply
+  ref 7.3: reply() accepted, then MALFORMED: ignored, final ACK OK, HANDLER_BAD_RESULT only
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_request reply status=0 payload=- -> MALFORMED
+  rx 122100210100882701
+  got request ch=2 id=33 call=1 deadline=5000 payload=01
+  tx 202000
+  tx 122200010000
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0
+  tx -
+  state OPEN
+end
+
+case handler_bad_result_copy_repeats_ack
+  ref 5.2, 7.3: d = 255 copy of a bad handler result: ACK repeated, only STALE_SEQ moves
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  on_message -> NOT_FOUND
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201700
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1 STALE_SEQ=0
+  tx -
+  rx 1210002001
+  tx 201700
+  tx -
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1 STALE_SEQ=1
+  on_message -> OK
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
   tx -
   state OPEN
 end

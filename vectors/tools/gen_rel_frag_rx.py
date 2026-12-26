@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gen_rel_lib as L  # noqa: E402
 from gen_rel_lib import P, Slot, count, ends_of, got_msg, pair, pl  # noqa: E402
+from gen_rel_vec import refused  # noqa: E402
 
 HDR = P.h_publish(32)
 
@@ -23,7 +24,8 @@ def slots(v):
     hold = [a.rx(frags(1)[0]), "tx -", a.rx(frags(2)[0]), "tx -"]
     busy = [a.rx(frags(3)[0]), a.tx(P.ack_final(3, 1, 0)), count(REFUSED_BUSY=1), "tx -"]
     v.case("frag_pool_full_busy", "6.2: both slots held: a new acknowledged fragmented message is answered BUSY", a,
-           [v.run(a, "open"), hold, busy, a.rx(frags(3)[1]), a.tx(P.ack_final(3, 1, 0)), "tx -", count(STALE_SEQ=1)])
+           [v.run(a, "open"), hold, busy, a.rx(frags(3)[1]), a.tx(P.ack_final(3, 1, 0)), "tx -", count(STALE_SEQ=1),
+            refused(BUSY=1)])
     f1, s3 = frags(1), Slot(a, frags(3, seq=1), ends_of(frags(3, seq=1), HDR, 40), 8, False, ch=3, seq=1, payload=pl(40))
     v.case("frag_pool_busy_then_resend_takes_slot", "6.2, 6.6: a slot freed by a completion; the resend (seq 1) takes it", a,
            [v.run(a, "open"), hold, busy, a.rx(f1[1]), "tx -", a.rx(f1[2]), got_msg(1, 32, 1, pl(40)),
@@ -46,13 +48,15 @@ def slots(v):
            [v.run(one, "open"), one.rx(frags(1)[0]), "tx -", L.delivered(one, 0), s2.feed(0), s2.feed(1), s2.feed(2)])
     v.case("frag_continuation_no_slot", "6.2: acknowledged continuation, no slot: BUSY, seq consumed, d = 255 repeats it", a,
            [v.run(a, "open"), a.rx(frags(3)[1]), a.tx(P.ack_final(3, 1, 0)), count(REFUSED_BUSY=1), "tx -",
-            a.rx(frags(3)[2]), a.tx(P.ack_final(3, 1, 0)), "tx -", count(STALE_SEQ=1)])
+            a.rx(frags(3)[2]), a.tx(P.ack_final(3, 1, 0)), "tx -", count(STALE_SEQ=1),
+            refused(BUSY=1)])
     v.case("frag_continuation_no_slot_best_effort", "6.2: best-effort continuation, no slot: NO_SLOT, nothing sent", a,
            [v.run(a, "open"), a.rx(be[1]), count(NO_SLOT=1), "tx -"])
     b, big = pair("B"), [P.frag(3, P.PUBLISH, 0, 0, pl(14), True, total=257, header=HDR), P.frag(3, P.PUBLISH, 0, 14, pl(16, 14), True)]
     v.case("frag_too_large", "5.4 step 7: total_len 257 above max_message 256: TOO_LARGE, seq consumed, nothing stored", b,
            [v.run(b, "open", True), b.rx(big[0]), b.tx(P.ack_final(3, 2, 0)), count(REFUSED_TOO_LARGE=1), "tx -",
-            b.rx(big[1]), b.tx(P.ack_final(3, 2, 0)), "tx -", count(STALE_SEQ=1)])
+            b.rx(big[1]), b.tx(P.ack_final(3, 2, 0)), "tx -", count(STALE_SEQ=1),
+            refused(TOO_LARGE=1)])
     big = [P.frag(3, P.PUBLISH, 7, 0, pl(14), False, total=257, header=HDR)]
     v.case("frag_too_large_best_effort", "3.6: best effort, counted as TOO_LARGE, nothing sent", b,
            [v.run(b, "open", True), b.rx(big[0]), count(REFUSED_TOO_LARGE=1), "tx -"])

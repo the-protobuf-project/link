@@ -17,13 +17,15 @@ import gen_bad_state
 from lk_out import Vec
 
 GROUPS = [gen_bad_frame.deframe, gen_bad_frame.control, gen_bad_frame.crc, gen_bad_frame.size,
-          gen_bad_parse.flags_truncated, gen_bad_parse.varints, gen_bad_parse.fragments, gen_bad_parse.hellos,
+          gen_bad_parse.flags_truncated, gen_bad_parse.varints, gen_bad_parse.parse_order,
+          gen_bad_parse.long_varints, gen_bad_parse.fragments, gen_bad_parse.hellos,
           gen_bad_state.not_established, gen_bad_state.hello_rules, gen_bad_state.sequence,
           gen_bad_refuse.protocol, gen_bad_refuse.no_channel, gen_bad_refuse.refusals,
           gen_bad_app.handlers, gen_bad_app.slots, gen_bad_app.acks,
           gen_bad_setup.refused, gen_bad_setup.differences, gen_bad_setup.close,
           gen_bad_frame2.control_first, gen_bad_frame2.hello_oversize, gen_bad_frame2.short_units,
-          gen_bad_frame2.stream_frames, gen_bad_more.handler_results, gen_bad_more.best_effort_refusals,
+          gen_bad_frame2.stream_frames, gen_bad_more.handler_results, gen_bad_more.handler_malformed,
+          gen_bad_more.best_effort_refusals,
           gen_bad_more.progress_ack_ignored]
 
 

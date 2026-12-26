@@ -35,7 +35,7 @@ def refused(v):
     v.case("setup_refused_application_closes", "8.6: Link does not close the session; the application can close(2)", p,
            [v.run(p, "estab"), p.rx(P.data(0, P.SETUP, 0, BAD[0][1], True)), L.ev("ESTABLISHED_NOT_OPEN", "MALFORMED"),
             p.tx(P.ack_final(0, 7, 0)), p.rx(L.ACK), "now 20000", "close reason=2 -> OK", "state CLOSED",
-            p.tx(P.data(0, P.CLOSE, 0, b"\x02")), "tx -"])
+            p.tx(P.data(0, P.CLOSE, 0, b"\x02")), "tx -", count(SESSIONS_LOST=1, SESSIONS_OPENED=0)])
     pk = P.split(0, P.SETUP, 1, b"", p.setup_payload("me"), p.size(), True)
     v.case("setup_busy_resent_as_new_message", "8.5, 6.6: BUSY: the same SETUP again after 100 ms with the next seq", p,
            [v.run(p, "estab"), p.rx(P.ack_final(0, 1, 0)), "tx -", "now 99", "tx -", "now 100", [p.tx(x) for x in pk],
@@ -98,7 +98,7 @@ def resend(v):
            n, [v.run(n, "estab"), "now 399", "tx -", "now 400", L.setup_tx(n), "tx -", "now 1199", "tx -", "now 1200",
                L.setup_tx(n), "tx -", n.rx(L.ACK), "state ESTABLISHED"])
     v.case("setup_peer_copy_repeats_ack", "5.2 d = 255, 8.5: a repeated SETUP is not a second SETUP; the ACK is repeated",
-           p, [v.run(p, "estab"), L.setup_rx(p), p.tx(L.ACK), L.setup_rx(p), p.tx(L.ACK), "tx -", count(STALE_SEQ=1),
+           p, [v.run(p, "estab"), L.setup_rx(p), p.tx(L.ACK), L.setup_rx(p), p.tx(L.ACK), "tx -", count(STALE_SEQ=1, REFUSED_UNSUPPORTED=0),
                p.rx(L.ACK), L.ev("OPEN", 3), "state OPEN"])
     v.case("setup_ack_repeated_is_unsolicited", "6.3: a second final ACK of my SETUP matches nothing", p,
            [v.run(p, "open"), p.rx(L.ACK), count(UNSOLICITED_ACK=1), "tx -", "state OPEN"])

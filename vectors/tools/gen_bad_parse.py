@@ -45,6 +45,45 @@ def varints(v):
         ("progress_65535", B("21 10 00 FF FF 03")), ("progress_4_bytes", B("21 10 00 80 80 80 01"))])
 
 
+def parse_order(v):
+    """3.5 step 5: the order inside one packet: (1) reserved flags, (2) fixed part, (3) progress ACK status nibble, (4) each
+    varint in turn (TRUNCATED before its maximum length, BAD_VARINT at it), (5) BAD_FRAGMENT. The first failure decides."""
+    ref = "3.5 step 5 order: "
+    rows = [("reserved_before_truncated_data", "(1) before (2)", B("14"), "RESERVED_FLAG", "TRUNCATED"),
+            ("reserved_before_truncated_ack", "(1) before (2)", B("22 10"), "RESERVED_FLAG", "TRUNCATED"),
+            ("reserved_before_truncated_offset", "(1) before (4)", B("15 10 00 80"), "RESERVED_FLAG", "TRUNCATED"),
+            ("reserved_before_bad_varint", "(1) before (4)", B("1D 10 00 80 00 AA"), "RESERVED_FLAG", "BAD_VARINT"),
+            ("reserved_progress_before_status", "(1) before (3)", B("23 11 00 80"), "RESERVED_FLAG", "TRUNCATED"),
+            ("progress_status_after_truncated", "(2) before (3)", B("21 11"), "TRUNCATED", "RESERVED_FLAG"),
+            ("progress_status_after_truncated_f", "(2) before (3)", B("21 1F"), "TRUNCATED", "RESERVED_FLAG"),
+            ("progress_status_before_no_offset", "(3) before (4)", B("21 11 00"), "RESERVED_FLAG", "TRUNCATED"),
+            ("progress_status_before_cut_offset", "(3) before (4)", B("21 11 00 80"), "RESERVED_FLAG", "TRUNCATED"),
+            ("progress_status_before_offset_0", "(3) before (4)", B("21 11 00 00"), "RESERVED_FLAG", "BAD_VARINT"),
+            ("progress_status_before_long_varint", "(3) before (4)", B("21 11 00 80 80 80"), "RESERVED_FLAG", "BAD_VARINT"),
+            ("offset_nonminimal_before_total_len", "(4) in turn: offset first", B("11 10 00 80 00"), "BAD_VARINT", "TRUNCATED"),
+            ("varint_before_bad_fragment_total_0", "(4) before (5)", B("11 10 00 00 00"), "BAD_VARINT", "BAD_FRAGMENT"),
+            ("varint_before_bad_fragment_offset", "(4) before (5)", B("13 10 00 80 00"), "BAD_VARINT", "BAD_FRAGMENT")]
+    for name, what, pkt, got, other in rows:
+        drop(v, "parse_order_" + name, ref + what, A, "open", [pkt], {got: 1, other: 0}, probe_ack)
+    drop(v, "final_ack_status_nibble_not_checked", "3.3, 3.5 step 5 (3): the status nibble matters for a progress ACK only",
+         A, "open", [B("20 1F 00")], dict(UNSOLICITED_ACK=1, RESERVED_FLAG=0), probe_ack)
+
+
+def long_varints(v):
+    """3.5 step 5 (4): a varint that reaches its maximum length with the continuation bit set is BAD_VARINT, also when the
+    packet ends there; one cut before its maximum length is TRUNCATED."""
+    ref = "3.5 step 5 (4): "
+    for name, what, pkt, got, other in [
+            ("offset_3_bytes_at_end", "offset at its maximum of 3 bytes, continuation set, packet ends", B("11 10 00 80 80 80"), "BAD_VARINT", "TRUNCATED"),
+            ("offset_3_bytes_ackreq_ff", "same with FF FF FF", B("13 10 00 FF FF FF"), "BAD_VARINT", "TRUNCATED"),
+            ("total_len_3_bytes_at_end", "total_len at 3 bytes, continuation set, packet ends", B("11 10 00 00 80 80 80"), "BAD_VARINT", "TRUNCATED"),
+            ("progress_offset_3_bytes_at_end", "progress ACK offset at 3 bytes, continuation set", B("21 10 00 80 80 80"), "BAD_VARINT", "TRUNCATED"),
+            ("offset_cut_at_2_bytes", "offset cut at 2 of 3 bytes", B("11 10 00 80 80"), "TRUNCATED", "BAD_VARINT"),
+            ("total_len_cut_at_2_bytes", "total_len cut at 2 of 3 bytes", B("11 10 00 00 80 80"), "TRUNCATED", "BAD_VARINT"),
+            ("progress_offset_cut_at_2_bytes", "progress offset cut at 2 of 3 bytes", B("21 10 00 FF FF"), "TRUNCATED", "BAD_VARINT")]:
+        drop(v, "varint_" + name, ref + what, A, "open", [pkt], {got: 1, other: 0}, probe_ack)
+
+
 def fragments(v):
     """BAD_FRAGMENT: empty continuation, first fragment longer than total_len, overshoot against the slot."""
     drop(v, "bad_fragment_empty_continuation_ack", "3.2 rule 3: a continuation fragment carries a payload byte",

@@ -64,6 +64,11 @@ def main(argv, only=None):
             with open(path, "w", newline="\n") as f:
                 f.write(text)
             print("wrote %s (%d lines)" % (path, text.count("\n")))
+    known = {name for name, _ in GENERATORS}
+    for name in sorted(f for f in os.listdir(OUT) if f.endswith(".linkvec")):
+        if name not in known and not only:
+            print("NO GENERATOR: " + name)
+            bad = 1
     return bad
 
 

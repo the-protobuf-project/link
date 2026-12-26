@@ -61,8 +61,8 @@ def old_session(v):
            [v.run(p, "open"), rxu(unit(X1, P1)), count(CRC=1), "tx -", "state OPEN", ok, count(CRC=1), "tx -"])
     v.case("crc_new_session_packet_accepted", "15: the same X1 with the prefix of session 2 (B 5, then A 3)", p,
            [v.run(p, "open"), ok, count(CRC=0), "tx -", "state OPEN"])
-    v.case("crc_old_session_data_in_hello", "15: old data arriving in HELLO is not compared: NOT_ESTABLISHED, stray HELLO", p,
-           ["up 00000003", p.tx(p.hello_me(0, 0)), "now 150", rxu(unit(X1, P1)), count(NOT_ESTABLISHED=1, CRC=0),
+    v.case("crc_old_session_data_in_hello", "15: old data arriving in HELLO is not compared: NOT_ESTABLISHED, stray HELLO at once", p,
+           ["up 00000003", p.tx(p.hello_me(0, 0)), "now 40", rxu(unit(X1, P1)), count(NOT_ESTABLISHED=1, CRC=0),
             p.tx(p.hello_me(0, 0)), "tx -", "state HELLO"])
 
 

@@ -68,6 +68,17 @@ def closes(v):
            [v.run(p, "open"), "close reason=1 -> OK", "close reason=2 -> OK", "state CLOSED",
             p.tx(P.data(0, P.CLOSE, 0, b"\x01")), "tx -", "close reason=0 -> OK", "tx -", "state CLOSED",
             count(SESSIONS_LOST=1)])
+    n, r = L.pa("a2", nonce=L.NEW[0], peer=dict(nonce=L.B2)), L.renew(L.pa("a2", nonce=L.NEW[0], peer=dict(nonce=L.B2)), L.NEW[1])
+    v.case("sessions_lost_local_close_then_close_received", "3.6, 8.7: SESSIONS_LOST counts LOCAL_CLOSE (no event) and "
+           "CLOSE_RECEIVED (event)", p,
+           [L.nonce(L.NEW[1]), v.run(p, "open"), "close reason=0 -> OK", "state CLOSED", p.tx(CLOSE), "tx -",
+            count(SESSIONS_LOST=1), v.run(n, "open"), n.rx(CLOSE), L.lost("CLOSE_RECEIVED"), r.tx(r.hello_me(0, 0)),
+            count(SESSIONS_LOST=2, SESSIONS_OPENED=2), "state HELLO"])
+    v.case("sessions_lost_local_close_from_established", "3.6, 8.7: LOCAL_CLOSE in ESTABLISHED counts as a loss, no event; in "
+           "HELLO nothing is counted", p,
+           [L.up(p.nonce), p.tx(p.hello_me(0, 0)), "close reason=0 -> OK", "state CLOSED", count(SESSIONS_LOST=0),
+            v.run(n, "estab"), "close reason=0 -> OK", "state CLOSED", n.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -",
+            count(SESSIONS_LOST=1, SESSIONS_OPENED=0)])
     v.case("transport_down_in_closed", "8.3: transport down in CLOSED: nothing happens, nothing is reported", p,
            ["down", "state CLOSED", "tx -", count(SESSIONS_LOST=0)])
 

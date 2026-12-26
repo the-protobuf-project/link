@@ -7,7 +7,7 @@ from lk_out import count
 
 # Results of the handler that 7.3 allows and the final ACK they give; results it does not allow give MALFORMED (7).
 ALLOWED = [("busy", "BUSY", 1), ("no_handler", "NO_HANDLER", 6), ("unknown_id", "UNKNOWN_ID", 3),
-           ("unsupported", "UNSUPPORTED", 4)]
+           ("unsupported", "UNSUPPORTED", 4), ("malformed", "MALFORMED", 7)]
 NOT_ALLOWED = ["WOULD_BLOCK", "NOT_OPEN", "TOO_LARGE", "NO_CODEC", "INVALID_ARGUMENT", "NOT_FOUND"]
 
 
@@ -21,9 +21,9 @@ def handler_results(v):
                 "on_request -> OK", again, "count HANDLER_BAD_RESULT=0", refused(**{res: 1}), "state OPEN"])
     for res in NOT_ALLOWED:
         v.case("callee_handler_result_not_allowed_" + res.lower(), "7.3: the result %s is not allowed: MALFORMED, "
-               "HANDLER_BAD_RESULT" % res, b,
+               "HANDLER_BAD_RESULT and REFUSED_MALFORMED" % res, b,
                [handshake(v, b, True), "on_request -> " + res, b.rx(req()[0]), got(), b.tx(ack(7, 0)), "tx -",
-                "count HANDLER_BAD_RESULT=1", "on_request -> OK", again, "state OPEN"])
+                "count HANDLER_BAD_RESULT=1", refused(MALFORMED=1), "on_request -> OK", again, "state OPEN"])
 
 
 def duplicate_call_id(v):

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_rel_lib as L  # noqa: E402
 import gen_rel_sched_big  # noqa: E402
 from gen_rel_lib import P, count, got_msg, got_res, pair, pl, pub, sent  # noqa: E402
-from gen_rel_vec import NVec  # noqa: E402
+from gen_rel_vec import NVec, refused  # noqa: E402
 from lk_out import call  # noqa: E402
 
 HDR = P.h_publish(32)
@@ -35,10 +35,11 @@ def order(v):
             a.tx(P.ack_final(3, 0, 0)), a.tx(pub(0, False, payload=b"\x02")), "tx -"])
     v.case("sched_absent_channel_answer_by_number", "5.1, 5.5: the answer for an absent channel (5) takes its place by number", a,
            [v.run(a, "open"), a.rx(pub(0, ch=5)), a.rx(pub(0, ch=3)), got_msg(3, 32, 1, b"\x01"), a.rx(pub(0, ch=1)),
-            got_msg(1, 32, 1, b"\x01"), count(NO_CHANNEL=1), a.tx(P.ack_final(1, 0, 0)), a.tx(P.ack_final(3, 0, 0)),
+            got_msg(1, 32, 1, b"\x01"), count(NO_CHANNEL=1), refused(), a.tx(P.ack_final(1, 0, 0)), a.tx(P.ack_final(3, 0, 0)),
             a.tx(P.ack_final(5, 4, 0)), "tx -"])
     v.case("sched_absent_channel_newer_replaces", "5.1: one global place: the newer answer (channel 6, seq 3) replaces channel 5", a,
-           [v.run(a, "open"), a.rx(pub(0, ch=5)), a.rx(pub(3, ch=6)), count(NO_CHANNEL=2), a.tx(P.ack_final(6, 4, 3)), "tx -"])
+           [v.run(a, "open"), a.rx(pub(0, ch=5)), a.rx(pub(3, ch=6)), count(NO_CHANNEL=2), refused(), a.tx(P.ack_final(6, 4, 3)),
+            "tx -"])
     v.case("sched_close_first", "5.5 rule 1, 8.5: a queued CLOSE goes first and nothing else may follow (state CLOSED)", a,
            [v.run(a, "open"), "now 200", stray_hello(a), a.rx(pub(0)), got_msg(1, 32, 1, b"\x01"), "close reason=0 -> OK",
             "state CLOSED", a.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -", "state CLOSED"])

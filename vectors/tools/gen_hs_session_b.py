@@ -44,11 +44,11 @@ def closing(v):
            "dropped (NOT_ESTABLISHED)", p,
            [v.run(p, "open"), p.rx(PUB1), got_msg(1, 32, 1, b"\x01"), "close reason=0 -> OK", "state CLOSED",
             p.rx(P.data(1, P.PUBLISH, 1, L.PUB + b"\x01", True)), p.rx(p.hello_pr(1, p.nonce)),
-            count(NOT_ESTABLISHED=2), p.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -", "state CLOSED"])
+            count(NOT_ESTABLISHED=2, SESSIONS_LOST=1), p.tx(P.data(0, P.CLOSE, 0, b"\x00")), "tx -", "state CLOSED"])
     e = L.pa("a")
     v.case("local_close_in_established", "8.3: close in ESTABLISHED queues the CLOSE too", e,
            [v.run(e, "estab"), e.rx(L.ACK), "close reason=1 -> OK", "state CLOSED",
-            e.tx(P.data(0, P.CLOSE, 0, b"\x01")), "tx -"])
+            e.tx(P.data(0, P.CLOSE, 0, b"\x01")), "tx -", count(SESSIONS_LOST=1, SESSIONS_OPENED=0)])
     v.case("local_close_in_hello", "8.3, 8.5: from HELLO: CLOSED at once, nothing sent", p,
            [L.up(p.nonce), p.tx(p.hello_me(0, 0)), "close reason=0 -> OK", "state CLOSED", "tx -", "now 5000", "tx -",
             count(SESSIONS_LOST=0)])
@@ -116,7 +116,8 @@ def fresh(v):
     ref = "8.7: sequence numbers of both directions start at 0 again in the new session"
     for name, end in (("local_close", ["close reason=0 -> OK", p.tx(P.data(0, P.CLOSE, 0, b"\x00"))]),
                       ("transport_down", ["down", L.lost("TRANSPORT_DOWN")])):
-        v.case("fresh_session_after_" + name, ref, p, [v.run(p, "open"), again(p), end, v.run(n, "open"), again(n)])
+        v.case("fresh_session_after_" + name, ref, p, [v.run(p, "open"), again(p), end, v.run(n, "open"), again(n),
+            count(SESSIONS_LOST=1, SESSIONS_OPENED=2)])
     close = [L.nonce(L.NEW[0]), v.run(p, "open")]
     over = ["now 100", p.rx(P.data(0, P.CLOSE, 0, b"\x00")), L.lost("CLOSE_RECEIVED"), r.tx(r.hello_me(0, 0)),
             L.reopen(r)]

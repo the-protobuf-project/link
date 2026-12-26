@@ -27,7 +27,8 @@ def handlers(v):
     reply = P.split(2, P.REPLY, 0, P.h_reply(1, 0), b"", 20, True)[0]
     v.case("handler_bad_result_after_reply", "7.3, 14.5: reply() accepted, then a result other than OK is ignored", A,
            [v.run(A, "open"), "on_request reply status=0 payload=- -> BUSY", A.rx(RQ), GOT_RQ,
-            A.tx(P.ack_final(2, 0, 0)), A.tx(reply), count(HANDLER_BAD_RESULT=1), "tx -", OPEN])
+            A.tx(P.ack_final(2, 0, 0)), A.tx(reply), count(HANDLER_BAD_RESULT=1, REFUSED_BUSY=0, REFUSED_MALFORMED=0),
+            "tx -", OPEN])
     c1 = Pair("c1", names=3, max_calls=1)
     rq2 = P.data(2, P.REQUEST, 1, P.h_request(33, 2, 5000) + b"\x01", True)
     v.case("callee_table_full_busy", "5.4 step 8: no free callee entry is BUSY", c1,
@@ -49,7 +50,7 @@ def slots(v):
             "tx -", s1.rx(cont), got_msg(1, 32, 1, B("AA BB CC DD EE FF")), s1.tx(P.ack_final(1, 0, 0)), "tx -", OPEN])
     v.case("busy_continuation_without_slot", "6.2: a continuation with no slot is BUSY; later ones repeat it", A,
            [v.run(A, "open"), A.rx(cont), count(REFUSED_BUSY=1), A.tx(P.ack_final(1, 1, 0)), "tx -", A.rx(rest),
-            A.tx(P.ack_final(1, 1, 0)), "tx -", count(STALE_SEQ=1), OPEN])
+            A.tx(P.ack_final(1, 1, 0)), "tx -", count(STALE_SEQ=1, REFUSED_BUSY=1), OPEN])
     v.case("reassembly_timeout_frees_slot", "6.2: after 3000 ms without a fragment the slot is gone: BUSY", A,
            [v.run(A, "open"), A.rx(f1), "now 3000", A.rx(cont), count(REFUSED_BUSY=1), A.tx(P.ack_final(1, 1, 0)),
             "tx -", OPEN])

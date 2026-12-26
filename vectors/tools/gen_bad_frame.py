@@ -20,16 +20,25 @@ def deframe(v):
         v.case("empty_frame_stream_" + name, "3.5 step 1, 4.4: 00 after 00 is an empty frame", s,
                ["rx " + raw, count(EMPTY_FRAME=n, PACKETS_IN=0), "tx -", "state CLOSED"])
     for name, raw in (("cut", "0200"), ("short_run", "05112200"), ("short_ff", "FF010200")):
-        v.case("cobs_error_" + name, "4.4 decoder: fewer than c-1 bytes remain", s,
-               ["rx " + raw, count(COBS=1), "tx -", "state CLOSED"])
+        v.case("cobs_error_" + name, "4.4 decoder: fewer than c-1 bytes remain; not handed to 3.5, not in PACKETS_IN (3.6)", s,
+               ["rx " + raw, count(COBS=1, PACKETS_IN=0), "tx -", "state CLOSED"])
+    v.case("empty_frame_cobs_01", "3.5 step 1, 4.4: the frame 01 decodes to zero bytes: an empty unit (EMPTY_FRAME, not COBS; "
+           "not in PACKETS_IN)", s, ["rx 0100", count(EMPTY_FRAME=1, COBS=0, PACKETS_IN=0), "tx -", "state CLOSED"])
+    v.case("empty_frame_cobs_01_and_00", "3.5 step 1, 4.4: 01 00, 00 and 01 00 are three empty units; none in PACKETS_IN", s,
+           ["rx 0100", "rx 00", "rx 0100", count(EMPTY_FRAME=3, COBS=0, PACKETS_IN=0, NOT_ESTABLISHED=0), "tx -",
+            "state CLOSED"])
+    v.case("empty_frame_cobs_01_then_frame", "4.4: after the frame 01 the next frame is read: DATA in CLOSED is NOT_ESTABLISHED, "
+           "counted once in PACKETS_IN", s,
+           ["rx 0100", s.rx(pub(0, True)), count(EMPTY_FRAME=1, NOT_ESTABLISHED=1, COBS=0, PACKETS_IN=1), "tx -",
+            "state CLOSED"])
     s20 = Pair("s20", boundaries=0, integrity=0, ordered=1, reliable=0, max_packet=20, mtu=20, names=3)
     long26, last = b"\x11" * 26, cobs_encode(b"\x30" + bytes(range(1, 20)) + b"\xaa" * 4)
     assert len(last) == 25
-    v.case("frame_too_long_resync", "4.4: Fmax is 25 for max_packet 20 with CRC; 26 bytes overflow, 00 resyncs", s20,
-           ["rx " + hx(long26 + b"\x00"), count(FRAME_TOO_LONG=1), "rx " + hx(last + b"\x00"),
-            count(FRAME_TOO_LONG=1, BAD_TYPE=1), "tx -", "state CLOSED"])
+    v.case("frame_too_long_resync", "4.4: Fmax is 25 for max_packet 20 with CRC; 26 bytes overflow (not in PACKETS_IN), 00 resyncs", s20,
+           ["rx " + hx(long26 + b"\x00"), count(FRAME_TOO_LONG=1, PACKETS_IN=0), "rx " + hx(last + b"\x00"),
+            count(FRAME_TOO_LONG=1, BAD_TYPE=1, PACKETS_IN=1), "tx -", "state CLOSED"])
     v.case("frame_too_long_chunks", "4.4: bytes after the overflow are discarded up to the next 00", s20,
-           ["rx " + hx(long26[:20]), "rx " + hx(long26[:10]), "rx " + hx(b"\x00"), count(FRAME_TOO_LONG=1),
+           ["rx " + hx(long26[:20]), "rx " + hx(long26[:10]), "rx " + hx(b"\x00"), count(FRAME_TOO_LONG=1, PACKETS_IN=0),
             "tx -", "state CLOSED"])
 
 

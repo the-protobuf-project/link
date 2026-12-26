@@ -177,12 +177,12 @@ case crc_new_session_packet_accepted
 end
 
 case crc_old_session_data_in_hello
-  ref 15: old data arriving in HELLO is not compared: NOT_ESTABLISHED, stray HELLO
+  ref 15: old data arriving in HELLO is not compared: NOT_ESTABLISHED, stray HELLO at once
   link mtu=24 integrity=0 ordered=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
   link schema=BCA9AFE5
   up 00000003
   tx 00110300000000000000F400000408000300A29FEB76
-  now 150
+  now 40
   rx 1010072008CC2110901C33159562
   count NOT_ESTABLISHED=1 CRC=0
   tx 00110300000000000000F400000408000300A29FEB76

@@ -77,6 +77,18 @@ macro estab_st20
   state ESTABLISHED
 end
 
+macro estab_a2
+  up 5566AA01
+  tx 001101AA665500000000F400000408010300
+  state HELLO
+  rx 00110DF0AD0B01AA6655F400000104010300
+  state ESTABLISHED
+  tx 011101AA66550DF0AD0BF400000408010300
+  rx 01110DF0AD0B01AA6655F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
 case session_lost_close_received_none
   ref 8.7: CLOSE RECEIVED, nothing in flight
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -764,7 +776,7 @@ case local_close_only_close_can_be_taken
   state CLOSED
   rx 1210012001
   rx 0111D4C3B2A144332211F400000104010300
-  count NOT_ESTABLISHED=2
+  count NOT_ESTABLISHED=2 SESSIONS_LOST=1
   tx 10020000
   tx -
   state CLOSED
@@ -779,6 +791,7 @@ case local_close_in_established
   state CLOSED
   tx 10020001
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0
 end
 
 case local_close_in_hello
@@ -1021,6 +1034,7 @@ case fresh_session_after_local_close
   got message ch=1 id=32 ack=1 payload=01
   tx 201000
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=2
 end
 
 case fresh_session_after_transport_down
@@ -1046,6 +1060,7 @@ case fresh_session_after_transport_down
   got message ch=1 id=32 ack=1 payload=01
   tx 201000
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=2
 end
 
 case fresh_session_after_close_received
@@ -1287,6 +1302,40 @@ case local_close_twice_one_close
   tx -
   state CLOSED
   count SESSIONS_LOST=1
+end
+
+case sessions_lost_local_close_then_close_received
+  ref 3.6, 8.7: SESSIONS_LOST counts LOCAL_CLOSE (no event) and CLOSE_RECEIVED (event)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA02
+  run open_a
+  close reason=0 -> OK
+  state CLOSED
+  tx 10020000
+  tx -
+  count SESSIONS_LOST=1
+  run open_a2
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  tx 001102AA665500000000F400000408010300
+  count SESSIONS_LOST=2 SESSIONS_OPENED=2
+  state HELLO
+end
+
+case sessions_lost_local_close_from_established
+  ref 3.6, 8.7: LOCAL_CLOSE in ESTABLISHED counts as a loss, no event; in HELLO nothing is counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  close reason=0 -> OK
+  state CLOSED
+  count SESSIONS_LOST=0
+  run estab_a2
+  close reason=0 -> OK
+  state CLOSED
+  tx 10020000
+  tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0
 end
 
 case transport_down_in_closed

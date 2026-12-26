@@ -43,8 +43,7 @@ def stray(v):
     steps = [L.up(na), p.tx(h0)]
     for t in (0, 99, 100, 199, 200):
         steps += (["now %d" % t] if t else []) + [p.rx(DATA1)] + ([p.tx(h0)] if t in (0, 100, 200) else []) + ["tx -"]
-    v.case("hs_stray_limit_100ms", "6.5, 8.2: a stray HELLO 100 ms after the last stray one: yes; 99 ms: no; "
-           "schedule untouched", p,
+    v.case("hs_stray_limit_100ms", "6.5, 8.2: the first stray HELLO at once, then one per 100 ms (100 yes, 99 no)", p,
            steps + [count(NOT_ESTABLISHED=5), "deadline 500", "state HELLO"])
     v.case("hs_stray_limit_counts_stray_sends_only", "6.5: a timer-driven HELLO does not use up the stray limit", p,
            [L.up(na), p.tx(h0), "now 500", p.tx(h0), p.rx(DATA1), p.tx(h0), "now 599", p.rx(DATA1), "tx -",

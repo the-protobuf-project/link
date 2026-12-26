@@ -56,7 +56,29 @@ def correction_lost(v):
                     count(SESSIONS_LOST=1, SESSIONS_OPENED=0, RETRANSMITS=2)])
 
 
+def stray_first(v):
+    """6.5, 8.2: the first stray-caused HELLO of a state HELLO is sent at once, whatever other HELLOs were taken before it."""
+    p = L.pa("a")
+    na, nb = p.nonce, p.pr["nonce"]
+    h0, r = p.hello_me(0, 0), p.hello_me(0, nb)
+    ref = "6.5, 8.2: first stray-caused HELLO of a state HELLO is at once: "
+    v.case("hs_stray_first_at_once_after_reply_hello", ref + "20 ms after a reply-rule HELLO", p,
+           [L.up(na), p.tx(h0), "now 40", p.rx(p.hello_pr(0, 0)), p.tx(r), "now 60", p.rx(DATA1), p.tx(r), "tx -",
+            "now 100", p.rx(DATA1), "tx -", "now 159", p.rx(DATA1), "tx -", "now 160", p.rx(DATA1), p.tx(r), "tx -",
+            count(NOT_ESTABLISHED=4), "state HELLO"])
+    v.case("hs_stray_first_at_once_before_timer_hello", ref + "49 ms in, the timer HELLO at 500 is not delayed", p,
+           [L.up(na), p.tx(h0), "now 49", p.rx(DATA1), p.tx(h0), "tx -", "now 499", "tx -", "now 500", p.tx(h0), "tx -",
+            "deadline 1500", count(NOT_ESTABLISHED=1), "state HELLO"])
+    q = L.renew(p, L.NEW[0])
+    s = p.hs("open")
+    steps = s[:3] + [p.rx(DATA1), p.tx(h0)] + s[3:]
+    v.case("hs_stray_first_at_once_in_new_hello_state", ref + "the state HELLO after CLOSE_RECEIVED counts afresh", p,
+           [L.nonce(L.NEW[0]), steps, "now 50", p.rx(L.CLOSE), L.lost("CLOSE_RECEIVED"), q.tx(q.hello_me(0, 0)),
+            "now 60", q.rx(DATA1), q.tx(q.hello_me(0, 0)), "now 100", q.rx(DATA1), "tx -", "now 160", q.rx(DATA1),
+            q.tx(q.hello_me(0, 0)), "tx -", "state HELLO", count(NOT_ESTABLISHED=4, SESSIONS_LOST=1, SESSIONS_OPENED=1)])
+
+
 def extra(v):
     """All cases of this part."""
-    for f in (own_nonce_limit, echo_after_loss, correction_lost):
+    for f in (own_nonce_limit, echo_after_loss, correction_lost, stray_first):
         f(v)

@@ -47,7 +47,7 @@ def cobs_cases(v):
               ("x1_content", X1 + u32(0x21C6D121)),
               ("x5_content", X3_HELLO1 + u32(0x3CEFF398))]
     for name, d in pairs:
-        ref = {"run_254": "4.4 table row 7", "run_255": "4.4 table row 8", "empty": "4.4: n = 0 gives 01",
+        ref = {"run_254": "4.4 table row 7", "run_255": "4.4 table row 8", "empty": "4.4: n = 0 gives 01; the frame 01 is an empty unit (3.5 step 1)",
                "x1_content": "X1 serial frame", "x5_content": "X5 serial frame"}
         ref = ref.get(name, "4.4 table" if name in dict(rows) else "4.4 encoder: runs of 253 and 254")
         v.fn("cobs_encode_" + name, ref, "cobs_encode %s -> %s" % (hx(d), hx(cobs_encode(d))))

@@ -231,7 +231,7 @@ case x1_serial_receive_a
   rx 0F1010072008CC2110901C21D1C62100
   got message ch=1 id=32 ack=0 payload=08CC2110901C
   state ESTABLISHED
-  count CRC=0 COBS=0 EMPTY_FRAME=0 FRAME_TOO_LONG=0 OVERSIZE=0
+  count CRC=0 COBS=0 EMPTY_FRAME=0 FRAME_TOO_LONG=0 OVERSIZE=0 PACKETS_IN=3
 end
 
 case x2_a_caller
@@ -463,7 +463,7 @@ case x5_b_receives_hello_frame
   up A1B2C3D4
   rx 0106114433221101010102F40105040801030598F3EF3C00
   state HELLO
-  count CRC=0 COBS=0 EMPTY_FRAME=0 BAD_HELLO=0 NOT_ESTABLISHED=0 OVERSIZE=0
+  count CRC=0 COBS=0 EMPTY_FRAME=0 BAD_HELLO=0 NOT_ESTABLISHED=0 OVERSIZE=0 PACKETS_IN=1
 end
 
 case x5_a_sends_hello_frame
@@ -477,7 +477,7 @@ case x5_a_sends_hello_frame
   now 500
   tx 000106114433221101010102F40105040801030598F3EF3C00
   state HELLO
-  count PACKETS_OUT=2 RETRANSMITS=0 SESSIONS_LOST=0
+  count PACKETS_IN=0 PACKETS_OUT=2 RETRANSMITS=0 SESSIONS_LOST=0
 end
 
 case x5_a_second_frame_within_100_ms_has_no_00
@@ -630,6 +630,7 @@ case x6_close_4
   tx 10020000
   tx -
   state CLOSED
+  count SESSIONS_LOST=1
 end
 
 case x6_send_1024_at_20

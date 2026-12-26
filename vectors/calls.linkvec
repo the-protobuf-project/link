@@ -773,7 +773,9 @@ case cancel_while_busy_resend_waits
   now 5000
   tx -
   call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=2
-  count PACKETS_IN=5 PACKETS_OUT=5 RETRANSMITS=0
+  tx 122101210200882708D00F
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
@@ -794,8 +796,117 @@ case deadline_while_busy_resend_waits
   now 5000
   tx -
   call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=2
-  count PACKETS_IN=5 PACKETS_OUT=5 RETRANSMITS=0
+  tx 122101210200882708D00F
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
+end
+
+case cancel_while_busy_resend_waits_next_seq
+  ref 6.6, 7.4: the BUSY consumed seq 0; dropping the REQUEST changes no seq: the next message carries 1
+  link max_calls=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_c1b
+  call ch=2 id=33 deadline=80 payload=08D00F -> OK call=1
+  tx 1221002101005008D00F
+  rx 202100
+  now 50
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  now 100
+  tx -
+  publish ch=2 id=32 ack=1 payload=06 -> OK
+  tx 1220012006
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case deadline_while_busy_resend_waits_next_seq
+  ref 6.6, 7.4: the same after the deadline: the next message carries 1
+  link max_calls=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_c1b
+  call ch=2 id=33 deadline=80 payload=08D00F -> OK call=1
+  tx 1221002101005008D00F
+  rx 202100
+  now 80
+  got result call=1 status=4 payload=-
+  count CALLS_EXPIRED=1
+  now 100
+  tx -
+  publish ch=2 id=32 ack=1 payload=06 -> OK
+  tx 1220012006
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
+end
+
+case deadline_in_cancelling_after_cancel_taken
+  ref 3.6, 7.4: deadline of a Cancelling call: nothing, not counted: CANCEL taken
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=1000 payload=08D00F -> OK call=1
+  tx 122100210100E80708D00F
+  rx 202000
+  now 300
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx 1223010100
+  now 999
+  tx -
+  now 1000
+  tx -
+  count CALLS_EXPIRED=0
+  now 1100
+  rx 202001
+  tx -
+  count CALLS_EXPIRED=0
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case deadline_in_cancelling_cancel_waits
+  ref 3.6, 7.4: deadline of a Cancelling call: nothing, not counted: CANCEL waits for the REQUEST's ACK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=1000 payload=08D00F -> OK call=1
+  tx 122100210100E80708D00F
+  now 300
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  now 1000
+  tx -
+  count CALLS_EXPIRED=0
+  now 1100
+  rx 202000
+  tx 1223010100
+  tx -
+  count CALLS_EXPIRED=0
+  rx 202001
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case deadline_in_cancelling_still_blocks
+  ref 3.6, 7.4: deadline of a Cancelling call: nothing, not counted: the channel stays blocked
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=1000 payload=08D00F -> OK call=1
+  tx 122100210100E80708D00F
+  rx 202000
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx 1223010100
+  now 1000
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  count CALLS_EXPIRED=0
+  rx 202001
+  got event CAN_SEND
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
 end
 
 case deadline_waiting_then_cancel
@@ -1405,7 +1516,7 @@ case callee_reply_inside_then_busy
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
   tx 202000
   tx 12220001000008D00F
-  count HANDLER_BAD_RESULT=1 REFUSED_BUSY=0
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0 REFUSED_BUSY=0
   tx -
   rx 122100210100882708D00F
   tx 202000
@@ -1426,7 +1537,7 @@ case callee_reply_inside_then_no_handler
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
   tx 202000
   tx 12220001000008D00F
-  count HANDLER_BAD_RESULT=1 REFUSED_NO_HANDLER=0
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0 REFUSED_NO_HANDLER=0
   tx -
   rx 122100210100882708D00F
   tx 202000
@@ -1447,7 +1558,28 @@ case callee_reply_inside_then_not_found
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
   tx 202000
   tx 12220001000008D00F
-  count HANDLER_BAD_RESULT=1
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0
+  tx -
+  rx 122100210100882708D00F
+  tx 202000
+  tx -
+  rx 202000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case callee_reply_inside_then_malformed
+  ref 7.3: reply accepted, then MALFORMED: final ACK OK, counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_b_second
+  on_request reply status=0 payload=08D00F -> MALFORMED
+  rx 122100210100882708D00F
+  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
+  tx 202000
+  tx 12220001000008D00F
+  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0
   tx -
   rx 122100210100882708D00F
   tx 202000
@@ -1520,7 +1652,7 @@ case callee_request_repeated
   now 2001
   rx 122100210100882708D00F
   tx 202000
-  count STALE_SEQ=2
+  count STALE_SEQ=2 REFUSED_MALFORMED=0
   state OPEN
   count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
@@ -1540,7 +1672,7 @@ case callee_request_repeated_after_reply
   tx -
   rx 202000
   tx -
-  count STALE_SEQ=1
+  count STALE_SEQ=1 REFUSED_MALFORMED=0
   state OPEN
   count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
@@ -1771,8 +1903,29 @@ case callee_handler_result_unsupported
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
+case callee_handler_result_malformed
+  ref 7.3: the handler returns MALFORMED: final ACK 7, entry freed
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_b_second
+  on_request -> MALFORMED
+  rx 122100210100882708D00F
+  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
+  tx 202700
+  tx -
+  on_request -> OK
+  rx 122101210100882708D00F
+  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
+  tx 202001
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
 case callee_handler_result_not_allowed_would_block
-  ref 7.3: the result WOULD_BLOCK is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result WOULD_BLOCK is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> WOULD_BLOCK
@@ -1781,6 +1934,8 @@ case callee_handler_result_not_allowed_would_block
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
@@ -1791,7 +1946,7 @@ case callee_handler_result_not_allowed_would_block
 end
 
 case callee_handler_result_not_allowed_not_open
-  ref 7.3: the result NOT_OPEN is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result NOT_OPEN is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> NOT_OPEN
@@ -1800,6 +1955,8 @@ case callee_handler_result_not_allowed_not_open
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
@@ -1810,7 +1967,7 @@ case callee_handler_result_not_allowed_not_open
 end
 
 case callee_handler_result_not_allowed_too_large
-  ref 7.3: the result TOO_LARGE is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result TOO_LARGE is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> TOO_LARGE
@@ -1819,6 +1976,8 @@ case callee_handler_result_not_allowed_too_large
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
@@ -1829,7 +1988,7 @@ case callee_handler_result_not_allowed_too_large
 end
 
 case callee_handler_result_not_allowed_no_codec
-  ref 7.3: the result NO_CODEC is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result NO_CODEC is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> NO_CODEC
@@ -1838,6 +1997,8 @@ case callee_handler_result_not_allowed_no_codec
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
@@ -1848,7 +2009,7 @@ case callee_handler_result_not_allowed_no_codec
 end
 
 case callee_handler_result_not_allowed_invalid_argument
-  ref 7.3: the result INVALID_ARGUMENT is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result INVALID_ARGUMENT is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> INVALID_ARGUMENT
@@ -1857,6 +2018,8 @@ case callee_handler_result_not_allowed_invalid_argument
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
@@ -1867,7 +2030,7 @@ case callee_handler_result_not_allowed_invalid_argument
 end
 
 case callee_handler_result_not_allowed_not_found
-  ref 7.3: the result NOT_FOUND is not allowed: MALFORMED, HANDLER_BAD_RESULT
+  ref 7.3: the result NOT_FOUND is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   run open_b_second
   on_request -> NOT_FOUND
@@ -1876,6 +2039,8 @@ case callee_handler_result_not_allowed_not_found
   tx 202700
   tx -
   count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   on_request -> OK
   rx 122101210100882708D00F
   got request ch=2 id=33 call=1 deadline=5000 payload=08D00F

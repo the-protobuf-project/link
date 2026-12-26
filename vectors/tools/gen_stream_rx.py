@@ -36,6 +36,24 @@ def chunks(v):
             "state HELLO"])
 
 
+def frame_units(v):
+    """3.5 step 1, 3.6 PACKETS_IN: the frame 01 is an empty unit (EMPTY_FRAME); only frames handed to 3.5 are counted in
+    PACKETS_IN (a CRC failure or OVERSIZE is counted; an empty frame, a COBS error and FRAME_TOO_LONG are not)."""
+    a, h = link("s"), link("s")
+    f1, f2 = fr(a, pub(1)), fr(a, pub(2))
+    base = [macro(v, a)]
+    v.case("stream_rx_frame_01_is_empty_frame", "3.5 step 1, 4.4: the frame 01 decodes to zero bytes: EMPTY_FRAME, not COBS", a,
+           base + [rxb(b"\x01\x00"), count(EMPTY_FRAME=1, COBS=0, CRC=0), "tx -", rxb(f1), GOT[0], "state OPEN"])
+    v.case("stream_rx_frame_01_in_hello", "4.4: the frame 01 in HELLO: EMPTY_FRAME, no stray HELLO", h,
+           ["up 11223344", "tx 00" + hx(h.wire(h.hello_me(0, 0), True)), rxb(b"\x01\x00"), count(EMPTY_FRAME=1, COBS=0),
+            "tx -", "state HELLO"])
+    bad = P.frame(pub(3) + bytes([1, 2, 3, 4]))
+    v.case("stream_rx_packets_in_counts_handed_units", "3.6: PACKETS_IN counts f1, f2 and a CRC failure, not 00, 01, a COBS error, a long frame",
+           a, base + [rxb(f1), GOT[0], rxb(b"\x00"), rxb(unhx("11 22 33 00")), rxb(b"\x01\x00"), rxb(b"\x01" * 250 + b"\x00"), rxb(bad),
+                      rxb(f2), GOT[0], count(EMPTY_FRAME=2, COBS=1, FRAME_TOO_LONG=1, CRC=1), "tx -", "state OPEN"],
+           PACKETS_IN=7)
+
+
 def short_units(v):
     """A frame that decodes to fewer than 5 bytes is a CRC drop in every state, before the state is looked at (3.5 step 3)."""
     a = link("s")

@@ -65,7 +65,7 @@ def stream_frames(v):
     exact = cobs_encode(b"\x30" + bytes(range(1, 20)) + b"\xaa" * 4) + b"\x00"
     assert len(exact) == 26
     v.case("frame_fmax_exact_in_chunks", "4.4: a frame of exactly Fmax = 25 bytes is legal, whatever the chunks", s20,
-           ["rx " + hx(exact[:20]), "rx " + hx(exact[20:]), count(FRAME_TOO_LONG=0, BAD_TYPE=1), "tx -",
+           ["rx " + hx(exact[:20]), "rx " + hx(exact[20:]), count(FRAME_TOO_LONG=0, BAD_TYPE=1, PACKETS_IN=1), "tx -",
             "state CLOSED"])
     s = Pair("s", **SER)
     data = P.data(1, 0, 0, P.h_publish(32) + b"\x01", True)
@@ -79,5 +79,5 @@ def stream_frames(v):
     assert len(frame) == 257, "n = 255, Fmax = 257: the frame fits and decodes to 256 bytes"
     v.case("oversize_stream_decode_longer_than_n", "4.4: n = 255, Fmax = 257: the frame decodes to 256 bytes "
            "(more than n needs n >= 255): OVERSIZE", s251,
-           ["rx " + hx(frame + b"\x00"), count(OVERSIZE=1, CRC=0, COBS=0, FRAME_TOO_LONG=0, NOT_ESTABLISHED=0),
+           ["rx " + hx(frame + b"\x00"), count(OVERSIZE=1, CRC=0, COBS=0, FRAME_TOO_LONG=0, NOT_ESTABLISHED=0, PACKETS_IN=1),
             "tx -", "state CLOSED"])

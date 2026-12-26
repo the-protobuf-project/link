@@ -465,7 +465,7 @@ case hs_stray_hello_echoes_known_peer
 end
 
 case hs_stray_limit_100ms
-  ref 6.5, 8.2: a stray HELLO 100 ms after the last stray one: yes; 99 ms: no; schedule untouched
+  ref 6.5, 8.2: the first stray HELLO at once, then one per 100 ms (100 yes, 99 no)
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
   up 11223344
   tx 00114433221100000000F400000408010300
@@ -1016,5 +1016,88 @@ case hs_stale_hello_correction_lost
   tx -
   deadline 10500
   count SESSIONS_LOST=1 SESSIONS_OPENED=0 RETRANSMITS=2
+end
+
+case hs_stray_first_at_once_after_reply_hello
+  ref 6.5, 8.2: first stray-caused HELLO of a state HELLO is at once: 20 ms after a reply-rule HELLO
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 40
+  rx 0011D4C3B2A100000000F400000104010300
+  tx 001144332211D4C3B2A1F400000408010300
+  now 60
+  rx 1210002001
+  tx 001144332211D4C3B2A1F400000408010300
+  tx -
+  now 100
+  rx 1210002001
+  tx -
+  now 159
+  rx 1210002001
+  tx -
+  now 160
+  rx 1210002001
+  tx 001144332211D4C3B2A1F400000408010300
+  tx -
+  count NOT_ESTABLISHED=4
+  state HELLO
+end
+
+case hs_stray_first_at_once_before_timer_hello
+  ref 6.5, 8.2: first stray-caused HELLO of a state HELLO is at once: 49 ms in, the timer HELLO at 500 is not delayed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 49
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  tx -
+  now 499
+  tx -
+  now 500
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 1500
+  count NOT_ESTABLISHED=1
+  state HELLO
+end
+
+case hs_stray_first_at_once_in_new_hello_state
+  ref 6.5, 8.2: first stray-caused HELLO of a state HELLO is at once: the state HELLO after CLOSE_RECEIVED counts afresh
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 1210002001
+  tx 00114433221100000000F400000408010300
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  now 50
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  tx 001101AA665500000000F400000408010300
+  now 60
+  rx 1210002001
+  tx 001101AA665500000000F400000408010300
+  now 100
+  rx 1210002001
+  tx -
+  now 160
+  rx 1210002001
+  tx 001101AA665500000000F400000408010300
+  tx -
+  state HELLO
+  count NOT_ESTABLISHED=4 SESSIONS_LOST=1 SESSIONS_OPENED=1
 end
 

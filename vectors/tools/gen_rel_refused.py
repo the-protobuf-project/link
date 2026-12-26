@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gen_rel_lib as L  # noqa: E402
-from gen_rel_lib import P, got_msg, pair, pl, pub  # noqa: E402
+from gen_rel_lib import P, count, got_msg, pair, pl, pub  # noqa: E402
 from gen_rel_vec import refused  # noqa: E402
 
 # (name, final status, counter, packet of the peer given ACKREQ, handler result, delivered to the handler first, link keys)
@@ -17,6 +17,20 @@ ROWS = [("unknown_id", 3, "UNKNOWN_ID", lambda a: pub(0, a, ident=99), None, Fal
         ("unsupported", 4, "UNSUPPORTED", lambda a: P.data(1, 4, 0, b"\x01\x02", a), None, False, {}),
         ("malformed", 7, "MALFORMED", lambda a: P.data(1, P.PUBLISH, 0, b"\x00\x01", a), None, False, {}),
         ("too_large", 2, "TOO_LARGE", lambda a: pub(0, a, payload=pl(11)), None, False, dict(max_message=10))]
+
+
+def copies(v):
+    """A d = 255 copy of a refused acknowledged message repeats its final ACK and counts STALE_SEQ only (5.2, 3.6)."""
+    rows = [(n, st, c, pk, res, got, kw) for n, st, c, pk, res, got, kw in ROWS]
+    for name, st, ctr, pkt, res, got, kw in rows + [("not_open", 5, "NOT_OPEN", lambda a: pub(0, a), None, False, {})]:
+        p = pair("A", **kw)
+        first = [p.rx(pkt(True))] + ([got_msg(1, 32, 1, b"\x01")] if got else [])
+        again = [p.rx(pkt(True)), p.tx(P.ack_final(1, st, 0)), "tx -"]
+        v.case("refused_%s_copy_counts_stale_only" % name, "5.2, 3.6: d = 255 copy of a %s refusal: ACK %d repeated, STALE_SEQ only, REFUSED_%s stays 1" % (
+                   name.upper(), st, ctr), p,
+               [v.run(p, "estab" if name == "not_open" else "open")] + (["on_message -> " + res] if res else []) + first +
+               [p.tx(P.ack_final(1, st, 0)), "tx -", count(STALE_SEQ=0), refused(**{ctr: 1}), again, count(STALE_SEQ=1),
+                refused(**{ctr: 1}), again, count(STALE_SEQ=2), refused(**{ctr: 1}), "state " + ("ESTABLISHED" if name == "not_open" else "OPEN")])
 
 
 def refusals(v):

@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lk_out import Vec, count, flat  # noqa: E402
+from lk_units import rx_count  # noqa: E402
 
 DROPS = ("BAD_FORMAT BAD_TYPE RESERVED_FLAG TRUNCATED BAD_VARINT BAD_FRAGMENT BAD_HELLO CRC COBS FRAME_TOO_LONG "
          "EMPTY_FRAME OVERSIZE NOT_ESTABLISHED STALE_SEQ GAP NO_SLOT NO_CHANNEL UNSOLICITED_ACK BAD_ACK PROTOCOL").split()
@@ -43,17 +44,22 @@ class NVec(Vec):
             else:
                 yield s
 
-    def tally(self, steps, stream):
-        """Counters that follow from the steps: units asked and given, a DATA packet taken again after a timer (a 'now'
-        step between), entries into OPEN, SESSION_LOST events, local sends that returned WOULD_BLOCK, call expiries."""
+    def tally(self, steps, pair):
+        """Counters that follow from the steps: units given (a stream: frames handed to 3.5, 4.4) and asked, a DATA packet
+        taken again after a timer (a 'now' step between), entries into OPEN, session losses (SESSION_LOST events and a close()
+        in ESTABLISHED or OPEN, 3.6), local sends that returned WOULD_BLOCK, call expiries."""
+        stream, state = pair.stream, ""
         t, seen, epoch = dict.fromkeys(("PACKETS_IN", "PACKETS_OUT", "RETRANSMITS", "SESSIONS_OPENED", "SESSIONS_LOST",
                                         "WOULD_BLOCK", "CALLS_EXPIRED"), 0), {}, 0
         for s in self.expand(steps):
             w = s.split(" ")
             if w[0] == "now":
                 epoch += 1
-            elif w[0] == "rx" and w[1] != "-":
-                t["PACKETS_IN"] += 1
+            elif w[0] == "state":
+                state = w[1]
+            elif w[0] == "close" and state in ("ESTABLISHED", "OPEN"):
+                t["SESSIONS_LOST"] += 1
+                state = "CLOSED"
             elif w[0] == "tx" and w[1] != "-":
                 t["PACKETS_OUT"] += 1
                 if not stream and int(w[1][:2], 16) >> 4 == 1:
@@ -68,15 +74,14 @@ class NVec(Vec):
             elif s.startswith("got event CALL_EXPIRED") or (s.startswith("got result call=") and " status=4 " in s + " "
                                                             and not s.startswith("got result call=0")):
                 t["CALLS_EXPIRED"] += 1
-        if stream:
-            del t["PACKETS_IN"]
+        t["PACKETS_IN"] = rx_count(list(self.expand(steps)), pair)
         return t
 
     def case(self, name, ref, pair, steps, ignore=(), **counts):
         """Add a link case; counts override the counters computed from the steps (a LOCAL_CLOSE counts as a loss)."""
         steps = list(flat(steps))
         if pair is not None:
-            t = self.tally(steps, pair.stream)
+            t = self.tally(steps, pair)
             t.update(counts)
             keys = list(t)
             steps += [count(**{k: t[k] for k in keys[:3]}), count(**{k: t[k] for k in keys[3:]})]

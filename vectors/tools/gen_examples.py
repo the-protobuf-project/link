@@ -34,7 +34,7 @@ def x1(v):
            ["up 11223344", s.rx(s.hello_pr(0, s.nonce)), "state ESTABLISHED",
             s.rx(s.setup_packets("pr")[0]), s.rx(P.data(1, 0, 7, P.h_publish(32) + X1_PAYLOAD)),
             got_msg(1, 32, 0, X1_PAYLOAD), "state ESTABLISHED",
-            "count CRC=0 COBS=0 EMPTY_FRAME=0 FRAME_TOO_LONG=0 OVERSIZE=0"])
+            "count CRC=0 COBS=0 EMPTY_FRAME=0 FRAME_TOO_LONG=0 OVERSIZE=0 PACKETS_IN=3"])
 
 
 def x2(v):

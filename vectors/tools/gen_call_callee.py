@@ -29,10 +29,11 @@ def inside_and_later(v):
 def handler_replies_then_refuses(v):
     """The handler replies, then returns a result other than OK: ignored, final status OK, HANDLER_BAD_RESULT (7.3)."""
     b = callee()
-    for res, extra in (("BUSY", " REFUSED_BUSY=0"), ("NO_HANDLER", " REFUSED_NO_HANDLER=0"), ("NOT_FOUND", "")):
+    for res, extra in (("BUSY", " REFUSED_BUSY=0"), ("NO_HANDLER", " REFUSED_NO_HANDLER=0"), ("NOT_FOUND", ""),
+                       ("MALFORMED", "")):
         v.case("callee_reply_inside_then_%s" % res.lower(), "7.3: reply accepted, then %s: final ACK OK, counted" % res, b,
                [handshake(v, b, True), "on_request reply status=0 payload=08D00F -> " + res, b.rx(req()[0]), got(),
-                b.tx(ack()), b.tx(rep()[0]), "count HANDLER_BAD_RESULT=1" + extra, "tx -", b.rx(req()[0]),
+                b.tx(ack()), b.tx(rep()[0]), "count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=0" + extra, "tx -", b.rx(req()[0]),
                 b.tx(ack()), "tx -", b.rx(ack()), "tx -", "state OPEN"])
 
 
@@ -49,10 +50,10 @@ def lost_and_repeated(v):
             b.tx(r), "now 2099", "tx -", "now 2100", b.tx(r), b.rx(ack()), "tx -"])
     v.case("callee_request_repeated", "7.6: a copy of the REQUEST (d = 255) is acknowledged again, not delivered", b,
            [handshake(v, b, True), b.rx(req()[0]), got(), b.tx(ack()), "tx -", "now 2000", b.rx(req()[0]), b.tx(ack()),
-            "tx -", "now 2001", b.rx(req()[0]), b.tx(ack()), "count STALE_SEQ=2", "state OPEN"])
+            "tx -", "now 2001", b.rx(req()[0]), b.tx(ack()), "count STALE_SEQ=2 REFUSED_MALFORMED=0", "state OPEN"])
     v.case("callee_request_repeated_after_reply", "7.6: a copy of the REQUEST after the REPLY was taken", b,
            [handshake(v, b, True), "on_request reply status=0 payload=08D00F -> OK", b.rx(req()[0]), got(), b.tx(ack()),
-            b.tx(r), b.rx(req()[0]), b.tx(ack()), "tx -", b.rx(ack()), "tx -", "count STALE_SEQ=1", "state OPEN"])
+            b.tx(r), b.rx(req()[0]), b.tx(ack()), "tx -", b.rx(ack()), "tx -", "count STALE_SEQ=1 REFUSED_MALFORMED=0", "state OPEN"])
 
 
 def deadlines(v):

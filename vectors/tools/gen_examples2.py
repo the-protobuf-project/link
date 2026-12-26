@@ -19,13 +19,13 @@ def x5(v):
     assert s.wire(hello, False) == X5_WIRE, "X5 wire differs from the spec"
     v.case("x5_b_receives_hello_frame", "X5: COBS frame of the HELLO with its CRC over the zero prefix", s,
            ["up A1B2C3D4", s.rx(hello), "state HELLO",
-            "count CRC=0 COBS=0 EMPTY_FRAME=0 BAD_HELLO=0 NOT_ESTABLISHED=0 OVERSIZE=0"])
+            "count CRC=0 COBS=0 EMPTY_FRAME=0 BAD_HELLO=0 NOT_ESTABLISHED=0 OVERSIZE=0 PACKETS_IN=1"])
     a = Pair("sa", **dict(STREAM, reliable=1))
     assert a.wire(a.hello_me(0, 0), True) == X5_WIRE, "X5 wire differs from the spec"
     v.case("x5_a_sends_hello_frame", "X5, 4.4: the first frame after up is 00 then the 24 bytes of the spec: 25 bytes", a,
            ["up 11223344", a.tx(a.hello_me(0, 0), lead=True), "tx -", "state HELLO", "deadline 500",
             "now 500", a.tx(a.hello_me(0, 0), lead=True), "state HELLO",
-            "count PACKETS_OUT=2 RETRANSMITS=0 SESSIONS_LOST=0"])
+            "count PACKETS_IN=0 PACKETS_OUT=2 RETRANSMITS=0 SESSIONS_LOST=0"])
     v.case("x5_a_second_frame_within_100_ms_has_no_00", "4.4: a frame taken less than 100 ms after the previous "
            "one has no extra 00 (a stray-caused HELLO at 99 ms)", a,
            ["up 11223344", a.tx(a.hello_me(0, 0), lead=True), "now 99",
@@ -107,7 +107,7 @@ def x6_control(v):
             got_res(0, 0), "tx -"])
     v.case("x6_close_4", "8.5 local close: the CLOSE is the next packet and the state is CLOSED at once", a,
            [v.run(a, "open"), "close reason=0 -> OK", "state CLOSED", a.tx(P.data(0, P.CLOSE, 0, b"\x00")),
-            "tx -", "state CLOSED"])
+            "tx -", "state CLOSED", "count SESSIONS_LOST=1"])
 
 
 def x6(v):

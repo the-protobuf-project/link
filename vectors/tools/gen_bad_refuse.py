@@ -2,6 +2,7 @@
 
 import lk_pkt as P
 from gen_bad_lib import A, drop, probe_ack, probe_ping, pub
+from gen_rel_vec import refused
 from lk_out import count, got_msg
 from lk_pair import Pair
 from lk_wire import unhx
@@ -43,20 +44,24 @@ def protocol(v):
 
 
 def no_channel(v):
-    """NO_CHANNEL: DATA and ACK for a channel this side does not have."""
-    drop(v, "no_channel_be", "5.1: best-effort DATA on channel 9 (4 channels)", A, "open", [pub(0, False, ch=9)],
-         dict(NO_CHANNEL=1), probe_ack)
-    drop(v, "no_channel_ack_packet", "5.1, 3.3: an ACK for channel 9 is dropped", A, "open", [P.ack_final(9, 0, 0)],
-         dict(NO_CHANNEL=1), probe_ack)
-    v.case("no_channel_ackreq_answer", "5.1: acknowledged DATA on channel 9 is answered UNSUPPORTED, no seq consumed", A,
-           [v.run(A, "open"), A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=1), A.tx(P.ack_final(9, 4, 5)), "tx -",
-            A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=2), A.tx(P.ack_final(9, 4, 5)), "tx -", "state OPEN"])
+    """NO_CHANNEL: DATA and ACK for a channel this side does not have; it is the only counter that moves (5.1, 3.6)."""
+    none = refused()  # the seven REFUSED counters stay 0: NO_CHANNEL only
+    for name, ref, pkt in (("be", "5.1: best-effort DATA on channel 9 (4 channels)", pub(0, False, ch=9)),
+                           ("ack_packet", "5.1, 3.3: an ACK for channel 9 is dropped", P.ack_final(9, 0, 0))):
+        v.case("no_channel_" + name, ref + "; no REFUSED counter", A,
+               [v.run(A, "open"), A.rx(pkt), count(NO_CHANNEL=1), none, "tx -", "state OPEN", probe_ack(A)])
+    v.case("no_channel_ackreq_answer", "5.1: acknowledged DATA on channel 9: UNSUPPORTED sent, NO_CHANNEL only, no seq used", A,
+           [v.run(A, "open"), A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=1), none, A.tx(P.ack_final(9, 4, 5)), "tx -",
+            A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=2), none, A.tx(P.ack_final(9, 4, 5)), "tx -", "state OPEN"])
     v.case("no_channel_checked_before_state", "5.1: in ESTABLISHED the channel is checked before the state", A,
-           [v.run(A, "estab"), A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=1, REFUSED_NOT_OPEN=0),
+           [v.run(A, "estab"), A.rx(pub(5, True, ch=9)), count(NO_CHANNEL=1), none,
             A.tx(P.ack_final(9, 4, 5)), "tx -", "state ESTABLISHED"])
     v.case("no_channel_one_global_answer", "5.1: one global pending place; a newer answer replaces the older", A,
-           [v.run(A, "open"), A.rx(pub(5, True, ch=9)), A.rx(pub(6, True, ch=8)), count(NO_CHANNEL=2),
+           [v.run(A, "open"), A.rx(pub(5, True, ch=9)), A.rx(pub(6, True, ch=8)), count(NO_CHANNEL=2), none,
             A.tx(P.ack_final(8, 4, 6)), "tx -"])
+    v.case("no_channel_copy_is_no_stale_seq", "5.1: no seq state for an absent channel: a repeat is not STALE_SEQ", A,
+           [v.run(A, "open"), A.rx(pub(5, True, ch=9)), A.tx(P.ack_final(9, 4, 5)), A.rx(pub(5, True, ch=9)),
+            A.tx(P.ack_final(9, 4, 5)), count(NO_CHANNEL=2, STALE_SEQ=0), none, "tx -", "state OPEN"])
 
 
 def refusals(v):
@@ -64,7 +69,7 @@ def refusals(v):
     sp = A.setup_payload("pr")
     steps = [v.run(A, "estab"), A.rx(pub(0, True)), count(REFUSED_NOT_OPEN=1), A.tx(P.ack_final(1, 5, 0)), "tx -"]
     steps += [A.rx(p) for p in A.setup_packets("pr")] + [A.tx(P.ack_final(0, 0, 0)), A.rx(pub(0, True)),
-                                                         A.tx(P.ack_final(1, 5, 0)), count(STALE_SEQ=1), A.rx(pub(1, True)),
+                                                         A.tx(P.ack_final(1, 5, 0)), count(STALE_SEQ=1, REFUSED_NOT_OPEN=1), A.rx(pub(1, True)),
                                                          got_msg(1, 32, 1, b"\x01"), A.tx(P.ack_final(1, 0, 1)), "tx -"]
     v.case("not_open_consumes_seq", "5.4 step 3, 3.3: NOT_OPEN consumes the seq; the copy repeats it (STALE_SEQ)", A, steps)
     drop(v, "not_open_be_counted", "8.3: best effort before receive-ready is dropped and counted", A, "estab",
@@ -94,7 +99,7 @@ def refusals(v):
            ("ping_fragment_total_65", P.frag(0, P.PING, 1, 0, bytes(14), True, total=65))]
     for name, pkt in big:
         answered(v, "too_large_" + name, "5.4 step 7: above max_message, or above 64 on channel 0", pkt, "TOO_LARGE")
-    be_counted(v, "too_large_close_65", "8.5: a CLOSE above 64 bytes is dropped and counted TOO_LARGE",
+    be_counted(v, "too_large_close_65", "8.5: a CLOSE above 64 bytes is dropped, counted REFUSED_TOO_LARGE",
                P.data(0, P.CLOSE, 0, bytes(65)), "TOO_LARGE")
     s = Pair("s4", names=3, max_message=4)
     answered(v, "too_large_whole", "5.4 step 7: 5 payload bytes with max_message 4", pub(0, True, payload=bytes(5)),

@@ -118,12 +118,12 @@ case cobs_decode_run_255
 end
 
 case cobs_encode_empty
-  ref 4.4: n = 0 gives 01
+  ref 4.4: n = 0 gives 01; the frame 01 is an empty unit (3.5 step 1)
   cobs_encode - -> 01
 end
 
 case cobs_decode_empty
-  ref 4.4: n = 0 gives 01 (inverse)
+  ref 4.4: n = 0 gives 01; the frame 01 is an empty unit (3.5 step 1) (inverse)
   cobs_decode 01 -> -
 end
 

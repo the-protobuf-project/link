@@ -15,22 +15,52 @@ def handler_results(v):
     for res in ("TOO_LARGE", "NOT_OPEN", "INVALID_ARGUMENT", "NOT_FOUND", "WOULD_BLOCK", "NO_CODEC"):
         v.case("handler_bad_result_%s_ack" % res.lower(), REF, A,
                [v.run(A, "open"), "on_message -> " + res, A.rx(pub(0, True)), got_msg(1, 32, 1, b"\x01"),
-                A.tx(P.ack_final(1, 7, 0)), count(HANDLER_BAD_RESULT=1), "tx -", "on_message -> OK", probe_ack(A, 1),
+                A.tx(P.ack_final(1, 7, 0)), count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1), "tx -", "on_message -> OK",
+                probe_ack(A, 1),
                 "state OPEN"])
-    v.case("handler_bad_result_be", "7.3: a bad handler result, best effort: counted, nothing sent", A,
+    v.case("handler_bad_result_be", "7.3, 3.6: a bad handler result, best effort: counted HANDLER_BAD_RESULT and REFUSED_MALFORMED, "
+           "nothing sent", A,
            [v.run(A, "open"), "on_message -> TOO_LARGE", A.rx(pub(0)), got_msg(1, 32, 0, b"\x01"),
-            count(HANDLER_BAD_RESULT=1), "tx -", "state OPEN"])
+            count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1), "tx -", "state OPEN"])
     again = P.data(2, P.REQUEST, 1, P.h_request(33, 1, 5000) + b"\x01", True)
     v.case("handler_bad_result_request", "7.3: a bad handler result: MALFORMED, counted; the entry is freed", A,
            [v.run(A, "open"), "on_request -> NOT_FOUND", A.rx(RQ), GOT_RQ, A.tx(P.ack_final(2, 7, 0)),
-            count(HANDLER_BAD_RESULT=1), "tx -", "on_request -> OK", A.rx(again), GOT_RQ, A.tx(P.ack_final(2, 0, 1)),
+            count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1), "tx -", "on_request -> OK", A.rx(again), GOT_RQ, A.tx(P.ack_final(2, 0, 1)),
             "tx -", "state OPEN"])
     v.case("handler_unsupported_ack", "7.3, 8.5: UNSUPPORTED is a result a handler may give: answered, not bad", A,
            [v.run(A, "open"), "on_message -> UNSUPPORTED", A.rx(pub(0, True)), got_msg(1, 32, 1, b"\x01"),
-            A.tx(P.ack_final(1, 4, 0)), count(REFUSED_UNSUPPORTED=1, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
+            A.tx(P.ack_final(1, 4, 0)), count(REFUSED_UNSUPPORTED=1, REFUSED_MALFORMED=0, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
     v.case("handler_unsupported_be", "7.3, 3.6: UNSUPPORTED for best effort: counted, nothing sent", A,
            [v.run(A, "open"), "on_message -> UNSUPPORTED", A.rx(pub(0)), got_msg(1, 32, 0, b"\x01"),
-            count(REFUSED_UNSUPPORTED=1, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
+            count(REFUSED_UNSUPPORTED=1, REFUSED_MALFORMED=0, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
+
+
+def handler_malformed(v):
+    """7.3: MALFORMED is a result a handler may give: answered MALFORMED, counted REFUSED_MALFORMED, not HANDLER_BAD_RESULT."""
+    ref = "7.3, 3.6: the handler returns MALFORMED: "
+    v.case("handler_malformed_ack", ref + "final ACK 7, counted REFUSED_MALFORMED only", A,
+           [v.run(A, "open"), "on_message -> MALFORMED", A.rx(pub(0, True)), got_msg(1, 32, 1, b"\x01"),
+            A.tx(P.ack_final(1, 7, 0)), count(REFUSED_MALFORMED=1, HANDLER_BAD_RESULT=0), "tx -", "on_message -> OK",
+            probe_ack(A, 1), "state OPEN"])
+    v.case("handler_malformed_be", ref + "best effort: counted, nothing sent", A,
+           [v.run(A, "open"), "on_message -> MALFORMED", A.rx(pub(0)), got_msg(1, 32, 0, b"\x01"),
+            count(REFUSED_MALFORMED=1, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
+    again = P.data(2, P.REQUEST, 1, P.h_request(33, 1, 5000) + b"\x01", True)
+    v.case("handler_malformed_request", ref + "a REQUEST: final ACK 7, the entry is freed", A,
+           [v.run(A, "open"), "on_request -> MALFORMED", A.rx(RQ), GOT_RQ, A.tx(P.ack_final(2, 7, 0)),
+            count(REFUSED_MALFORMED=1, HANDLER_BAD_RESULT=0), "tx -", "on_request -> OK", A.rx(again), GOT_RQ,
+            A.tx(P.ack_final(2, 0, 1)), count(REFUSED_MALFORMED=1, HANDLER_BAD_RESULT=0), "tx -", "state OPEN"])
+    reply = P.split(2, P.REPLY, 0, P.h_reply(1, 0), b"", 20, True)[0]
+    v.case("handler_malformed_after_reply", "7.3: reply() accepted, then MALFORMED: ignored, final ACK OK, HANDLER_BAD_RESULT only", A,
+           [v.run(A, "open"), "on_request reply status=0 payload=- -> MALFORMED", A.rx(RQ), GOT_RQ,
+            A.tx(P.ack_final(2, 0, 0)), A.tx(reply), count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=0), "tx -",
+            "state OPEN"])
+    v.case("handler_bad_result_copy_repeats_ack", "5.2, 7.3: d = 255 copy of a bad handler result: ACK repeated, only STALE_SEQ moves", A,
+           [v.run(A, "open"), "on_message -> NOT_FOUND", A.rx(pub(0, True)), got_msg(1, 32, 1, b"\x01"),
+            A.tx(P.ack_final(1, 7, 0)), count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1, STALE_SEQ=0), "tx -",
+            A.rx(pub(0, True)), A.tx(P.ack_final(1, 7, 0)), "tx -",
+            count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1, STALE_SEQ=1), "on_message -> OK", probe_ack(A, 1),
+            "state OPEN"])
 
 
 def best_effort_refusals(v):

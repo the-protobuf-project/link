@@ -8,10 +8,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gen_rel_lib as L  # noqa: E402
 from gen_rel_lib import P, count, got_res, pair, pl, pub  # noqa: E402
+from lk_out import call, publish  # noqa: E402
 
 PAY = bytes.fromhex("08D00F")
 CALL = "call ch=2 id=33 deadline=5000 payload=08D00F -> "
 PUB = "publish ch=%d id=%d ack=1 payload=%s -> "
+
+
+def no_codec_link(v):
+    """The link with no common codec (9.2) and the 'run' step that opens it; built once for the file."""
+    if not hasattr(v, "no_codec"):
+        nc, ok = pair("A", codecs="1", peer=dict(codecs="2")), P.ack_final(0, 0, 0)
+        peer = [nc.rx(x) for x in nc.setup_packets("pr")]
+        v.no_codec = (nc, L.macro(v, "open_no_codec_" + nc.key, [nc.hs("estab"), peer, "got event NO_COMMON_CODEC", nc.tx(ok),
+                                                                 nc.rx(ok), "got event OPEN arg=3", "state OPEN"]))
+    return v.no_codec
 
 
 def not_open(v):
@@ -43,10 +54,8 @@ def arguments(v):
     n0 = pair("A", names=0)
     v.case("local_unknown_id_empty_table", "6.7, 9.3: with no table (m = 0) every id is rejected", n0,
            [v.run(n0, "open"), PUB % (1, 32, "01") + "UNKNOWN_ID", "tx -"])
-    nc, ok = pair("A", codecs="1", peer=dict(codecs="2")), P.ack_final(0, 0, 0)
-    peer = [nc.rx(x) for x in nc.setup_packets("pr")]
-    opened = L.macro(v, "open_no_codec_" + nc.key, [nc.hs("estab"), peer, "got event NO_COMMON_CODEC", nc.tx(ok), nc.rx(ok),
-                                                    "got event OPEN arg=3", "state OPEN"])
+    nc, opened = no_codec_link(v)
+    ok, peer = P.ack_final(0, 0, 0), [nc.rx(x) for x in nc.setup_packets("pr")]
     v.case("local_no_codec", "6.7, 9.2: no common codec: one event NO_COMMON_CODEC, then a non-empty payload is NO_CODEC", nc,
            [opened, PUB % (1, 32, "01") + "NO_CODEC", "publish ch=1 id=32 ack=0 payload=01 -> NO_CODEC",
             CALL + "NO_CODEC", "tx -"])
@@ -62,6 +71,51 @@ def arguments(v):
     for dl, res in ((0, "INVALID_ARGUMENT"), (2097152, "INVALID_ARGUMENT"), (1, "OK call=1"), (2097151, "OK call=1")):
         v.case("local_call_deadline_%d" % dl, "6.7: call deadline %d (valid range 1..2097151): %s" % (dl, res.split()[0]), a,
                [v.run(a, "open"), "call ch=2 id=33 deadline=%d payload=01 -> %s" % (dl, res)])
+
+
+def order(v):
+    """6.7: several local rejections at once: the first of invalid argument, NOT_OPEN, UNKNOWN_ID, TOO_LARGE, NO_CODEC,
+    WOULD_BLOCK is the result (pairs of rules that apply together); a rejected call is not a WOULD_BLOCK: no flag, no event."""
+    a, (nc, opened), big, ref = pair("A"), no_codec_link(v), pl(257), "6.7: two rules at once: "
+
+    def pb(ch, ident, payload, res, ack=1):
+        """The step: publish and its local result."""
+        return publish(ch, ident, ack, payload, res)
+
+    def cl(ch, ident, deadline, payload, res):
+        """The step: call and its local result."""
+        return call(ch, ident, deadline, payload, res)
+
+    v.case("local_order_invalid_argument_before_not_open", ref + "invalid argument comes before NOT_OPEN (state HELLO)", a,
+           [v.run(a, "hello"), pb(4, 32, b"\x01", "INVALID_ARGUMENT"), cl(2, 33, 0, b"\x01", "INVALID_ARGUMENT"),
+            cl(9, 33, 5000, b"\x01", "INVALID_ARGUMENT"), pb(1, 32, b"\x01", "NOT_OPEN"), "tx -", "state HELLO"])
+    v.case("local_order_invalid_argument_first_in_open", ref + "invalid argument comes before UNKNOWN_ID and TOO_LARGE", a,
+           [v.run(a, "open"), pb(4, 99, b"\x01", "INVALID_ARGUMENT"), pb(4, 32, big, "INVALID_ARGUMENT", 0),
+            cl(2, 99, 2097152, b"\x01", "INVALID_ARGUMENT"), cl(2, 33, 0, big, "INVALID_ARGUMENT"), "tx -", "state OPEN"])
+    v.case("local_order_not_open_before_unknown_id", ref + "NOT_OPEN comes before UNKNOWN_ID and TOO_LARGE (ESTABLISHED)", a,
+           [v.run(a, "estab"), pb(1, 99, b"\x01", "NOT_OPEN"), pb(1, 32, big, "NOT_OPEN"), pb(1, 99, big, "NOT_OPEN", 0),
+            cl(2, 0, 5000, big, "NOT_OPEN"), "tx -", "state ESTABLISHED"])
+    v.case("local_order_unknown_id_before_too_large", ref + "UNKNOWN_ID comes before TOO_LARGE", a,
+           [v.run(a, "open"), pb(1, 99, big, "UNKNOWN_ID"), pb(1, 0, big, "UNKNOWN_ID", 0), pb(1, 16384, big, "UNKNOWN_ID"),
+            cl(2, 99, 5000, big, "UNKNOWN_ID"), pb(1, 32, big, "TOO_LARGE"), "tx -", "state OPEN"])
+    v.case("local_order_too_large_before_no_codec", ref + "TOO_LARGE comes before NO_CODEC (no common codec)", nc,
+           [opened, pb(1, 32, big, "TOO_LARGE"), cl(2, 33, 5000, big, "TOO_LARGE"), pb(1, 32, b"\x01", "NO_CODEC"), "tx -",
+            "state OPEN"])
+    v.case("local_order_unknown_id_before_no_codec", ref + "UNKNOWN_ID comes before NO_CODEC", nc,
+           [opened, pb(1, 99, b"\x01", "UNKNOWN_ID"), pb(1, 32, b"\x01", "NO_CODEC"), "tx -", "state OPEN"])
+    held = [pb(1, 32, b"", "OK"), nc.tx(pub(0, True, payload=b"")), "tx -"]
+    v.case("local_order_no_codec_before_would_block", ref + "NO_CODEC before WOULD_BLOCK: no flag, so no CAN_SEND later", nc,
+           [opened, held, pb(1, 32, b"\x01", "NO_CODEC"), nc.rx(P.ack_final(1, 0, 0)), got_res(0, 0), "tx -", "state OPEN"])
+    held = [pb(1, 32, b"\x02", "OK"), a.tx(pub(0, True, payload=b"\x02")), "tx -"]
+    v.case("local_order_before_would_block_no_flag", ref + "all before WOULD_BLOCK: not counted, no CAN_SEND later", a,
+           [v.run(a, "open"), held, pb(4, 32, b"\x01", "INVALID_ARGUMENT"), cl(1, 33, 0, b"\x01", "INVALID_ARGUMENT"),
+            pb(1, 99, b"\x01", "UNKNOWN_ID"), pb(1, 32, big, "TOO_LARGE"), a.rx(P.ack_final(1, 0, 0)), got_res(0, 0),
+            "tx -", "state OPEN"])
+    t1 = pair("A", max_calls=1)
+    v.case("local_order_before_full_call_table", ref + "a full table of issued calls (WOULD_BLOCK) comes last", t1,
+           [v.run(t1, "open"), cl(2, 33, 5000, PAY, "OK call=1"), t1.tx(P.data(2, P.REQUEST, 0, P.h_request(33, 1, 5000) + PAY, True)),
+            cl(3, 99, 5000, PAY, "UNKNOWN_ID"), cl(3, 33, 0, PAY, "INVALID_ARGUMENT"), cl(3, 33, 5000, big, "TOO_LARGE"),
+            cl(3, 33, 5000, PAY, "WOULD_BLOCK"), "tx -", "state OPEN"])
 
 
 def blocking(v):

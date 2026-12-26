@@ -16,7 +16,7 @@ from gen_rel_vec import NVec  # noqa: E402
 
 GROUPS = [gen_rel_acks.progress_windows, gen_rel_acks.final_rows, gen_rel_acks.progress_rows, gen_rel_timers.whole,
           gen_rel_timers.fragments, gen_rel_timers.calls, gen_rel_busy.nine_sends, gen_rel_busy.backpressure,
-          gen_rel_local.not_open, gen_rel_local.arguments, gen_rel_local.blocking, gen_rel_session.can_send,
+          gen_rel_local.not_open, gen_rel_local.arguments, gen_rel_local.order, gen_rel_local.blocking, gen_rel_session.can_send,
           gen_rel_session.ping, gen_rel_session.lost]
 
 

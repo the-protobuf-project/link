@@ -711,6 +711,7 @@ case setup_refused_application_closes
   state CLOSED
   tx 10020002
   tx -
+  count SESSIONS_LOST=1 SESSIONS_OPENED=0
 end
 
 case setup_busy_resent_as_new_message
@@ -909,7 +910,7 @@ case setup_peer_copy_repeats_ack
   rx 120000010603007FBEBB140204E5AFA9BC030101
   tx 200000
   tx -
-  count STALE_SEQ=1
+  count STALE_SEQ=1 REFUSED_UNSUPPORTED=0
   rx 200000
   got event OPEN arg=3
   state OPEN
