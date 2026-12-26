@@ -4,6 +4,8 @@ TEST-VECTOR GENERATION ONLY. Never ships in a runtime: variable-time, slow, not 
 Sections of the specification: 4 (functions), 5 (CipherState, SymmetricState, HandshakeState), 9 (psk0), 11.4 (explicit
 nonces), 12.1, 12.3 and 12.5 (the 25519, ChaChaPoly and SHA256 functions). Pattern NNpsk0: "-> psk, e" then "<- e, ee".
 Both ephemeral private keys, the prologue and the pre-shared key are inputs, so every byte is reproducible.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import hashlib

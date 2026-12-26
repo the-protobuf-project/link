@@ -1,6 +1,8 @@
 """Transport messages with explicit nonces and a whole NNpsk0 run, over lk_noise.
 
 TEST-VECTOR GENERATION ONLY. Never ships in a runtime: variable-time, slow, not reviewed for side channels.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import lk_noise

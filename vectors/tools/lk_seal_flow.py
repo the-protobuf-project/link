@@ -1,4 +1,7 @@
-"""The standard handshake of spec 10.3 as steps, and Flow: sealed packets with the counters of both directions."""
+"""The standard handshake of spec 10.3 as steps, and Flow: sealed packets with the counters of both directions.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
+"""
 
 import lk_pkt as P
 from lk_seal import SECURE, seal, secure

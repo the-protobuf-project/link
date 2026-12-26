@@ -3,6 +3,8 @@
 TEST-VECTOR GENERATION ONLY. Never ships in a runtime: variable-time, slow, not reviewed for side channels.
 Used to build the Noise handshake and SEALED packet bytes of the Link test vectors; a runtime takes the AEAD from its
 crypto library.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import struct

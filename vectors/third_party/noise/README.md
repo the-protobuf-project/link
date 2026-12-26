@@ -2,7 +2,7 @@
 
 One vector of the cacophony test-vector file, for exactly the protocol name `Noise_NNpsk0_25519_ChaChaPoly_SHA256`
 (revision 34 of the Noise Protocol Framework). It is the check that `vectors/tools/lk_noise_check.py` runs against the
-reference in `vectors/tools/lk_noise.py`. Test data only; it never ships in a runtime.
+reference in `vectors/tools/lk_noise.py`. Test data only; it never ships in a runtime. For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 
 | | |
 |---|---|

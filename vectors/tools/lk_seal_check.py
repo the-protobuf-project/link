@@ -1,4 +1,7 @@
-"""Checks of the security helpers against the bytes printed in spec 10.10 (and 3.7, 10.3). A failure is a finding."""
+"""Checks of the security helpers against the bytes printed in spec 10.10 (and 3.7, 10.3). A failure is a finding.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
+"""
 
 import lk_noise
 import lk_noise_run

@@ -1,6 +1,8 @@
 """Helpers for the protected-session vectors (spec 3.7, 10.3, 10.10): prologue, one handshake run, SEALED packets.
 
 Cryptography only through lk_noise.py and lk_noise_run.py (TEST-VECTOR GENERATION ONLY); nothing is written here.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import lk_noise

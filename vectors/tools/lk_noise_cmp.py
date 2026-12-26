@@ -5,6 +5,8 @@ Not part of the normal run: it needs the third-party package "cryptography" (the
 ChaCha20-Poly1305). Layers: X25519, ChaCha20-Poly1305, and the Noise layer (HKDF, then the whole NNpsk0 handshake
 and a transport message, built a second time here from the package's primitives).
 Usage: python3 -I -B vectors/tools/lk_noise_cmp.py [COUNT] [SEED]   (COUNT defaults to 100)
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import hashlib

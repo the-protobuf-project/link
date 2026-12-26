@@ -3,6 +3,8 @@
 TEST-VECTOR GENERATION ONLY. Never ships in a runtime: variable-time, slow, not reviewed for side channels.
 Call selfcheck() before generating vectors; it raises AssertionError at the first difference. A failure is a finding,
 never something to adjust.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 import json

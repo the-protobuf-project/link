@@ -2,6 +2,8 @@
 
 TEST-VECTOR GENERATION ONLY. Never ships in a runtime: variable-time, slow, not reviewed for side channels.
 Used to build the Noise handshake bytes of the Link test vectors; a runtime takes X25519 from its crypto library.
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
 """
 
 P = 2**255 - 19

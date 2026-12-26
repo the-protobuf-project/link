@@ -1,4 +1,7 @@
-"""SPair, the link under test of the security vectors (a Pair with the keys of 10.2 and the SECURE bit of 3.4)."""
+"""SPair, the link under test of the security vectors (a Pair with the keys of 10.2 and the SECURE bit of 3.4).
+
+For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1).
+"""
 
 import lk_pkt as P
 from lk_pair import Pair
