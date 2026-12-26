@@ -68,3 +68,18 @@ def reply_at_deadline(v):
     v.case("deadline_and_reply_same_time_issued", ref + "REQUEST not acknowledged", a,
            [request_taken(v, a, 1000), "now 999", "tx -", clock(1000), a.rx(rep()[0]), exp, "count CALLS_EXPIRED=1", a.tx(ack()),
             "tx -", "now 1100", a.rx(ack()), a.tx(cnl()), "tx -", a.rx(ack(0, 1)), "tx -", "state OPEN"])
+
+
+def position_first(v):
+    """A refused send set the flag. The REQUEST's final ACK frees its slot and the waiting CANCEL (after cancel() or a deadline)
+    takes the channel's position first (6.7, 7.4): CAN_SEND is reported, a send on that channel is WOULD_BLOCK again (flag
+    set), one on channel 3 is accepted; the CANCEL's final ACK gives the second CAN_SEND."""
+    a = caller()
+    other, p3 = publish(3, 32, 1, b"\x01"), P.data(3, P.PUBLISH, 0, P.h_publish(32) + b"\x01", True)
+    tail = [a.rx(ack()), "got event CAN_SEND", BLOCKED, other, a.tx(cnl()), a.tx(p3), "tx -", a.rx(ack(0, 1)),
+            "got event CAN_SEND", PUB, a.tx(P.data(2, P.PUBLISH, 2, P.h_publish(32) + b"\x01", True)), "tx -", "state OPEN"]
+    ref = "6.7, 7.4: the waiting CANCEL takes the freed position before CAN_SEND is reported; after "
+    v.case("cancel_takes_position_before_can_send", ref + "cancel()", a,
+           [request_taken(v, a), "cancel call=1 -> OK", got_res(1, 1), BLOCKED] + tail)
+    v.case("deadline_takes_position_before_can_send", ref + "a deadline", a,
+           [request_taken(v, a, 1000), "now 1000", got_res(1, 4), BLOCKED] + tail)

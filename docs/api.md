@@ -552,7 +552,7 @@ no native crash, no native packaging. Two layers:
 - A call that returns a result that is not OK returns the id 0.
 - nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds.
 - LinkCore has one listener; a completion carries the call id (0 for a publish and a ping) and the channel (0 for a ping), which is enough
-  because one acknowledged message is in flight per channel.
+  because one acknowledged message is in flight per channel; the channel of a call is the channel of its REQUEST, for every end of the call (a REPLY may come on another channel, and a call that ends without a REPLY has none).
 - Link: coroutines over LinkCore and a Transport. One internal coroutine owns the core (so "one owner per link" holds
   for every caller), reads the transport, runs timers at nextDeadline and sends what pollSend returns.
 
@@ -567,6 +567,16 @@ no native crash, no native packaging. Two layers:
 | State | tpp_link_get_state, on_event | state: StateFlow<LinkState> |
 | Close, ping | tpp_link_close, tpp_link_ping | close(reason); suspend ping() returns after the final ACK, throws CallFailed(UNAVAILABLE) when the session is lost |
 | Threads | one owner | any coroutine may call |
+
+Link (coroutines): behaviour
+- Transport fault: a send that throws, or an incoming flow that ends or throws, is transport down, and the application gets a notice. WOULD_BLOCK does not exist for a Kotlin transport: send suspends.
+- Every send that waits in Link's queue fails with UNAVAILABLE at a session loss, at a local close and at a transport fault, a best-effort publish too. Nothing is kept for the next session.
+- The timeout of call counts from the call to Link, also while it waits for a slot. With none left it ends DEADLINE_EXCEEDED and nothing is sent.
+- subscribe: one bounded queue per collector (default 16). The result is OK when at least one queue took the message, BUSY when all are full, NO_HANDLER with no collector. The owner never waits for a collector.
+- serve: a returned payload is a REPLY with status 0; CallFailed(status, detail) is that status and detail; any other exception is INTERNAL (13) with no detail; cancellation sends nothing. A reply refused as TOO_LARGE is sent once more as INTERNAL with no payload.
+- Link takes the first nonce of every transport up from the NonceSource and corrects 0, and a repeat of the previous first nonce, by adding 1.
+- close(reason) closes the Link for good: the CLOSE is handed to the transport, the transport is closed, later calls throw LinkClosed. A session-only close is not offered in v1.
+- The would_block counter also counts Link's own retries.
 
 Android BLE is one transport module (link/transports/ble-android), the only Android-specific code. Kotlin 2.5.0 and
 kotlinx.coroutines 1.11.0 are the versions chosen in the research notes.

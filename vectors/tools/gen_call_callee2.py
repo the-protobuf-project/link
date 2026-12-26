@@ -73,3 +73,23 @@ def reply_limits(v):
            [handshake(v, b, True), b.rx(req()[0]), got(), b.tx(ack()), "reply call=1 status=0 payload=08D00F -> OK",
             b.tx(r), b.rx(ack(4, 0)), "now 5000", "tx -", "reply call=1 status=0 payload=- -> NOT_FOUND",
             b.rx(req(seq=1)[0]), got(), b.tx(ack(0, 1))])
+
+
+def reply_order(v):
+    """6.7: reply() rejects locally in this order: invalid argument (status above 16), NOT_FOUND, TOO_LARGE, WOULD_BLOCK."""
+    b, inv = callee(), "reply call=%d status=%d payload=- -> INVALID_ARGUMENT"
+    v.case("callee_reply_invalid_argument_first", "6.7: a status above 16 is INVALID_ARGUMENT before NOT_FOUND and NOT_OPEN; "
+           "the call stays in Handling", b,
+           [handshake(v, b, True), b.rx(req()[0]), got(), b.tx(ack()), inv % (4, 17), inv % (1, 255), "tx -",
+            "reply call=1 status=16 payload=- -> OK", b.tx(rep(st=16, pl=b"")[0]), b.rx(ack()), "tx -",
+            b.rx(req(seq=1, call=2)[0]), got(2), b.tx(ack(0, 1)), "down", "got event SESSION_LOST arg=TRANSPORT_DOWN",
+            "state CLOSED", inv % (2, 17), "tx -"])
+    p, big = callee("b_m32", peer=dict(max_message=32)), "payload=" + bytes(range(33)).hex().upper()
+    v.case("callee_reply_not_found_before_too_large_would_block", "6.7: NOT_FOUND before TOO_LARGE and WOULD_BLOCK, "
+           "TOO_LARGE before WOULD_BLOCK; no flag", p,
+           [handshake(v, p, True), p.rx(req(seq=0, call=1)[0]), got(1), p.tx(ack(0, 0)), p.rx(req(seq=1, call=2)[0]),
+            got(2), p.tx(ack(0, 1)), "reply call=7 status=0 %s -> NOT_FOUND" % big,
+            "reply call=1 status=0 %s -> TOO_LARGE" % big, "reply call=1 status=0 payload=08D00F -> OK", p.tx(rep()[0]),
+            "reply call=7 status=0 payload=08D00F -> NOT_FOUND", "reply call=2 status=0 %s -> TOO_LARGE" % big,
+            "tx -", p.rx(ack()), "tx -", "state OPEN"])
+

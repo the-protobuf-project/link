@@ -24,11 +24,11 @@ name, and a case checks it.
 | `vectors/sequence.linkvec` | 49 | Sections 5.1 to 5.3: the two sequence spaces, d = 0/255/ahead/old, wrap, the best-effort window, ACK flags, every refused status and the d = 255 copy of a refused message (STALE_SEQ only). |
 | `vectors/fragments.linkvec` | 44 | Sections 6.1 and 6.2: the sender cuts, the receiver reassembles; the reassembly timer due at the time the next fragment arrives (`clock`: the slot is gone first: BUSY in both modes, a repeated first fragment takes a new slot, a best-effort continuation is NO_SLOT); the kind nibble of a continuation is not looked at, and a continuation with no slot before receive-ready is BUSY or NO_SLOT, not NOT_OPEN (5.4); a BAD_FRAGMENT at 2000 does not restart the reassembly timer: the slot goes at 3000 (6.2). |
 | `vectors/scheduler.linkvec` | 20 | Sections 5.5 and X6: which packet is returned next, priorities. |
-| `vectors/calls.linkvec` | 122 | Sections 7.1 to 7.6, 14.4 and 14.5: calls as caller and callee (a REQUEST cancelled or expired while it waits for a BUSY resend changes no seq; the deadline of a Cancelling call does nothing; handlers that return MALFORMED; call X waits for its CANCEL while call Y of the same channel holds the position in BusyWait or in flight, 7.4; the deadline due at the time its REPLY arrives (`clock`): DEADLINE_EXCEEDED first, then the REPLY is dropped and answered OK, the ACK before the CANCEL, REQUEST acknowledged or not). |
+| `vectors/calls.linkvec` | 126 | Sections 7.1 to 7.6, 14.4 and 14.5: calls as caller and callee (a REQUEST cancelled or expired while it waits for a BUSY resend changes no seq; the deadline of a Cancelling call does nothing; handlers that return MALFORMED; call X waits for its CANCEL while call Y of the same channel holds the position in BusyWait or in flight, 7.4; the deadline due at the time its REPLY arrives (`clock`): DEADLINE_EXCEEDED first, then the REPLY is dropped and answered OK, the ACK before the CANCEL, REQUEST acknowledged or not; the local rejections of `reply` in the order of 6.7: a status above 16 is INVALID_ARGUMENT before NOT_FOUND, also after a session loss; NOT_FOUND before TOO_LARGE and WOULD_BLOCK, and none of them sets the CAN_SEND flag; NOT_FOUND before NOT_OPEN is in the `served_lost_*` cases; a waiting CANCEL, after `cancel` or a deadline, takes the freed position of the channel before CAN_SEND is reported: a send on that channel is WOULD_BLOCK again, one on another channel is accepted). |
 | `vectors/crc_binding.linkvec` | 39 | Section 4.3 and 15 on a datagram binding with the CRC trailer. |
 | `vectors/stream.linkvec` | 41 | Section 4.4: the stream binding, the extra 00, chunks, resynchronisation, Fmax, the frame 01, PACKETS_IN (a frame that fails COBS or is too long is not counted); section 13: the extra 00 in front of the first frame after a silence of 2^31 ms or more. |
 
-The case counts (1061 cases in all) are those of the files after the step `clock` was added; `tools/check_vectors.sh` prints the current ones.
+The case counts (1065 cases in all) are those of the files after the step `clock` was added; `tools/check_vectors.sh` prints the current ones.
 
 Case names are the prefix of what they test (`bad_varint_*`, `stale_seq_*`, `crc_*`, ...); the `ref` line of every case names the
 section of the spec that decides it.
@@ -248,15 +248,18 @@ library only; every file is at most 200 lines and every function has a docstring
 These are things that spec.md (after the sheets S1 to S9, T1 to T19 and E1 to E13) still does not decide, or that this format cannot
 say (and rules that no vector can cover). No case checks them; each is listed with its place in spec.md (section, line). The open points of the earlier sheets about
 PACKETS_IN beside bad frames, HANDLER_BAD_RESULT with REFUSED_MALFORMED, the REFUSED counters of a d = 255 copy, the order of the
-local rejections of 6.7 and the counter of an oversize CLOSE are decided (3.5, 3.6, 5.2, 6.7, 8.5) and are checked now. The cause MTU
+local rejections of 6.7 (that of `reply` too) and the counter of an oversize CLOSE are decided (3.5, 3.6, 5.2, 6.7, 8.5) and are checked now. The cause MTU
 (4.2: what a message in flight is, the kept packet size, BusyWait, a message with no packet made, the loss inside `set_mtu`) is decided and
 checked, and so is the rule that a best-effort publish gets no completion at a loss (8.7); CAN_SEND is a hint
-(6.7), and the order of several waiting CANCELs is declared not specified (7.4): no case depends on either. A timer that is due at the
+(6.7; a waiting CANCEL takes the freed position first, and a case checks it), and the order of several waiting CANCELs is declared not specified (7.4): no case depends on it. A timer that is due at the
 time of the next step (spec 1) is decided and checked with the step `clock`: `set_mtu` with a retransmission or the last retry due, the
 last retry's timer with a DATA packet, a final ACK or a HELLO, setup_timeout with the peer's SETUP, a call deadline with its REPLY, the
 reassembly timer with the next fragment. A stray packet in the step that enters state HELLO is decided too (6.5, 8.2: the one pending
 HELLO counts for every cause that asked for it) and is checked.
 
+- 7.4 (call ids): the counter skips the id of every entry still in the table of issued calls, a Replied entry too. This shows only after the
+  counter wrapped, that is after 65535 calls in one session, and the format has no step that sets the counter: a case would need three steps
+  per call (about 6 MB). No case checks it.
 - 8.7 lines 557 and 590: the SESSION_LOST events "of a flood of HELLOs may be coalesced": no rule says how many are delivered, so
   no vector floods a session with HELLOs that reset it.
 - 8.7 line 555: with more than one item in flight at a loss the order of their completions is "no specified order": every case
