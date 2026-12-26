@@ -779,18 +779,9 @@ The tables are the complete definition. The diagrams show the main paths only: e
 
 ### 14.1 Session
 
-```mermaid
-stateDiagram-v2
-    [*] --> CLOSED
-    CLOSED --> HELLO: transport up
-    HELLO --> ESTABLISHED: peer echoes my nonce
-    ESTABLISHED --> OPEN: both SETUPs done
-    ESTABLISHED --> HELLO: session lost
-    OPEN --> HELLO: session lost
-    HELLO --> CLOSED: transport down or close
-    ESTABLISHED --> CLOSED: transport down or close
-    OPEN --> CLOSED: transport down or close
-```
+<p align="center">
+  <img src="assets/session.svg" alt="A session opens in three steps; a lost session goes back to HELLO, and a lost transport or a close goes back to CLOSED." width="900">
+</p>
 
 The diagram shows how a session opens and how it ends; what each HELLO and SETUP does inside a state is in the table.
 
@@ -815,23 +806,11 @@ Session lost is caused by RETRIES, CLOSE_RECEIVED, SETUP_TIMEOUT, MTU, or PEER_R
 
 ### 14.2 Sender of one acknowledged message (per channel)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Idle
-    Idle --> Sending: send accepted
-    Sending --> Waiting: last packet taken
-    Waiting --> Sending: timer, retries left
-    Sending --> BusyWait: ACK is BUSY
-    Waiting --> BusyWait: ACK is BUSY
-    BusyWait --> Sending: delay over
-    Sending --> Idle: other final ACK
-    Waiting --> Idle: other final ACK
-    Sending --> Lost: no retries left
-    Waiting --> Lost: no retries left
-    Lost --> [*]: session lost
-```
+<p align="center">
+  <img src="assets/sender.svg" alt="A message goes from Idle through Sending and Waiting back to Idle; a BUSY peer delays it, a timer resends it, and without retries left the session is lost." width="900">
+</p>
 
-The diagram shows the way of one message; "other final ACK" is any status but BUSY. The 9th BUSY, progress ACKs and a lost session are in the table.
+The diagram shows the way of one message. A BUSY, an "any but BUSY" status and the last retry can also come while the state is still Sending. The 9th BUSY, progress ACKs and a lost session are in the table.
 
 | Event | Idle | Sending | Waiting | BusyWait |
 |---|---|---|---|---|
@@ -851,13 +830,9 @@ The diagram shows the way of one message; "other final ACK" is any status but BU
 
 ### 14.3 Receiver slot (per channel and ACKREQ space)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Free
-    Free --> Filling: first fragment
-    Filling --> Filling: next fragment
-    Filling --> Free: complete, given up or session lost
-```
+<p align="center">
+  <img src="assets/receiver.svg" alt="The first fragment takes a slot, each next fragment fills it, and the slot is free again when the message is complete, given up or the session is lost." width="900">
+</p>
 
 The diagram shows a message that needs a slot; one that fits in a single packet takes none. What counts as "given up" is in the table.
 
@@ -877,20 +852,11 @@ A packet whose seq differs from the slot's seq is treated as having no slot (sec
 
 ### 14.4 Caller side of a call
 
-```mermaid
-stateDiagram-v2
-    [*] --> Issued: call
-    Issued --> Waiting: REQUEST ACK OK
-    Issued --> Replied: REPLY came first
-    Issued --> Cancelling: deadline or cancel
-    Waiting --> Cancelling: deadline or cancel
-    Issued --> [*]: REQUEST refused
-    Waiting --> [*]: REPLY
-    Replied --> [*]: REQUEST ACK
-    Cancelling --> [*]: CANCEL ACK
-```
+<p align="center">
+  <img src="assets/caller.svg" alt="A call waits for its REPLY; the REPLY may come before the REQUEST's ACK, and a deadline or a cancel ends the call early." width="900">
+</p>
 
-The diagram shows the usual ways through a call. A lost session ends every state; that and the BUSY cases are in the table.
+The diagram shows the usual ways through a call; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table.
 
 Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()).
 
@@ -909,17 +875,11 @@ Replied is not visible to the application: the call is complete (section 7.4, wh
 
 ### 14.5 Callee side of a call
 
-```mermaid
-stateDiagram-v2
-    [*] --> Reserved: REQUEST starts
-    Reserved --> Handling: delivered
-    Reserved --> [*]: refused or timed out
-    Handling --> Replying: reply accepted
-    Handling --> [*]: cancelled or expired
-    Replying --> [*]: REPLY ACK
-```
+<p align="center">
+  <img src="assets/callee.svg" alt="A REQUEST is delivered, handled once and answered; it ends early when it is refused, times out, is cancelled or expires." width="900">
+</p>
 
-The diagram shows how a call is served. A lost session ends every state; that and the BUSY cases are in the table.
+The diagram shows how a call is served; "done" is the end, not a state. A lost session ends every state; that and the BUSY cases are in the table.
 
 | Event | Reserved | Handling | Replying |
 |---|---|---|---|
