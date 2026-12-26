@@ -1,7 +1,7 @@
 """Security vectors: sizes in a protected session (spec 4.2, 10.3): unit 41, the unit floor, set_mtu, a fragmented SECURE message."""
 
 import lk_pkt as P
-from gen_sec_lib import ack, flow, got_ref, go, la, lb, noprot, renew
+from gen_sec_lib import ack, flow, got_ref, go, la, lb, noprot, renew, NAME
 from lk_out import count, publish
 from lk_seal import secure
 
@@ -37,14 +37,18 @@ def app_messages(v):
                [go(v, p, "open"), rx, got, g.tx(ack(0, 0, 3)), "tx -", noprot(), "state OPEN"])
 
 
-def floor_case(v, p, name, ref, status=2):
-    """A case for a required link p that does not start (unit floor, own key): no SECURE message sent, one event with status."""
+def floor_case(v, p, name, ref, status=2, answer=False):
+    """A case for a required link p that does not start (unit floor, own key): no SECURE message sent, one event with status.
+
+    A responder is sent the SECURE message 1 of its peer, an initiator one only when answer is set (its message 2 is the stand-in);
+    the link answers it with the status it reported and counts REFUSED_<status>, and no second event (10.3, 8.6).
+    """
     me, pr = p.nonce, p.pr["nonce"]
     if p.second:
         est = [p.rx(p.hello_pr(1, me)), got_ref(status), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
     else:
         est = [p.rx(p.hello_pr(0, me)), got_ref(status), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
-    extra = [] if p.init else [p.rx(secure(0, p.run().payload(1))), p.tx(ack(2, 0)), count(REFUSED_TOO_LARGE=1)]
+    extra = [p.rx(secure(0, p.run().payload(2 if p.init else 1))), p.tx(ack(status, 0)), count(**{"REFUSED_" + NAME[status]: 1})] if answer or not p.init else []
     v.case(name, ref, p, [go(v, p, "hello"), est, extra, "tx -", "now 10000", "tx -", "state ESTABLISHED", noprot()])
 
 
@@ -65,6 +69,8 @@ def own_key(v):
     p = lb("nk2", key_id=2, mtu=40)
     floor_case(v, p, "initiator_without_key_and_below_the_floor_reports_the_floor", "10.3: no key for key_id 2 and unit 40: "
                "the unit floor is the one reported (TOO_LARGE)")
+    p = lb("nk3", key_id=2)
+    floor_case(v, p, "initiator_without_key_answers_a_secure_message_unknown_id", "10.3: no key for key_id 2: a SECURE message of the peer is answered UNKNOWN_ID, as reported", 3, answer=True)
 
 
 def mtu_change(v):
