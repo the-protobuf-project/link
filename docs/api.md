@@ -195,7 +195,7 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
 #define TPP_LINK_LOST_PEER_RESTART 3 /* PEER_RESTART: the peer's nonce changed. */
 #define TPP_LINK_LOST_TRANSPORT_DOWN 4 /* TRANSPORT_DOWN: tpp_link_transport_down was called. */
 #define TPP_LINK_LOST_SETUP_TIMEOUT 5 /* SETUP_TIMEOUT: ESTABLISHED but not OPEN after setup_timeout_ms. LOCAL_CLOSE has no code (no EV_LOST). */
-#define TPP_LINK_LOST_MTU 6 /* The unit became smaller than a message in flight. */
+#define TPP_LINK_LOST_MTU 6 /* The unit became smaller than a message that uses the old size. */
 /* ---- opaque state ---- */
 typedef struct tpp_link tpp_link;   /* Lives in caller memory; only its address is meaningful. */
 /* ---- structs the caller fills (every one starts with struct_size, abi_version) ---- */
@@ -310,8 +310,8 @@ int32_t tpp_link_close(tpp_link *l, uint32_t reason, uint64_t now_ms);
 int32_t tpp_link_set_mtu(tpp_link *l, uint32_t mtu, uint64_t now_ms);
     /* The transport reports a new unit size, >= 20 (>= 24 with the CRC trailer on a datagram binding; else INVALID_ARGUMENT);
        a larger size is used by messages started afterwards, one already started keeps its size. It first runs the timers that are due
-       (spec.md section 1). A size below the packet size kept for a message in flight loses the session at once, inside the call, with
-       TPP_LINK_LOST_MTU (spec.md section 4.2): the completions and EV_LOST are reported before it returns. poll_send's buffer must hold
+       (spec.md section 1). A size below the packet size kept for a message that uses the old size (spec.md section 4.2) loses the session at once, inside the call, with
+       TPP_LINK_LOST_MTU: the completions and EV_LOST are reported before it returns. poll_send's buffer must hold
        it. Callbacks can run inside it; called inside a callback it returns BAD_STATE, like the other entry points that are not publish,
        call, cancel, reply or ping (BAD_STATE after deinit too). */
 /* ---- the three entry points ---- */
@@ -354,8 +354,7 @@ int32_t tpp_link_get_counters(const tpp_link *l, tpp_link_counters *out);    /* 
 How the entry points are used: after every call into the link (receive, tick, publish, call, cancel, reply, ping,
 transport_up, transport_down, close, set_mtu), call poll_send until it reports 0 bytes, then sleep until tpp_link_next_deadline or the
 next event. A callback may call publish, call, cancel, reply and ping (they run no timers); the unit is sent by the loop
-afterwards. Units come out in the order of spec.md section 5.5, Which packet is sent next: a queued CLOSE, a pending HELLO,
-pending ACKs, then DATA of the lowest channel. On entering ESTABLISHED the core queues one HELLO (E = 1, spec.md section 8.2)
+afterwards. Units come out in the order of spec.md section 5.5, Which packet is sent next. On entering ESTABLISHED the core queues one HELLO (E = 1, spec.md section 8.2)
 besides its SETUP, so the first poll_send after the receive that completed the handshake returns that HELLO.
 
 ### 2.1 Typed helpers for C
@@ -479,8 +478,7 @@ The six rules:
 5. Every entry point that takes now_ms first runs the timers that are due (spec.md section 1), so a callback can run
    inside any of them (receive, tick, poll_send, transport_up, transport_down, publish, call, cancel, reply, ping,
    close, set_mtu), on the thread of that call; never inside init, deinit, state_size, wire_unit_size, next_deadline or the get_ functions.
-   set_mtu is one of them: a size below the packet size kept for a message in flight loses the session (cause MTU) at once, inside the call,
-   and the completions and SESSION_LOST are reported before it returns. Inside a callback the application may call publish, call, cancel,
+   set_mtu is one of them (it can lose the session, cause MTU, inside the call: see its comment). Inside a callback the application may call publish, call, cancel,
    reply and ping, which run no timers; the other entry points (receive, tick, poll_send, set_mtu, deinit, transport_up, transport_down,
    close) return BAD_STATE. When the completions and
    SESSION_LOST are reported, the state has already changed (HELLO or CLOSED): a publish, call or ping made from such a callback is refused
@@ -524,7 +522,7 @@ C++ adds no behaviour. It makes the C contract hard to misuse. No exceptions, no
 - Result<T> and Status replace exceptions: a value holding a T or a negative code, with explicit operator bool.
   WOULD_BLOCK is a normal Status.
 - Call is a scoped handle; an explicit Call::cancel() cancels the call if it has not completed and runs the done callback with CANCELLED,
-  as in C. Only the destructor cancels without running the done callback, because what the callback captured may be gone by then.
+  as in C. Only the destructor cancels without running the done callback, because what the callback captured may be gone by then; move assignment over a Call that is still open does the same for the old call.
 - Topic<T> carries id, channel and acknowledged; Method<Req, Rep> carries id and channel (a call is always acknowledged). A Codec concept: CodecFor<T>::encode(const T&,
   std::span<std::byte>) -> Result<std::size_t> and CodecFor<T>::decode(std::span<const std::byte>) -> Result<T>.
   Generated code instantiates exactly this; hand-written code specialises CodecFor.
@@ -578,40 +576,34 @@ ends a call or an acknowledged publish (delivered to on_result), or is sent in a
 | Callee replies with its own status | OK | that status (17..255 arrives as UNKNOWN, 2); payload is present when the REPLY carried bytes, also with a non-zero status (optional error detail, spec.md section 7.1) |
 | tpp_link_ping, tpp_link_close | OK | ping: 0 at its final ACK OK (another final status as above, spec.md section 7.5); UNAVAILABLE when the session is lost or closed |
 
-A REPLY that arrives while the REQUEST is still in flight completes the call at once (on_result runs); the entry stays as Replied,
-invisible to the application, until the REQUEST's final ACK or session loss: tpp_link_cancel returns NOT_FOUND, a second REPLY is
-dropped and answered OK (spec.md section 7.4).
+A REPLY that arrives while the REQUEST is still in flight completes the call at once (on_result runs); the entry stays as
+Replied (spec.md section 7.4), so tpp_link_cancel returns NOT_FOUND.
 DEADLINE_EXCEEDED, CANCELLED and UNAVAILABLE mean the handler ran zero or one time; Link cannot say which (spec.md section 7,
 Messages and calls). Retrying after UNAVAILABLE is the application's decision.
 
 Handler results: on_message and on_request return OK, BUSY (final ACK BUSY: refused now, the peer sends it again),
 NO_HANDLER, UNKNOWN_ID, UNSUPPORTED or INVALID_ARGUMENT (ACK MALFORMED). Any other value is a bug: the answer is
-MALFORMED and handler_bad_result counts it. A NULL callback answers NO_HANDLER. If tpp_link_reply for the call was accepted before on_request returns, the result is ignored and the
-final status is OK; a result other than OK is counted in handler_bad_result (spec.md section 7.3, Delivery of each kind). A retired id is
+MALFORMED and handler_bad_result counts it. A NULL callback answers NO_HANDLER. A reply accepted before on_request returns makes the result ignored (spec.md section 7.3, Delivery of each kind). A retired id is
 a local mark outside the core
 (spec.md section 9, Payload, codec ids, names and schema): the handler, in generated dispatch code, returns UNKNOWN_ID for
-one, and the sending code rejects it the same way (spec.md section 6.7, Backpressure). A reply after the deadline: the entry was
-freed at expiry and the handler was told (EV_CALL_EXPIRED), so tpp_link_reply returns NOT_FOUND ("no such call"), as after
-EV_CALL_CANCELLED or an accepted reply. The handler can stop work on either event.
+one, and the sending code rejects it the same way (spec.md section 6.7, Backpressure). tpp_link_reply returns TPP_LINK_E_NOT_FOUND ("no such call") for each of the three causes of spec.md section 7.4. The handler can stop work on EV_CALL_EXPIRED or EV_CALL_CANCELLED.
 
 ### 6.2 Backpressure (WOULD_BLOCK)
 An acknowledged send (acknowledged publish, call, reply, ping) returns WOULD_BLOCK when the channel already has an
-acknowledged message in flight (one per channel and direction in v1; a call holds it until the final ACK of its request, not
-until the reply; a message waiting for a BUSY resend keeps its slot and its place and still counts; so does a call cancelled by
-tpp_link_cancel or by its deadline, until its CANCEL has its final ACK or the entry is freed without one, spec.md section 7.4). Any send returns it when no tx slot
+acknowledged message in flight (spec.md sections 6.7 and 7.4; a call holds it until the final ACK of its request, not
+until the reply). Any send returns it when no tx slot
 is free, and call when the table of calls issued is full. Nothing is queued or lost. The application keeps the data and
 retries after TPP_LINK_EV_CAN_SEND (arg is 0) or the next tick. A best-effort message also holds a tx slot until
 the transport takes it, so a slow transport shows as WOULD_BLOCK, not as memory growth. Strict priority can starve a low
 channel (spec.md section 5, Channels, sequence numbers and sending order); the would_block counter shows it. Kotlin suspends instead.
 
-Best effort (spec.md section 5.2): a copy whose seq is the last accepted one or one of the 15 before it (the staleness window of
-16, fixed in v1) is dropped (drop_stale_seq); a copy reordered by 16 or more messages of one channel is taken as new. A fragment
-above the slot's next_offset is a gap (drop_gap): the slot is freed and later fragments find none (drop_no_slot).
+Best effort: a copy inside the staleness window of 16 is dropped (drop_stale_seq, spec.md section 5.2). A fragment above the
+slot's next_offset is a gap (drop_gap) and later fragments find no slot (drop_no_slot, spec.md section 6.2).
 
 ### 6.3 Session lost, names differ, schemas differ
 | Situation | C and C++ | Kotlin |
 |---|---|---|
-| Session lost (retries, CLOSE, peer restart, setup timeout, unit smaller than a message in flight (MTU), transport down) | EV_LOST with the reason; each open call, acknowledged publish and ping gets on_result UNAVAILABLE; slots and tables are cleared; with the transport still up, the state is HELLO and the handshake restarts with a new nonce (transport down: CLOSED, and from state HELLO no EV_LOST, because no session existed, spec.md section 8.7; tpp_link_close ends the same way but raises no EV_LOST, and the state is CLOSED at once, the CLOSE still to be taken) | LinkState leaves Open for Connecting; waiting calls throw CallFailed(UNAVAILABLE) |
+| Session lost (retries, CLOSE, peer restart, setup timeout, unit smaller than the packet size of a message that uses the old size (MTU), transport down) | EV_LOST with the reason; each open call, acknowledged publish and ping gets on_result UNAVAILABLE; slots and tables are cleared; the state is then HELLO with a new nonce while the transport is still up, or CLOSED after tpp_link_close (the CLOSE still to be taken) and on transport down; from state HELLO no EV_LOST (no session existed), and tpp_link_close raises none in any state (spec.md sections 8.5 and 8.7) | LinkState leaves Open for Connecting; waiting calls throw CallFailed(UNAVAILABLE) |
 | Link version incompatible | EV_INCOMPATIBLE; state stays HELLO | LinkState.Incompatible |
 | Names differ (if one table is only a prefix of the other, or one is empty, no event: agreed_names is the shorter count) | EV_NAMES_DIFFER; peer_info.agreed_names = 0; publish and call return UNKNOWN_ID; an incoming id is answered UNKNOWN_ID and no handler runs; control still works | LinkState.Open(namesAgreed = 0); calls throw UnknownId (a LinkException) |
 | Schemas differ | EV_SCHEMAS_DIFFER; peer_info.schemas_equal = 0; Link continues and the application decides | LinkState.Open(schemasEqual = false) |
@@ -634,7 +626,7 @@ A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair.
 | ordered | Never delivers a unit after one sent later. |
 | reliable | While connected, every unit arrives; a binding that sets it never loses a taken unit (see send). If false on either side, Link adds progress ACKs and the fragment window. |
 | connected | Has the events up and down; nothing is sent on the wire for it. |
-| send(unit) | Hand over one unit: OK, WOULD_BLOCK (the stack refused it) or a negative error. A unit that poll_send returned is taken (spec.md section 1): the driver keeps a unit its stack refuses and sends it later, before it asks the core for another; it never drops one. A transport that cannot do this does not claim reliable. |
+| send(unit) | Hand over one unit: OK, WOULD_BLOCK (the stack refused it) or a negative error. A unit that poll_send returned is taken (spec.md section 1): the driver keeps a unit its stack refuses and sends it later, before it asks the core for another (spec.md section 4.1). |
 | receive | Pass units (or stream chunks) to tpp_link_receive. |
 | up | Connected (BLE: the central enabled notifications): call tpp_link_transport_up(nonce). |
 | down | Disconnected: call tpp_link_transport_down. |
