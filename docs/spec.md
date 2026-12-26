@@ -775,31 +775,24 @@ RAM per connection = state budget + reassembly slots x max_message + transmit sl
 
 ## 14. State machines
 
-The tables are the complete definition. Every edge of a diagram has a cell in the table that follows it, but not every cell is drawn as an edge. In every table, "drop" means drop silently and count the reason unless a send is named.
+The tables are the complete definition. The diagrams show the main paths only: every edge has a cell in the table that follows it, but not every cell is drawn as an edge. In every table, "drop" means drop silently and count the reason unless a send is named.
 
 ### 14.1 Session
 
 ```mermaid
 stateDiagram-v2
     [*] --> CLOSED
-    CLOSED --> HELLO: transport up, new nonce, send HELLO
-    HELLO --> HELLO: peer HELLO without my nonce echoed, reply
-    HELLO --> HELLO: HELLO of another nonce overwrites peer_nonce
-    HELLO --> HELLO: HELLO with my own nonce, dropped, nonce replaced, nothing sent
-    HELLO --> HELLO: incompatible peer, recorded, one reply, application told
-    HELLO --> ESTABLISHED: peer HELLO echoes my nonce, queue SETUP, start setup_timeout, send one HELLO
-    ESTABLISHED --> OPEN: my SETUP acked OK and peer SETUP processed
-    ESTABLISHED --> ESTABLISHED: HELLO of another nonce without my echo, keep session, send HELLO if 100 ms passed
-    OPEN --> OPEN: HELLO of another nonce without my echo, keep session, send HELLO if 100 ms passed
-    ESTABLISHED --> ESTABLISHED: HELLO with my own nonce, dropped, nothing sent
-    OPEN --> OPEN: HELLO with my own nonce, dropped, nothing sent
-    ESTABLISHED --> ESTABLISHED: SETUP refused, setup_timeout stopped, application decides
-    ESTABLISHED --> HELLO: session lost, transport up
-    OPEN --> HELLO: session lost, transport up
-    HELLO --> CLOSED: transport down or local close
-    ESTABLISHED --> CLOSED: transport down, or local close (the CLOSE is still to be taken)
-    OPEN --> CLOSED: transport down, or local close (the CLOSE is still to be taken)
+    CLOSED --> HELLO: transport up
+    HELLO --> ESTABLISHED: peer echoes my nonce
+    ESTABLISHED --> OPEN: both SETUPs done
+    ESTABLISHED --> HELLO: session lost
+    OPEN --> HELLO: session lost
+    HELLO --> CLOSED: transport down or close
+    ESTABLISHED --> CLOSED: transport down or close
+    OPEN --> CLOSED: transport down or close
 ```
+
+The diagram shows how a session opens and how it ends; what each HELLO and SETUP does inside a state is in the table.
 
 | From | Event | To | Action |
 |---|---|---|---|
@@ -825,27 +818,20 @@ Session lost is caused by RETRIES, CLOSE_RECEIVED, SETUP_TIMEOUT, MTU, or PEER_R
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> Sending: send accepted into a transmit slot
-    Sending --> Sending: progress ACK advances, next fragment
+    Idle --> Sending: send accepted
     Sending --> Waiting: last packet taken
-    Sending --> Sending: timer expiry, retries left, from acked offset
-    Waiting --> Sending: timer expiry, retries left
-    Sending --> Idle: final ACK OK, report OK
-    Waiting --> Idle: final ACK OK, report OK
-    Waiting --> Idle: final ACK other than OK or BUSY, report status
-    Sending --> Idle: final ACK other than OK or BUSY
-    Sending --> BusyWait: final ACK BUSY, slot kept
-    Waiting --> BusyWait: final ACK BUSY, slot kept
-    BusyWait --> Sending: delay over, same content, next seq
-    Sending --> Idle: final ACK BUSY for the 9th send, completion by section 6.6
-    Waiting --> Idle: final ACK BUSY for the 9th send, completion by section 6.6
-    Sending --> Lost: timer expiry, retries used up
-    Waiting --> Lost: timer expiry, retries used up
-    Sending --> Idle: session lost
-    Waiting --> Idle: session lost
-    BusyWait --> Idle: session lost
+    Waiting --> Sending: timer, retries left
+    Sending --> BusyWait: ACK is BUSY
+    Waiting --> BusyWait: ACK is BUSY
+    BusyWait --> Sending: delay over
+    Sending --> Idle: other final ACK
+    Waiting --> Idle: other final ACK
+    Sending --> Lost: no retries left
+    Waiting --> Lost: no retries left
     Lost --> [*]: session lost
 ```
+
+The diagram shows the way of one message; "other final ACK" is any status but BUSY. The 9th BUSY, progress ACKs and a lost session are in the table.
 
 | Event | Idle | Sending | Waiting | BusyWait |
 |---|---|---|---|---|
@@ -868,19 +854,12 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Free
-    Free --> Filling: first fragment accepted, more data to come
-    Free --> Free: first fragment complete in one packet, delivered without a slot
-    Filling --> Filling: fragment at next_offset
-    Free --> Free: acknowledged continuation fragment, no slot, answer BUSY
-    Filling --> Filling: acknowledged duplicate, gap or repeat of the first fragment, progress ACK if in use
-    Filling --> Filling: best-effort duplicate, dropped
-    Filling --> Free: best-effort gap, slot freed, dropped as GAP
-    Filling --> Free: last fragment, deliver, answer
-    Filling --> Free: first fragment of the slot's seq answered UNSUPPORTED or MALFORMED
-    Filling --> Free: reassembly timeout, silent
-    Filling --> Free: accepted best-effort seq of the channel, or whole current message of the key
-    Filling --> Free: session lost
+    Free --> Filling: first fragment
+    Filling --> Filling: next fragment
+    Filling --> Free: complete, given up or session lost
 ```
+
+The diagram shows a message that needs a slot; one that fits in a single packet takes none. What counts as "given up" is in the table.
 
 | Packet | Free | Filling |
 |---|---|---|
@@ -900,23 +879,18 @@ A packet whose seq differs from the slot's seq is treated as having no slot (sec
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Issued: call accepted, REQUEST queued
-    Issued --> Waiting: REQUEST final ACK OK
-    Issued --> Issued: REQUEST final ACK BUSY, sent again as a new message
-    Issued --> [*]: final ACK error, completed with mapped status
-    Issued --> Replied: REPLY received, completed with its status
-    Issued --> Cancelling: deadline expiry or cancel
-    Issued --> [*]: deadline expiry or cancel while the REQUEST waits for a BUSY resend, entry freed
-    Issued --> [*]: session lost, UNAVAILABLE
-    Waiting --> [*]: REPLY, completed with its status
-    Waiting --> Cancelling: deadline expiry or cancel
-    Waiting --> [*]: session lost, UNAVAILABLE
-    Replied --> [*]: REQUEST final ACK of any status, entry freed
-    Replied --> [*]: session lost, entry freed
-    Cancelling --> Cancelling: REQUEST final ACK OK, CANCEL sent
-    Cancelling --> [*]: REQUEST final ACK not OK, entry freed, no CANCEL
-    Cancelling --> [*]: CANCEL final ACK or session lost
+    [*] --> Issued: call
+    Issued --> Waiting: REQUEST ACK OK
+    Issued --> Replied: REPLY came first
+    Issued --> Cancelling: deadline or cancel
+    Waiting --> Cancelling: deadline or cancel
+    Issued --> [*]: REQUEST refused
+    Waiting --> [*]: REPLY
+    Replied --> [*]: REQUEST ACK
+    Cancelling --> [*]: CANCEL ACK
 ```
+
+The diagram shows the usual ways through a call. A lost session ends every state; that and the BUSY cases are in the table.
 
 Replied is not visible to the application: the call is complete (section 7.4, which also gives the results of cancel()).
 
@@ -937,17 +911,15 @@ Replied is not visible to the application: the call is complete (section 7.4, wh
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Reserved: REQUEST admitted, callee entry reserved
-    Reserved --> Handling: REQUEST delivered, final ACK OK, deadline started
-    Reserved --> [*]: answered with an error, slot timeout or session lost
-    Handling --> Replying: reply accepted for sending
-    Handling --> Handling: reply() before OPEN, NOT_OPEN, entry stays
-    Handling --> [*]: CANCEL received, CALL_CANCELLED
-    Handling --> [*]: deadline expired, CALL_EXPIRED
-    Handling --> [*]: session lost
-    Replying --> [*]: REPLY final ACK other than BUSY, or BUSY for the 9th send
-    Replying --> [*]: session lost
+    [*] --> Reserved: REQUEST starts
+    Reserved --> Handling: delivered
+    Reserved --> [*]: refused or timed out
+    Handling --> Replying: reply accepted
+    Handling --> [*]: cancelled or expired
+    Replying --> [*]: REPLY ACK
 ```
+
+The diagram shows how a call is served. A lost session ends every state; that and the BUSY cases are in the table.
 
 | Event | Reserved | Handling | Replying |
 |---|---|---|---|
