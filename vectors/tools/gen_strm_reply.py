@@ -49,3 +49,29 @@ def in_flight(v):
         s.o("tx -", "state OPEN")
         s.case("reply_%s_in_flight_can_send_at_ack" % what,
                "6.7, 7.4, 14.4: the REPLY finds the %s in flight: completed, no CAN_SEND; CAN_SEND at the final ACK" % what.upper())
+
+
+def nothing_in_flight(v):
+    """6.7, 7.4, 14.4: no message of the call is in flight when the REPLY arrives (the REQUEST is acknowledged).
+
+    The entry of the table of issued calls becomes free at the REPLY (Waiting: "complete; free"), so CAN_SEND is reported
+    in that step, after the completion (6.7: the completion first), and then the final ACK of the REPLY goes. The flag
+    is set by a call refused WOULD_BLOCK because the table is full (max_calls=1, so the position is free and only the
+    table is the cause), or by an ITEM refused for no credit (the peer's W is 1, sent equals limit, 7.7 rule 1).
+    """
+    s = Sx(v, caller(2, 2, max_calls=1))
+    s.open()
+    s.blocked("call ch=3 id=34 deadline=5000 payload=- -> WOULD_BLOCK")
+    s.reply_in()
+    s.o("tx -", "state OPEN")
+    s.case("reply_nothing_in_flight_can_send_table_full",
+           "6.7, 7.4, 14.4: nothing in flight: the REPLY frees the entry: got result, then CAN_SEND (table full)")
+    s = Sx(v, caller(2, 1))
+    s.open()
+    m = s.put(pay(1))
+    s.acked(m)
+    s.put(pay(2), "WOULD_BLOCK")
+    s.reply_in()
+    s.o("tx -", "state OPEN")
+    s.case("reply_nothing_in_flight_can_send_no_credit",
+           "6.7, 7.4, 14.4: nothing in flight: the REPLY frees the entry: got result, then CAN_SEND (no credit)")

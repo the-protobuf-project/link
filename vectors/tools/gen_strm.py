@@ -46,7 +46,7 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_fail.caller_fails, gen_strm_fail.callee_fails,
           gen_strm_stop.queued_item, gen_strm_stop.behind_item, gen_strm_stop.item_busy, gen_strm_stop.busy_wait,
           gen_strm_stop.callee_queued, gen_strm_stop.callee_pending, gen_strm_stop.callee_busy, gen_strm_loss.session_lost,
-          gen_strm_reply.in_flight]
+          gen_strm_reply.in_flight, gen_strm_reply.nothing_in_flight]
 
 
 def build():
