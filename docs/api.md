@@ -1,10 +1,11 @@
 # Link v1: API design
 
 Status: draft. A C core with a C++20 API over it (runtime-cpp) and a Kotlin runtime (runtime-kotlin) exist; the C
-core with its C++ layer and the Kotlin runtime pass the same conformance vectors. Nothing has run on hardware: no board
-and no phone. Nothing is released or published. Section 1.4 (Connect and Use) is decided and its code is being written:
-where a runtime ends up differing from this document, the document is corrected afterwards. Sections 2 and 2.1 sketch
-the header; the header that is built is link/include/tpp/link.h of runtime-cpp. Names are provisional (section 11). The
+core with its C++ layer and the Kotlin runtime pass the same conformance vectors. Section 1.4 (Connect and Use) is
+written in all three: UDP, serial and memory in C and C++; UDP, memory and Bluetooth in Kotlin. It follows the code, and
+says where the three differ. Nothing has run on hardware: no board and no phone. Nothing is released or published.
+Sections 2 and 2.1 sketch the header; the header that is built is link/include/tpp/link.h of runtime-cpp. Names are
+provisional (section 11). The
 wire format is in spec.md and is referred to by section number and title (for example section 3, The packet; section 4,
 Transports; section 7, Messages and calls). Three runtimes read one spec: a C core with a stable ABI (no I/O, heap,
 threads or globals), a C++20 header layer over it, and a Kotlin implementation written again from the spec.
@@ -15,9 +16,10 @@ SetInterval (call, acknowledged, channel 2, id 33). The phone subscribes to the 
 the hand-assigned table positions 1 and 2 (id = position + 31). Payloads are protobuf; the codec functions are written
 by hand or come from nanopb, and Link never looks inside them. No generator is used.
 
-Every example opens its link with the Connect function of its language (section 1.4), over UDP, so that the device may
-be a Linux board or an ESP32-S3 on Wi-Fi. Over Bluetooth the phone changes one line (Bluetooth.connect, section 1.3). A
-device that is itself a BLE peripheral has no factory yet: its BLE stack is its own transport (section 7).
+Every example opens its link with the Connect function of its language (section 1.4), over UDP. The UDP driver of C and
+C++ is made of POSIX sockets, and no example has run on a board. Over Bluetooth the phone changes one line
+(Bluetooth.connect, section 1.3). A device that is itself a BLE peripheral has no factory yet: its BLE stack is its own
+transport (section 7).
 
 ### 1.1 C (the device)
 ~~~c
@@ -27,7 +29,7 @@ device that is itself a BLE peripheral has no factory yet: its BLE stack is its 
 
 #define ID_READING 32u      /* table position 1, channel 1 */
 #define ID_SET_INTERVAL 33u /* table position 2, channel 2 */
-static _Alignas(8) uint8_t g_mem[4096];   /* link, buffers: at least tpp_link_conn_memory_size(&cfg) bytes */
+static _Alignas(8) uint8_t g_mem[4096];   /* link, buffers: at least tpp_link_conn_memory_size(&cfg) (2248 here) */
 static uint32_t g_interval_ms = 2000;
 static const uint8_t g_codecs[1] = { TPP_LINK_CODEC_PROTOBUF };
 
@@ -46,13 +48,14 @@ static int32_t on_request(void *user, const tpp_link_request *rq) {
 static tpp_link_conn g_conn;                        /* caller storage for the connection; the link is in g_mem */
 
 int main(void) {
-    tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config),   /* no transport_flags and no mtu: the factory sets them */
-        .max_packet = 244, .channels = 3, .max_message = 256, .rx_slots = 1, .tx_slots = 1, .max_calls = 2,
+    tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config),   /* no transport_flags: nothing is required of UDP */
+        .max_packet = 244, .mtu = 244, .channels = 3, .max_message = 256, .rx_slots = 1, .tx_slots = 1, .max_calls = 2,
         .names_count = 2, .names_digest = THERMO_NAMES_DIGEST, .schema_digest = THERMO_SCHEMA_DIGEST,
         .codecs = g_codecs, .codecs_len = 1, .on_request = on_request };
+    tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_ip = "0.0.0.0", .bind_port = 4000 };
     uint64_t next_reading = 0, next_ms;
-    /* the peer's address; NULL options are the defaults (the bind address is an option, section 1.4) */
-    if (tpp_link_udp_connect(&g_conn, "192.0.2.9:4001", NULL, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK)
+    /* the peer's address; the device binds the port that the phone sends to (the default bind is 127.0.0.1) */
+    if (tpp_link_udp_connect(&g_conn, "192.0.2.9:4001", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK)
         board_halt();                                   /* nothing is open */
     tpp_link *link = tpp_link_conn_link(&g_conn);       /* the contract: every tpp_link_* call of section 2 */
     for (;;) {
@@ -67,7 +70,7 @@ int main(void) {
         if (tpp_link_conn_step(&g_conn, now, &next_ms) != TPP_LINK_OK) break;   /* the same line for every transport */
         board_sleep_until(min_u64(next_ms, next_reading));
     }
-    tpp_link_conn_close(&g_conn);                       /* closes the socket, because connect opened it */
+    tpp_link_conn_close(&g_conn);                       /* offers a CLOSE, then closes the socket: connect opened it */
     board_halt();
 }
 ~~~
@@ -87,8 +90,9 @@ static constinit Storage<kLimits> storage;             // the memory is yours; i
 
 int main() {
     Config config{.names = {.count = 2, .digest = kNamesDigest},
-                  .schema_digest = kSchemaDigest, .codecs = {Codec::Protobuf}};   // no facts: the factory sets them
-    auto made = udp::Connect(storage, "192.0.2.9:4001", config);   // the peer's address; owns the socket
+                  .schema_digest = kSchemaDigest, .codecs = {Codec::Protobuf}};   // no facts, no mtu: the driver sets them
+    auto made = udp::Connect(storage, "192.0.2.9:4001", config,    // the peer's address; owns the socket
+                             {.bind_address = "0.0.0.0", .bind_port = 4000});   // where the phone finds this device
     if (!made) board::halt();                          // made.status(): nothing is open
     Connection link = made.value();                    // the same type for every transport
     std::uint32_t interval_ms = 2000;
@@ -114,9 +118,11 @@ int main() {
 import dev.tpp.link.*                      // Link, LinkState, CallFailed, Topic, Method and the typed functions
 import dev.tpp.link.core.LinkConfig
 import dev.tpp.link.udp.Udp
+import dev.tpp.link.udp.UdpOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.net.InetSocketAddress
 import kotlin.time.Duration.Companion.seconds
 
 // ReadingCodec: Codec<Reading> and IntervalCodec: Codec<Interval>, written by the caller (protobuf-kotlin or by hand)
@@ -126,8 +132,9 @@ val config = LinkConfig(maxPacket = 244, namesCount = 2, namesDigests = NAMES_DI
                         schemaDigest = SCHEMA_DIGEST, codecs = listOf(1))                // 1 = protobuf
 
 suspend fun phone(scope: CoroutineScope) {
-    val link = Udp.connect("192.0.2.7:4000", config, scope)   // the device; owns the socket
-    // over Bluetooth only this line changes: Bluetooth.connect(context, device, config, scope)
+    val link = Udp.connect("192.0.2.7:4000", config, scope,        // the device; owns the socket
+                           UdpOptions(local = InetSocketAddress(4001)))    // the port that the device names as its peer
+    // over Bluetooth only this call changes: Bluetooth.connect(context, device, config, scope)
     try {
         link.state.first { it is LinkState.Open }
         scope.launch { link.subscribe(reading).collect { println("%.2f C".format(it.centiC / 100.0)) } }
@@ -140,92 +147,186 @@ suspend fun phone(scope: CoroutineScope) {
 
 What the example takes from the caller: the codecs (Link has no codec of its own: a Codec<T> encodes and decodes one
 message type, and the wire codec id in LinkConfig.codecs is a plain Int) and the digests of the table. The clock and the
-nonce source are the defaults of LinkOptions (a monotonic clock, random nonces; section 1.4). The flag acknowledged is a
-parameter of publish (link.publish(reading, value, acknowledged = true)), not part of the Topic. With a generator the
-Topic and Method values and the LinkConfig come from generated code over the same codecs (generator.md section 7.4).
-Over Bluetooth the call is Bluetooth.connect(context, device, config, scope), from dev.tpp.android.bluetooth.link.
+nonce source are the defaults of LinkOptions, which UdpOptions carries as link (a monotonic clock, random nonces; section
+1.4). The flag acknowledged is a parameter of publish (link.publish(reading, value, acknowledged = true)), not part of
+the Topic. With a generator the Topic and Method values and the LinkConfig come from generated code over the same codecs
+(generator.md section 7.4). Over Bluetooth the call is Bluetooth.connect(context, device, config, scope), an extension of
+the object Bluetooth: import dev.tpp.android.bluetooth.link.connect. BluetoothOptions.link is null by default, which
+means the defaults of LinkOptions with the clock of the GATT client.
 
 ### 1.4 Connecting: Connect and Use
-Status: the code of the factories is being written, and the signatures below are the contract, taken from a sheet that
-the runtimes follow. Where a runtime ends up differing, this section is corrected afterwards. The model is the Connect
-and Use of runtime-go (streams/README.md, section Usage).
+This section says what the code does. The signatures and the short usages are copied from the drivers of runtime-cpp
+(link/drivers/conn, udp, serial and memory, with their tests and link/examples/thermometer.cc) and of runtime-kotlin
+(link/src, link/drivers/udp, link/drivers/memory and android/bluetooth/link). The model is the Connect and Use of
+runtime-go (streams/README.md, section Usage).
 
 The rule, in four sentences:
 1. Connect dials and owns: what it opened is closed with the link; Use borrows what the caller already has (a socket, a
    channel, a GATT client, an end of a wire) and never closes it.
 2. Both return the same contract type for every transport, so changing the transport changes one line.
 3. A failure comes back as a status or an exception and leaves nothing open.
-4. A capability that the transport lacks is refused by name (UNSUPPORTED), never ignored or downgraded.
+4. A capability that the caller requires and the transport lacks is refused by name (UNSUPPORTED), never ignored or
+   downgraded. Framing and the checksum are not required of a transport: Link adds them (spec.md section 4.2).
 
-The core gets nothing new. The factories live in the drivers (link/drivers/<name>/ of runtime-cpp, the same folders of
-runtime-kotlin, android/bluetooth/link for Bluetooth), and the Link constructor stays for a transport of your own
-(section 7). The factories set the transport facts in the configuration that they pass to the core; options (NULL or the
-default object) belong to the driver. Sections 1.1 to 1.3 use these functions.
+The core gets nothing new. The factories live in the drivers, and the Link constructor stays for a transport of your own
+(section 7). The drivers that exist:
+
+| Transport | C (runtime-cpp, link/drivers/) | C++ | Kotlin |
+|---|---|---|---|
+| UDP | udp: tpp_link_udp_connect, _use | udp::Connect, Use | Udp.connect, use |
+| Serial (a tty) | serial: tpp_link_serial_connect, _use | serial::Connect, Use | none |
+| Memory (an end of a wire) | memory: tpp_link_memory_connect, _use | memory::Connect, Use | Memory.connect, use |
+| Bluetooth (BLE central) | none | none | Bluetooth.connect, use |
+
+The facts that a driver states are its own: UDP states BOUNDARIES, a serial line ORDERED, a memory wire what it was made
+with (BOUNDARIES by default in C++). The caller states only what it requires. Only ORDERED and RELIABLE can be required,
+and a required bit that the driver lacks is UNSUPPORTED; the options can name the missing bits. BOUNDARIES and INTEGRITY
+are never refused for being absent: Link adds framing and the checksum.
 
 C (link/drivers/conn/conn.h, and link/drivers/<name>/connect.h for each driver):
 ~~~c
-typedef struct tpp_link_conn tpp_link_conn;   /* caller storage, fixed size, struct_size and abi_version first; a fixed
-                                                 aligned slot holds the driver's state (each driver static-asserts it
-                                                 fits) */
-uint32_t  tpp_link_conn_memory_size(const tpp_link_config *config);     /* link state + receive + send buffer */
-tpp_link *tpp_link_conn_link(const tpp_link_conn *conn);                /* the contract: every tpp_link_* call */
+typedef struct tpp_link_conn tpp_link_conn;   /* caller storage, written by the factories only: struct_size and
+                                                 abi_version first, 320 bytes on 64 bits (264 on 32); zeroed is empty */
+uint32_t  tpp_link_conn_memory_size(const tpp_link_config *config);   /* link, receive, send and line buffer: an upper
+                                                                         bound for every driver; 0 for a bad config */
+tpp_link *tpp_link_conn_link(const tpp_link_conn *conn);      /* the contract: every tpp_link_* call; NULL if empty */
 int32_t   tpp_link_conn_step(tpp_link_conn *conn, uint64_t now_ms, uint64_t *next_ms);   /* any transport */
-void      tpp_link_conn_close(tpp_link_conn *conn);     /* closes what connect opened, never what use was given */
+void      tpp_link_conn_close(tpp_link_conn *conn);    /* closes what connect opened, never what use was given */
 
+typedef struct tpp_link_udp_options {     /* TPP_LINK_HEAD(tpp_link_udp_options) first; NULL options are defaults */
+    uint32_t struct_size, abi_version;
+    const char *bind_ip;       /* connect: IPv4 text to bind, NULL = 127.0.0.1; use ignores it */
+    uint32_t bind_port, mtu;   /* connect: local port, 0 = any; the unit size stated, 0 = TPP_HOST_UDP_MTU (1400) */
+    uint32_t *missing;         /* NULL, or receives the TPP_LINK_T_* bits that were required and are missing */
+    int *os_error;             /* NULL, or receives errno when the result is TPP_LINK_E_IO */
+} tpp_link_udp_options;
 int32_t tpp_link_udp_connect(tpp_link_conn *conn, const char *address, const tpp_link_udp_options *options,
                              const tpp_link_config *config, void *memory, uint32_t memory_len);
 int32_t tpp_link_udp_use(tpp_link_conn *conn, int socket, const tpp_link_udp_options *options,
                          const tpp_link_config *config, void *memory, uint32_t memory_len);
-/* the same pair for serial (address: a device path; use: an open descriptor) and for memory (an end of a wire the
-   caller holds) */
+/* serial: tpp_link_serial_options { head, mtu (0 = 128), reserved, missing, os_error };
+           tpp_link_serial_connect(conn, path, ...) and tpp_link_serial_use(conn, fd, ...), the same tail
+   memory: tpp_link_memory_options { head, missing }; tpp_link_memory_connect(conn, pair, end, ...) and
+           tpp_link_memory_use(conn, pair, end, ...): the end is (pair, end), a tpp_host_pair and 0 or 1 */
 ~~~
-Results: OK; INVALID_ARGUMENT (address, option, null); BUFFER_TOO_SMALL (memory); UNSUPPORTED (a fact the configuration
-needs and the transport lacks, or a unit size that the transport cannot carry; options->missing, when given, receives
-the missing TPP_LINK_T_* bits); IO (-14, section 2: the operating system refused; the driver keeps errno). On any
-failure everything that connect opened is closed again and conn is left zeroed.
+From link/drivers/udp/connect_test.cc and the example of section 1.1:
 ~~~c
 static tpp_link_conn conn;
-int32_t rc = tpp_link_udp_connect(&conn, "192.0.2.7:4000", NULL, &config, memory, sizeof memory);
-if (rc != TPP_LINK_OK) return rc;                       /* nothing is open */
+int32_t rc = tpp_link_udp_connect(&conn, "127.0.0.1:4000", NULL, &config, memory, sizeof memory);
+if (rc != TPP_LINK_OK) return rc;                       /* nothing is open, and conn is zeroed */
 tpp_link_conn_step(&conn, now_ms, &next_ms);            /* the same line for every transport */
 tpp_link_conn_close(&conn);                             /* closes the socket, because connect opened it */
+
+uint32_t missing; int os_error;
+tpp_link_udp_options o = { TPP_LINK_HEAD(tpp_link_udp_options), .missing = &missing, .os_error = &os_error };
+config.transport_flags = TPP_LINK_T_RELIABLE;           /* required: UDP has no such fact */
+rc = tpp_link_udp_connect(&conn, "127.0.0.1:4000", &o, &config, memory, sizeof memory);  /* UNSUPPORTED; missing */
 ~~~
+What the C factories do:
+- config.transport_flags is what the caller requires, not what the transport is. Only its ORDERED and RELIABLE bits
+  count. The link is started with the facts of the driver instead.
+- config.mtu is required: the unit size at the start, at least 20 (24 where the CRC trailer is on, section 2). Without
+  it the result is INVALID_ARGUMENT. Above the unit size that the driver states (options->mtu, else UDP 1400, serial
+  128, memory the wire's) it is UNSUPPORTED with no bit missing.
+- Results: OK; INVALID_ARGUMENT (null, address, option, configuration, memory not aligned to TPP_LINK_ALIGN, a
+  descriptor that use cannot take); ABI_MISMATCH (struct_size too small); BUFFER_TOO_SMALL (memory_len below
+  tpp_link_conn_memory_size); UNSUPPORTED; IO (the operating system refused, UDP and serial: options->os_error gets
+  errno); BAD_STATE (memory: the end is closed). On any failure everything that connect opened is closed again and conn
+  is zeroed. options->missing is 0 unless UNSUPPORTED names bits.
+- A factory zeroes conn without looking at it: close a conn before you connect it again.
+- UDP connect opens a socket, binds it and fixes the peer. The default bind is 127.0.0.1 and any port, which suits a
+  test on one machine. A device that a peer must find on a network gives bind_ip and bind_port, as sections 1.1 to
+  1.3 do. The address is IPv4 text, "a.b.c.d:port".
+- Serial connect opens a tty by its path, raw and non-blocking. Link frames the byte stream.
+- Memory connect takes the end over: closing the conn closes the end, and its send and receive then answer
+  BAD_STATE. Use leaves the end open, as it was.
+- Use needs a descriptor that is already non-blocking and never changes its flags, address or modes; else
+  INVALID_ARGUMENT. A UDP socket must also be connected, and of the datagram type; a serial descriptor must be a tty.
+- The first tpp_link_conn_step starts the handshake (tpp_link_transport_up), then it receives, ticks and sends. It
+  returns OK or the first negative result. *next_ms (may be NULL) is when to come back: now + 1 while a unit is held
+  back.
+- Closing asks the link to close (tpp_link_close, reason 0, at the time of the latest step) and offers the units it then
+  hands out, the CLOSE first, to the transport once each. A refusal ends it. Nothing waits. In state HELLO there is no
+  CLOSE to send (spec.md section 8.5). Closing an empty conn, or twice, does nothing.
+- The first nonce is config.nonce when it is given. Without it, it is a weak mix of the clock and the address of the
+  conn: not random, and not a counter that survives a restart. Give config.nonce where the platform has a random
+  source, and a counter that survives a restart where it has none (spec.md section 8.1).
+
+For drivers, not for applications: tpp_link_conn_begin (zero conn, check the facts and the unit size against the
+configuration, cut the memory, start the link), tpp_link_conn_bind (the conn takes the transport's operations, its close
+and whether it owns it), tpp_link_conn_finish (start the pump) and tpp_link_conn_fail (close what was bound, zero conn,
+store the missing bits and errno). tpp_link_udp_attach, tpp_link_serial_attach and tpp_link_memory_attach are the
+transport half of each driver: they fill the 64-byte slot of the conn and leave the link alone. A C factory is begin,
+attach and finish; a C++ factory calls attach. A driver of your own is made of the same parts (section 7).
 
 C++ (link/drivers/conn/conn.hpp, and link/drivers/<name>/<name>.hpp; Link<L> and LinkBase stay as they are):
 ~~~cpp
 namespace tpp::link {
-template <Limits L> class Storage;   // raw aligned bytes for a Link<L> and a tpp_link_conn; constant-initialised (may
-                                     // be a constinit static); its destructor ends the link and closes only what
-                                     // Connect opened
-class Connection;                    // the contract, the same type for every transport: a copyable handle with
-                                     // operator->() to LinkBase (publish, call, serve, on), pump(now), status(),
-                                     // close()
+template <Limits L> class Storage;  // raw aligned bytes for a Link<L> and a tpp_link_conn; constant-initialised (may
+                                    // be a constinit static); in_use(), release(); its destructor ends the link and
+                                    // closes only what Connect opened
+class Connection;                    // the same type for every transport: a copyable handle with operator->() to
+                                     // LinkBase (publish, call, serve, on), pump(now), open(), status(), close()
 namespace udp {
-struct Options;                      // bind address, unit size, where to report missing capabilities
+struct Options { const char* bind_address = nullptr; std::uint16_t bind_port = 0; std::uint32_t mtu = 0;
+                 std::uint32_t require = 0; std::uint32_t* missing = nullptr; int* os_error = nullptr; };
 template <Limits L> Result<Connection> Connect(Storage<L>& storage, const char* address, const Config& config,
                                                const Options& options = {});
 template <Limits L> Result<Connection> Use(Storage<L>& storage, int socket, const Config& config,
                                            const Options& options = {});
-}  // serial:: and memory:: have the same two functions
+}
+namespace serial { /* Options {mtu, require, missing, os_error}; Connect(storage, path, ...); Use(storage, fd, ...) */ }
+namespace memory {                   // Options { require, missing }
+struct End { tpp_host_pair* pair; std::uint32_t index; };               // index 0 or 1
+template <std::uint32_t Mtu, std::uint32_t Slots = 8> class Wire;   // two ends, a() and b(); Wire(flags = BOUNDARIES)
+/* Connect(storage, End, config, options = {}) and Use(storage, End, config, options = {}) */
+}
 }
 ~~~
+From link/examples/thermometer.cc and link/tests/factories/factories_test.cc:
 ~~~cpp
 static constinit tpp::link::Storage<kLimits> storage;                           // the memory is yours
-auto made = tpp::link::udp::Connect(storage, "192.0.2.7:4000", config);        // owns the socket
+auto made = tpp::link::udp::Connect(storage, "127.0.0.1:4000", config, {.bind_port = 4001});   // owns the socket
 if (!made) return made.status();                                                // nothing is open
 tpp::link::Connection link = made.value();
-link->publish(kReading, Reading{2150}, now);  link.pump(now);                   // any transport
-~~~
+link->publish(kReading, Reading{2150}, now);  link.pump(now);                    // any transport
 
-Kotlin (link/drivers/udp, link/drivers/memory, android/bluetooth/link of runtime-kotlin):
+memory::Wire<TPP_HOST_UDP_MTU> wire;                                // two ends in memory
+auto a = memory::Connect(storage_a, wire.a(), config);              // takes end 0: closing closes it
+auto b = memory::Use(storage_b, wire.b(), config);                  // borrows end 1: closing leaves it as it was
+
+std::uint32_t missing = 0;
+udp::Connect(storage, "127.0.0.1:9", config, {.require = TPP_LINK_T_RELIABLE, .missing = &missing});   // Unsupported
+~~~
+What the C++ factories do (they call the C attach functions, so the rules above hold unless this says otherwise):
+- Options::require is what the caller requires. Config has no facts and no mtu. The link gets the facts of the driver
+  and a unit size that is the smaller of the driver's (Options::mtu, else its default) and Limits::mtu.
+- The statuses are those of C, by name: Unsupported, InvalidArgument, Io (Options::os_error gets errno), BadState.
+- Limits::stream must be true for a byte-stream transport (serial). Without it there is no frame buffer, and Connect
+  returns Unsupported with BOUNDARIES in missing.
+- A Storage holds one link. A failed factory leaves it empty and usable again. A factory given a Storage that is in use
+  returns BadState and touches nothing. release(), and the destructor, end the link and close what Connect opened.
+- Connection::close() ends the link for every copy of the handle: open() is false, status() is BadState, pump() returns
+  UINT64_MAX and operator-> is null. Closing twice does nothing. The CLOSE is offered once and nothing waits.
+- Without Config::nonce the first nonce is the weak mix of pump: the address, a counter and the clock.
+
+Kotlin (link/src, link/drivers/udp, link/drivers/memory, android/bluetooth/link of runtime-kotlin):
 ~~~kotlin
 package dev.tpp.link
-public class LinkOptions(clock: LinkClock = /* a monotonic clock */, nonces: NonceSource = /* random */,
-                         subscriptionBuffer: Int = 16)
-public class LinkUnsupported : LinkException     // a capability the transport lacks, named in the message
-public class ConnectFailed : LinkException       // the transport could not be opened; the cause is kept
+public class LinkOptions(public val clock: LinkClock = /* monotonic, from System.nanoTime, 0 at the start */,
+                         public val nonces: NonceSource = /* SecureRandom, never 0 */,
+                         public val subscriptionBuffer: Int = 16)    // at least 1
+public sealed class LinkException : Exception     // the base of every error of a Link
+public class InvalidArgument : LinkException      // also: an address that is not host:port
+public class LinkUnsupported : LinkException      // a capability or a setting the transport lacks, named in the message
+public class ConnectFailed : LinkException        // the transport could not be opened; the cause is kept
+public enum class Ownership { OWNED, BORROWED }
+public fun startLink(scope: CoroutineScope, config: LinkConfig, transport: Transport, ownership: Ownership,
+                     options: LinkOptions = LinkOptions()): Link
 
 package dev.tpp.link.udp
+public class UdpOptions(public val local: InetSocketAddress = InetSocketAddress(0), public val unitSize: Int = 1200,
+                        public val link: LinkOptions = LinkOptions())
 public object Udp {
     public suspend fun connect(address: String, config: LinkConfig, scope: CoroutineScope,
                                options: UdpOptions = UdpOptions()): Link
@@ -240,36 +341,81 @@ public object Memory {
                    options: LinkOptions = LinkOptions()): Link
 }
 package dev.tpp.android.bluetooth.link
+public class BluetoothOptions(public val gatt: GattConfig = GattConfig(), public val link: LinkOptions? = null,
+                              public val connectTimeout: Duration = 30.seconds)
 public object Bluetooth {
-    public suspend fun connect(context: Context, device: BluetoothDevice, config: LinkConfig, scope: CoroutineScope,
-                               options: BluetoothOptions = BluetoothOptions()): Link
     public fun use(client: GattClient, config: LinkConfig, scope: CoroutineScope,
                    options: BluetoothOptions = BluetoothOptions()): Link
 }
+public suspend fun Bluetooth.connect(context: Context, device: BluetoothDevice, config: LinkConfig,   // an extension
+                                     scope: CoroutineScope, options: BluetoothOptions = BluetoothOptions()): Link
 ~~~
-connect suspends until the transport can carry bytes (socket bound; GATT connected and subscribed) and throws
-ConnectFailed or LinkUnsupported otherwise; cancelling it closes whatever it had opened. Link.close() closes the
-transport of a connected link and leaves a used one (the channel, the GATT client, the end) exactly as it was.
+From the tests of the UDP and memory drivers and the examples:
 ~~~kotlin
 val link = Udp.connect("192.0.2.7:4000", ThermometerLink.config(), scope)    // owns the socket
-link.state.first { it is LinkState.Open }
+link.state.first { it is LinkState.Open }                                   // connect returned long before this
 link.publish(codecs.reading, Reading(2150, 7))
 val reply = link.call(codecs.setInterval, Interval(2000), timeout)
 link.close()                                   // closes the socket; after Udp.use(channel, ...) it would not
-~~~
 
-What the sheet leaves open (the code decides, and this section follows): where UdpOptions and BluetoothOptions carry the
-clock, the nonce source and the subscription buffer of LinkOptions; whether tpp_link_conn_close and Connection::close
-hand a CLOSE to the transport first, as tpp_link_close does (spec.md section 8.5); which facts count as "needed" for
-UNSUPPORTED (a configuration that asks for RELIABLE or ORDERED, as against BOUNDARIES and INTEGRITY, which Link adds
-itself by spec.md section 4.2). The address of the examples is that of the peer; the local address is an option.
+val channel = DatagramChannel.open().bind(local).connect(peer)      // yours: blocking and connected
+Udp.use(channel, config, scope).close()                             // the channel is still open, bound and connected
+val a = Memory.connect(pair.a, config, scope);  val b = Memory.use(pair.b, config, scope)
+~~~
+What the Kotlin factories do:
+- connect returns when the transport can carry bytes: the UDP socket is bound; the GATT client is connected, discovered
+  and subscribed. It does not wait for the session: the handshake runs in the link, and Link.state shows it. use
+  returns at once, and the link is connecting until the transport is up.
+- Udp.connect throws InvalidArgument for an address that is not host:port (a host name, an IPv4 address or an IPv6
+  address in brackets; port 1..65535), LinkUnsupported for a unit size outside 24..1400, and ConnectFailed, with the
+  cause, for a host that cannot be resolved or a local address that cannot be bound. Nothing stays open. Cancelling it
+  closes what it had opened.
+- A used UDP channel must be open, connected and blocking, which is its default: LinkUnsupported for a channel with no
+  peer or in non-blocking mode, ConnectFailed for a closed one. The link reads it with a short socket timeout and gives
+  the old timeout back when it stops, by close or by cancelling the scope. Link.close() returns once the reader is gone
+  (at most a second), so the channel can be used again at once. Nothing else may read it while the link runs.
+- Bluetooth.connect(context, device, ...) is an extension in the Android library: import
+  dev.tpp.android.bluetooth.link.connect. It throws ConnectFailed when BLUETOOTH_CONNECT is missing or
+  BluetoothOptions.connectTimeout runs out, and closes the client. After the first connection the client reconnects by
+  itself and the link follows its state. The member Bluetooth.connect(client, ...) is behind the opt-in marker
+  AndroidLibraryApi, and a call without @OptIn does not compile: it is not application API. An application has
+  connect(context, device, ...) and use(client, ...). Bluetooth.use ignores BluetoothOptions.gatt and connectTimeout,
+  and nothing else may collect GattClient.events.
+- BluetoothOptions.link is null by default: the defaults of LinkOptions, with the clock of the GATT client
+  (SystemClock.elapsedRealtime on Android). A caller who gives a LinkOptions chooses the clock too, and passes
+  AndroidLinkClock there; the clock of a LinkOptions made without one is System.nanoTime.
+- Link.close() waits until the CLOSE has been handed to the transport, closes the transport of a connected link, and
+  leaves a used one exactly as it was: the channel, the GATT client, the end. Memory.connect takes its end down.
+- startLink and Ownership are the public parts that a driver in another module is made of: startLink is the Link
+  constructor plus who closes the transport. A BORROWED transport is never closed. When the link cannot be started (a
+  configuration that the core refuses: IllegalArgumentException), an OWNED transport is closed again.
+- FreshNonces applies spec.md section 8.1 to the first nonce of every attempt, the one that the core takes as it is. A
+  value that is 0 or the previous own nonce of any attempt, a restart nonce too, becomes the previous nonce plus 1, and
+  plus 1 again while it is forbidden. No peer nonce is held at that moment, so there is none to compare with. The core
+  applies the whole rule to the nonces that it picks itself. FreshNonces cannot know one case: a restart nonce that the
+  core changed because it equalled the peer nonce, which the core does not report. The next first nonce then equals
+  the changed value only when the source gives that value itself.
+
+Where the languages differ, one sentence each:
+- Requiring facts: C has config.transport_flags and C++ has Options::require; Kotlin has no way to require one, and
+  refuses only a unit size, a channel or an end that cannot work.
+- Unit size: C and C++ state 1400 for UDP unless told, and config.mtu or Limits::mtu caps it; Kotlin sends 1200 unless
+  UdpOptions.unitSize says (24..1400).
+- Local address of UDP connect: C and C++ bind 127.0.0.1 and take IPv4 text; Kotlin binds every address of the host and
+  takes host names and IPv6.
+- A used socket: C and C++ need a non-blocking descriptor; Kotlin needs a DatagramChannel in blocking mode.
+- Closing: C and C++ offer the CLOSE once and never wait; Kotlin's close suspends until the transport has taken it.
+- Errors: C returns codes, C++ returns Status (BadState for a Storage in use), Kotlin throws exceptions.
+- Byte streams: C++ needs Limits::stream = true for serial, while C sizes its memory for a stream every time.
+- First nonce without a source: C and C++ use the weak mix; Kotlin uses SecureRandom.
+- Drivers: serial exists in C and C++ only, and Bluetooth in Kotlin only.
 
 ## 2. The C contract (tpp/link.h, sketch)
 Every public name is here. All times are uint64_t milliseconds from a monotonic caller clock. The time given to the core
-must not go back (spec.md section 1 says what a core does when it does). No function allocates, blocks, or calls the
-operating system. Build option TPP_LINK_COUNTERS (default 1): with 0, tpp_link_get_counters returns
-TPP_LINK_E_UNSUPPORTED and fills out with zeros, and the state is smaller (spec.md section 13, Limits and size budget).
-A conformance run needs the counters.
+must not go back (spec.md section 1 says what a core does when it does). No function of this header allocates, blocks,
+or calls the operating system (the drivers of section 1.4 are outside it). Build option TPP_LINK_COUNTERS (default 1):
+with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with zeros, and the state is smaller
+(spec.md section 13, Limits and size budget). A conformance run needs the counters.
 
 ~~~c
 #ifndef TPP_LINK_H
@@ -306,11 +452,12 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
 #define TPP_LINK_E_BUSY             -11  /* As a handler result: refused now; the peer may send it again. */
 #define TPP_LINK_E_NO_HANDLER       -12  /* As a handler result: nobody handles this id. */
 #define TPP_LINK_E_UNSUPPORTED      -13  /* As a handler result: kind or feature not supported. As the result of a
-                                            driver's connect or use: a fact that the configuration needs and the
-                                            transport lacks, or a unit size that the transport cannot carry (section
-                                            1.4). Also the counters call of a build with TPP_LINK_COUNTERS 0. */
-#define TPP_LINK_E_IO               -14  /* Returned by a driver's connect or use (the operating system refused; the
-                                            driver keeps errno); the core never returns it (section 1.4). */
+                                            driver's connect or use: a fact that the configuration requires and the
+                                            transport lacks (ORDERED, RELIABLE), or a unit size that the transport
+                                            cannot carry (section 1.4). Also the counters call of a build with
+                                            TPP_LINK_COUNTERS 0. */
+#define TPP_LINK_E_IO               -14  /* Returned by a driver's connect or use (the operating system refused;
+                                            options->os_error gets errno); the core never returns it (section 1.4). */
 /* ---- constants ---- */
 #define TPP_LINK_T_BOUNDARIES 0x1u  /* Transport fact: units arrive whole or not at all. */
 #define TPP_LINK_T_INTEGRITY  0x2u  /* Transport fact: corrupt units are not delivered. */
@@ -383,14 +530,17 @@ typedef struct tpp_link_config {
     void    (*on_event)(void *user, const tpp_link_event *e);      /* Session and flow events (TPP_LINK_EV_*). */
     uint32_t (*nonce)(void *user);       /* NULL (a source that gives 0: section 6.3 of this document), or a fresh
                                             non-zero nonce for each restart of the handshake. */
-    uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding */
+    uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding. For a driver's connect or use:
+                                            the ORDERED and RELIABLE bits the caller requires; the facts of the driver
+                                            replace them (section 1.4). */
     uint32_t max_packet;                 /* Largest packet this side can receive, >= 20; advertised in HELLO; sizes the
                                             buffers. */
     uint32_t mtu;                        /* Transport unit at start. Datagram binding with the CRC trailer: the whole
                                             unit, trailer included, >= 24 (spec.md section 4.2); other datagram binding:
                                             the unit, >= 20. Stream binding: packet bytes only, >= 20, and the frame
                                             buffer is part of the init block. At most 65535, else INVALID_ARGUMENT. See
-                                            tpp_link_set_mtu. */
+                                            tpp_link_set_mtu. A driver's connect or use also refuses a value above the
+                                            unit size of its transport: UNSUPPORTED (section 1.4). */
     uint32_t channels;                   /* Channels 0..channels-1 exist; 1..16, default 4. */
     uint32_t max_message;                /* Largest payload received and sent, 1..65535, default 1024. */
     uint32_t rx_slots, tx_slots;         /* Reassembly and transmit slots, each max_message bytes; 0 = default 2; at
@@ -768,7 +918,11 @@ C++ adds no behaviour. It makes the C contract hard to misuse. No exceptions, no
   the final status.
 - Storage<Limits> and Connection (section 1.4) sit over Link<Limits>: Storage is the aligned memory of one link and of
   one tpp_link_conn, constant-initialised so that it may be a constinit static; Connection is a copyable handle that is
-  the same type for every transport, with operator-> to LinkBase. Link<Limits> and LinkBase stay as described here.
+  the same type for every transport, with operator-> to LinkBase. Link<Limits> and LinkBase stay as described here. The
+  factories are Connect and Use of udp::, serial:: and memory::, each with an Options struct (require and missing; also
+  os_error, mtu, bind_address and bind_port where the driver has them). They return Result<Connection>: Unsupported,
+  InvalidArgument, Io, or BadState for a Storage in use. Config has no transport facts and no mtu: they come from the
+  driver and from Limits::mtu. A byte-stream transport (serial) needs Limits::stream = true.
 
 ### 5.2 Kotlin (pure second implementation, no NDK)
 Kotlin is written from spec.md and tested with the same vectors. It does not wrap the C core: no JNI, no .so per ABI,
@@ -813,7 +967,8 @@ no native crash, no native packaging. Two layers:
   - CLOSE: not at all (it has no ACK and is sent once); the peer finds the loss by retries.
 - Link: coroutines over LinkCore and a Transport. For a transport of your own the constructor is Link(scope, config,
   transport, clock, nonces, subscriptionBuffer = 16); for the transports of the runtime use Connect or Use (section
-  1.4), which take the last three as LinkOptions. One internal coroutine owns the core (so "one owner per link" holds
+  1.4), which take the last three as LinkOptions. A driver in another module starts its link with startLink and
+  Ownership (section 1.4). One internal coroutine owns the core (so "one owner per link" holds
   for every caller), reads the transport, runs timers at nextDeadline and sends what pollSend returns.
 
 | Topic | C and C++ | Kotlin |
@@ -823,8 +978,8 @@ no native crash, no native packaging. Two layers:
 | Acknowledged publish | on_result later | suspend publish returns after the final ACK |
 | Topic | C++ Topic<T> carries id, channel and acknowledged | Topic(id, channel, codec): the flag is the parameter acknowledged of publish (default false), so one constant serves both kinds of publish |
 | Call | args and on_result | suspend call with a kotlin.time.Duration; cancelling the coroutine sends CANCEL |
-| Errors | result codes and statuses | CallFailed(status) and LinkException subclasses (ConnectFailed and LinkUnsupported from connect); coroutine cancellation is not an error |
-| Open | tpp_link_<name>_connect or _use (section 1.4) | Udp.connect, Memory.connect, Bluetooth.connect, and use for each |
+| Errors | result codes and statuses | CallFailed(status) and LinkException subclasses (InvalidArgument, LinkUnsupported and ConnectFailed from connect); coroutine cancellation is not an error |
+| Open | tpp_link_<name>_connect or _use; C++ <name>::Connect or Use (section 1.4) | Udp.connect, Memory.connect, Bluetooth.connect (an extension: import dev.tpp.android.bluetooth.link.connect), and use for each |
 | Subscribe | on_message, switch on id | subscribe(topic): Flow<T>, local only (v1 has no subscribe message); no collector means NO_HANDLER |
 | State | tpp_link_get_state, on_event | state: StateFlow<LinkState> |
 | Close, ping | tpp_link_close, tpp_link_ping | close(reason); suspend ping() returns after the final ACK, throws CallFailed(UNAVAILABLE) when the session is lost |
@@ -908,10 +1063,11 @@ Link (coroutines): behaviour
 - The first nonce of every transport up comes from the NonceSource and is corrected by the rule of spec.md section 8.1:
   a value that is 0 or equals this side's previous nonce, of any attempt (a restart nonce too), becomes the previous
   nonce plus 1, and 1 is added again while the value is still forbidden; FFFFFFFF + 1 wraps to 0, which is forbidden, so
-  the result is 1.
-- close(reason) closes the Link for good: the CLOSE is handed to the transport, later calls throw LinkClosed, and the
-  transport is closed when the link was made by connect; a link made by use leaves what it was given (the channel, the
-  GATT client, the end) as it was (section 1.4). A session-only close is not offered in v1.
+  the result is 1. FreshNonces cannot know a restart nonce that the core changed because it equalled the peer nonce
+  (section 1.4).
+- close(reason) closes the Link for good: it waits until the CLOSE has been handed to the transport, later calls throw
+  LinkClosed, and the transport is closed when the link was made by connect; a link made by use leaves what it was
+  given (the channel, the GATT client, the end) as it was (section 1.4). A session-only close is not offered in v1.
 - The would_block counter also counts Link's own retries.
 
 Android BLE is three packages of runtime-kotlin, under android/bluetooth:
@@ -919,8 +1075,8 @@ Android BLE is three packages of runtime-kotlin, under android/bluetooth:
   GattConfig, GattClock, GattProfile, GattClientEvent, GattFailure, and the Gatt interface it runs over).
 - dev.tpp.android.bluetooth.platform: the binding of that client to android.bluetooth (AndroidGatt and the scanner
   GattScanner).
-- dev.tpp.android.bluetooth.link: Link over the GATT client (BleLinkTransport, LinkProfile, LinkScanner, and the object
-  Bluetooth with connect and use, section 1.4).
+- dev.tpp.android.bluetooth.link: Link over the GATT client (BleLinkTransport, LinkProfile, LinkScanner, BluetoothOptions,
+  and the object Bluetooth with use and, as an extension function, connect: section 1.4).
 
 Only platform and link use Android classes. Kotlin 2.5.0 and kotlinx.coroutines 1.11.0 are the versions chosen in the
 research notes.
@@ -945,7 +1101,7 @@ ends a call or an acknowledged publish (delivered to on_result), or is sent in a
 |---|---|---|
 | Accepted | OK | 0 (REPLY status 0, or final ACK OK) |
 | Bad argument, no slot or entry, session not OPEN, id not usable, payload too large | INVALID_ARGUMENT, WOULD_BLOCK, NOT_OPEN, UNKNOWN_ID, TOO_LARGE | none: nothing was queued |
-| A driver's connect or use cannot finish (section 1.4) | INVALID_ARGUMENT, BUFFER_TOO_SMALL, UNSUPPORTED, IO (-14) | none: everything it opened is closed again |
+| A driver's connect or use cannot finish (section 1.4) | INVALID_ARGUMENT, ABI_MISMATCH, BUFFER_TOO_SMALL, UNSUPPORTED, IO (-14), BAD_STATE (a closed memory end; C++ also a Storage in use). Kotlin throws InvalidArgument, LinkUnsupported or ConnectFailed | none: everything it opened is closed again |
 | Peer answered UNKNOWN_ID, NO_HANDLER or UNSUPPORTED | OK | UNIMPLEMENTED (12) |
 | Peer answered BUSY to the 9th send (the first send and 8 resends); TOO_LARGE or MALFORMED; NOT_OPEN; a reserved status 8..15 | OK | RESOURCE_EXHAUSTED (8); INVALID_ARGUMENT (3); FAILED_PRECONDITION (9); INTERNAL (13) |
 | Deadline passed (Link sends CANCEL once the REQUEST has final ACK OK); session lost | OK | DEADLINE_EXCEEDED (4); UNAVAILABLE (14) |
@@ -996,7 +1152,8 @@ Nonce on restart: transport_up takes the first nonce. For each later handshake o
 core asks config.nonce and applies the rule of spec.md section 8.1 to the value. A NULL nonce source counts as a source
 that gives 0, so that rule yields the previous own nonce plus 1, skipping the values the rule forbids. Use the callback
 where the platform has a random source, and where it has none, give nonce a counter that survives a restart, as the spec
-requires.
+requires. The first nonce of a driver's link is config.nonce, or without it a weak mix of the clock and an address
+(section 1.4).
 
 ## 7. The transport interface
 A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair. Link never calls it; the application
@@ -1004,7 +1161,7 @@ A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair.
 
 | Item | Meaning |
 |---|---|
-| mtu | Largest unit in bytes, at the start; the limits are those of tpp_link_config.mtu (spec.md section 4.2), and tpp_link_init and tpp_link_set_mtu return INVALID_ARGUMENT outside them. When it changes (a larger ATT MTU agreed later) the transport calls tpp_link_set_mtu; what a larger or a smaller unit does is spec.md section 4.2. |
+| mtu | Largest unit in bytes, at the start; the limits are those of tpp_link_config.mtu (spec.md section 4.2), and tpp_link_init and tpp_link_set_mtu return INVALID_ARGUMENT outside them. A driver's connect or use refuses a config.mtu above the unit size that it states (UNSUPPORTED, section 1.4). When it changes (a larger ATT MTU agreed later) the transport calls tpp_link_set_mtu; what a larger or a smaller unit does is spec.md section 4.2. |
 | boundaries | Units arrive whole or not at all. If false, Link adds the stream frame. |
 | integrity | Corrupt units are not delivered. If false (or ordered is false), Link adds the CRC trailer. |
 | ordered | Never delivers a unit after one sent later. |
@@ -1028,7 +1185,8 @@ typedef struct tpp_link_transport_ops {
     int32_t (*send)(void *user, const uint8_t *unit, uint32_t len);               /* OK or WOULD_BLOCK: the driver keeps
                                                                                      a refused unit */
     int32_t (*receive)(void *user, uint8_t *buf, uint32_t cap, uint32_t *len);    /* *len = 0: nothing now */
-    uint32_t mtu, flags;      /* the facts; flags are TPP_LINK_T_* and go into cfg.transport_flags, mtu into cfg.mtu */
+    uint32_t mtu, flags;      /* the facts; flags are TPP_LINK_T_*. A driver's factory starts the link with them; for a
+                                 transport of your own they go into cfg.transport_flags and mtu into cfg.mtu */
 } tpp_link_transport_ops;
 ~~~
 
@@ -1048,7 +1206,9 @@ Adding a transport:
 2. Write send, receive, up, down and, where the unit size can change, the mtu report: about a screen of code; keep a
    unit the stack refuses. The core and the spec do not change.
 3. Add it as link/drivers/<name>/ of the runtime repository, its own build target, with Connect and Use as section 1.4
-   says (C: connect.h; C++: <name>.hpp; Kotlin: an object with connect and use). Nothing is linked unless the
+   says (C: connect.h; C++: <name>.hpp; Kotlin: an object with connect and use). Build them from the parts for drivers
+   (C: tpp_link_conn_begin, _bind, _finish, _fail and tpp_link_<name>_attach; C++: that attach function and
+   detail::Make of link/drivers/conn/make.hpp; Kotlin: startLink and Ownership). Nothing is linked unless the
    application picks it.
 4. Add a binding row to spec.md section 4, Transports (facts, framing, mtu rule, service ids or topic layout).
 5. Run the conformance vectors over it with the memory pair and the bad link (they take the facts as settings),
@@ -1076,7 +1236,7 @@ BLE central: behaviour (BleLinkTransport over the GattClient of dev.tpp.android.
 UDP (UdpTransport, spec.md section 4.5)
 - The unit size is the whole datagram, trailer included: 24..1400 (spec.md section 4.5; the UDP row is the binding's own
   limit, inside the general limit of spec.md section 4.2). UdpTransport throws IllegalArgumentException for another
-  value.
+  value; Udp.connect and Udp.use check first and throw LinkUnsupported.
 - A datagram that is longer than the unit size is handed up whole as Received: the unit size bounds what is sent, not
   what is received. The core drops it as OVERSIZE only when it is longer than its own max_packet (plus 4 with the CRC
   trailer).
@@ -1086,6 +1246,14 @@ UDP (UdpTransport, spec.md section 4.5)
 - There is no connection: Up is the first event, at once after the bind, and Down comes only with close(), after which
   the stream ends. A silent peer is a session lost by retries (spec.md section 8.7), never a Down.
 
+UDP, serial and memory in C and C++ (link/drivers/udp, serial, memory)
+- UDP: a non-blocking IPv4 datagram socket, connected to one peer, so that the system drops datagrams from other
+  addresses. Facts: BOUNDARIES. The unit size is 20..1400 and 1400 unless told (the core needs 24 where Link adds the CRC
+  trailer).
+- Serial: a tty, raw and non-blocking. Facts: ORDERED. The unit size is 20..65535 and 128 unless told. Link frames the
+  stream (spec.md section 4.4).
+- Memory: one end of a wire (tpp_host_pair, memory::Wire). The wire states the facts and the unit size that it was made
+  with, and loses nothing.
 ## 8. Checks behind the memory-safety claims
 These are the checks that the runtimes are held to. The jobs that exist are the workflows of runtime-cpp
 (.github/workflows: checks, sanitizers, fuzz, cross, cmake, host-tests); a check of this list with no job there has not
