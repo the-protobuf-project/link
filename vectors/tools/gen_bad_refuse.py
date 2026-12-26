@@ -80,6 +80,32 @@ def ch0_empty_first_fragment(v):
                 pair.tx(P.ack_final(0, ST["MALFORMED"], 1)), "tx -", "state OPEN", probe_ping(pair, 2)])
 
 
+def malformed_calls(v):
+    """MALFORMED: call_id 0 in REPLY and CANCEL (7.1), a first fragment of a CANCEL (7.1), a header error beside a payload
+    longer than total_len (5.4 step 5 comes before step 6: MALFORMED, never BAD_FRAGMENT)."""
+    ref = "5.4 step 5, 7.1: call_id 0 is a header error in REPLY and CANCEL as in REQUEST: MALFORMED, seq consumed"
+    answered(v, "malformed_reply_call_0", ref, P.data(2, P.REPLY, 0, P.h_reply(0, 0), True), "MALFORMED")
+    answered(v, "malformed_cancel_call_0", ref, P.data(2, P.CANCEL, 0, P.h_cancel(0), True), "MALFORMED")
+    ref = "7.1, 3.2 rule 3, 5.4 step 5: a first fragment whose header is a CANCEL is MALFORMED, never a CANCEL"
+    for name, chunk, total in (("no_payload", b"", 4), ("payload_total_1", b"\xAA", 1), ("payload_total_4", b"\xAA", 4)):
+        pkt = P.frag(2, P.CANCEL, 0, 0, chunk, True, total=total, header=P.h_cancel(1))
+        v.case("malformed_cancel_first_fragment_" + name, ref, A,
+               [v.run(A, "open"), A.rx(pkt), count(REFUSED_MALFORMED=1, BAD_FRAGMENT=0, TRUNCATED=0),
+                A.tx(P.ack_final(2, ST["MALFORMED"], 0)), "tx -", "state OPEN", probe_ack(A, 1, 2)])
+    ref = "5.4 steps 5 and 6: a header error beside a payload longer than total_len is MALFORMED, not BAD_FRAGMENT"
+    over = b"\xAA\xBB\xCC"
+    rows = [("id_0", 1, P.PUBLISH, P.h_publish(0)), ("request_call_0", 2, P.REQUEST, P.h_request(33, 0, 5)),
+            ("reply_call_0", 2, P.REPLY, P.h_reply(0, 0)), ("request_deadline_0", 2, P.REQUEST, P.h_request(33, 1, 0))]
+    for name, ch, kind, header in rows:
+        pkt = P.frag(ch, kind, 0, 0, over, True, total=2, header=header)
+        v.case("malformed_first_over_total_" + name, ref, A,
+               [v.run(A, "open"), A.rx(pkt), count(REFUSED_MALFORMED=1, BAD_FRAGMENT=0), A.tx(P.ack_final(ch, ST["MALFORMED"], 0)),
+                "tx -", "state OPEN", probe_ack(A, 1, ch)])
+    pkt = P.frag(1, P.PUBLISH, 5, 0, over, False, total=2, header=P.h_publish(0))
+    drop(v, "malformed_first_over_total_id_0_be", "5.4 steps 5 and 6, 3.6: best effort: counted REFUSED_MALFORMED, not BAD_FRAGMENT", A, "open", [pkt],
+         dict(REFUSED_MALFORMED=1, BAD_FRAGMENT=0), probe_ack)
+
+
 def refusals(v):
     """NOT_OPEN, UNKNOWN_ID, MALFORMED, UNSUPPORTED and TOO_LARGE answered or counted."""
     sp = A.setup_payload("pr")

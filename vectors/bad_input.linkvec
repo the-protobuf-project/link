@@ -2906,6 +2906,155 @@ case malformed_ch0_first_fragment_empty_progress_acks_in_use
   tx -
 end
 
+case malformed_reply_call_0
+  ref 5.4 step 5, 7.1: call_id 0 is a header error in REPLY and CANCEL as in REQUEST: MALFORMED, seq consumed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 122200000000
+  count REFUSED_MALFORMED=1
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_cancel_call_0
+  ref 5.4 step 5, 7.1: call_id 0 is a header error in REPLY and CANCEL as in REQUEST: MALFORMED, seq consumed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1223000000
+  count REFUSED_MALFORMED=1
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_cancel_first_fragment_no_payload
+  ref 7.1, 3.2 rule 3, 5.4 step 5: a first fragment whose header is a CANCEL is MALFORMED, never a CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 13230000040100
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0 TRUNCATED=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_cancel_first_fragment_payload_total_1
+  ref 7.1, 3.2 rule 3, 5.4 step 5: a first fragment whose header is a CANCEL is MALFORMED, never a CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 13230000010100AA
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0 TRUNCATED=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_cancel_first_fragment_payload_total_4
+  ref 7.1, 3.2 rule 3, 5.4 step 5: a first fragment whose header is a CANCEL is MALFORMED, never a CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 13230000040100AA
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0 TRUNCATED=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_first_over_total_id_0
+  ref 5.4 steps 5 and 6: a header error beside a payload longer than total_len is MALFORMED, not BAD_FRAGMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 131000000200AABBCC
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0
+  tx 201700
+  tx -
+  state OPEN
+  rx 1210012001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201001
+  tx -
+end
+
+case malformed_first_over_total_request_call_0
+  ref 5.4 steps 5 and 6: a header error beside a payload longer than total_len is MALFORMED, not BAD_FRAGMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 132100000221000005AABBCC
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_first_over_total_reply_call_0
+  ref 5.4 steps 5 and 6: a header error beside a payload longer than total_len is MALFORMED, not BAD_FRAGMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 1322000002000000AABBCC
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_first_over_total_request_deadline_0
+  ref 5.4 steps 5 and 6: a header error beside a payload longer than total_len is MALFORMED, not BAD_FRAGMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 132100000221010000AABBCC
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0
+  tx 202700
+  tx -
+  state OPEN
+  rx 1220012001
+  got message ch=2 id=32 ack=1 payload=01
+  tx 202001
+  tx -
+end
+
+case malformed_first_over_total_id_0_be
+  ref 5.4 steps 5 and 6, 3.6: best effort: counted REFUSED_MALFORMED, not BAD_FRAGMENT
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  rx 111005000200AABBCC
+  count REFUSED_MALFORMED=1 BAD_FRAGMENT=0
+  tx -
+  state OPEN
+  rx 1210002001
+  got message ch=1 id=32 ack=1 payload=01
+  tx 201000
+  tx -
+end
+
 case handler_no_handler_ack
   ref 5.4 completion: the return value of the delivery is the answer
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

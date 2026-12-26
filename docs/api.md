@@ -228,7 +228,8 @@ typedef struct tpp_link_config {
     uint32_t setup_timeout_ms;           /* 0 = default 10000: ESTABLISHED, not OPEN after this: TPP_LINK_LOST_SETUP_TIMEOUT (spec.md
                                             section 8.6); below 2^31; not used once a SETUP was refused. */
     uint32_t names_count;                /* Entries in this side's table (n), 0..12256. */
-    uint32_t names_digest;               /* Digest of the whole table (k = names_count); by hand, any constant both sides share.
+    uint32_t names_digest;               /* Digest of the whole table (k = names_count); the value HELLO carries. With names_prefix_digests it is d(n), the last of the n + 1 prefix digests, and the caller
+                                             gives the same value in both places (generated code does); without a table it is any constant both sides share.
                                             When the agreed count is 0 the core sends k = 0 with digest 0. */
     uint32_t schema_digest;              /* Digest of this side's payload schemas. */
     uint32_t codecs_len;                 /* 1..8. */
@@ -325,7 +326,7 @@ int32_t tpp_link_poll_send(tpp_link *l, uint8_t *out, uint32_t cap, uint32_t *ou
        and keeps it if the transport refuses it (section 7). Ask only when a unit can be sent. */
 /* ---- messages and calls ---- */
 int32_t tpp_link_publish(tpp_link *l, const tpp_link_publish_args *a, uint64_t now_ms);  /* Queue a publish. */
-int32_t tpp_link_call(tpp_link *l, const tpp_link_call_args *a, uint32_t *call_id, uint64_t now_ms);  /* Start a call. */
+int32_t tpp_link_call(tpp_link *l, const tpp_link_call_args *a, uint32_t *call_id, uint64_t now_ms);  /* Start a call. *call_id is the id on OK, 0 when the result is not OK. */
 int32_t tpp_link_cancel(tpp_link *l, uint32_t call_id, uint64_t now_ms);
     /* Complete the call at once: on_result runs inside tpp_link_cancel with status CANCELLED (spec.md section 7.4). The CANCEL needs no tx slot and is sent only after the
        REQUEST got final ACK OK; until its CANCEL has its final ACK or the entry is freed, acknowledged sends on that channel return WOULD_BLOCK (spec.md section 7.4).
@@ -542,6 +543,11 @@ no native crash, no native packaging. Two layers:
 
 - LinkCore: the same three entry points on ByteArray (receive, tick and nextDeadline, pollSend) with a Long clock. No
   coroutines, no I/O. The vectors run against it.
+- LinkConfig (of LinkCore) takes the list d(0)..d(n) of the name digests; HELLO carries its last entry, 0 for an empty list.
+- A call that returns a result that is not OK returns the id 0.
+- nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds.
+- LinkCore has one listener; a completion carries the call id (0 for a publish and a ping) and the channel (0 for a ping), which is enough
+  because one acknowledged message is in flight per channel.
 - Link: coroutines over LinkCore and a Transport. One internal coroutine owns the core (so "one owner per link" holds
   for every caller), reads the transport, runs timers at nextDeadline and sends what pollSend returns.
 

@@ -222,3 +222,18 @@ case cobs_decode_error_zero_after_block
   cobs_decode 0100 -> ERROR
 end
 
+case cobs_decode_error_data_zero_one
+  ref 4.4 decoder: a 00 byte inside a block is an error (COBS)
+  cobs_decode 0200 -> ERROR
+end
+
+case cobs_decode_error_data_zero_last
+  ref 4.4 decoder: a 00 byte inside a block is an error (COBS)
+  cobs_decode 031100 -> ERROR
+end
+
+case cobs_decode_error_data_zero_first
+  ref 4.4 decoder: a 00 byte inside a block is an error (COBS)
+  cobs_decode 030011 -> ERROR
+end
+

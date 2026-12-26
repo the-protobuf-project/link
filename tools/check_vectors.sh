@@ -36,8 +36,9 @@ function okval(t, v) {
   if (t == "c") return v ~ /^[0-9]+(,[0-9]+)*$/
   return 0
 }
-# kvs(from, "key:type ...", allowmissing): tokens from index "from" must be key=value of the listed keys.
-function kvs(from, spec, opt,   i, k, v, p, m, a, b, seen, last) {
+# kvs(from, "key:type ...", allowmissing, allowtwice): tokens from index "from" must be key=value of the listed keys.
+# A key twice is an error unless allowtwice (the link line: the later value replaces the earlier one, docs/vectors.md 2).
+function kvs(from, spec, opt, twice,   i, k, v, p, m, a, b, seen, last) {
   m = split(spec, a, " "); last = n
   for (i = 1; i <= m; i++) { split(a[i], b, ":"); TY[b[1]] = b[2] }
   for (i = from; i <= n; i++) if (T[i] == "->") { last = i - 1; break }
@@ -45,7 +46,7 @@ function kvs(from, spec, opt,   i, k, v, p, m, a, b, seen, last) {
     p = index(T[i], "="); k = substr(T[i], 1, p - 1); v = substr(T[i], p + 1)
     if (p == 0 || !(k in TY)) err("unknown or malformed argument: " T[i])
     else if (!okval(TY[k], v)) err("bad value for " k ": " v)
-    else if (k in seen) err("argument twice: " k)
+    else if ((k in seen) && !twice) err("argument twice: " k)
     seen[k] = 1
   }
   if (!opt) for (i = 1; i <= m; i++) { split(a[i], b, ":"); if (!(b[1] in seen)) err("missing argument " b[1]) }
@@ -70,7 +71,7 @@ function header(  k) {
   if (kw == "ignore") { if (n != 3 || T[2] != "event" || !(T[3] in EVT)) err("ignore event NAME"); return }
   if (kw == "link") {
     if (fn) err("a function case has no link")
-    kvs(2, "max_packet:n mtu:n channels:n max_message:n rx_slots:n tx_slots:n max_calls:n frag_window:n ack_timeout:n retries:n reassembly_timeout:n setup_timeout:n boundaries:b integrity:b ordered:b reliable:b names:n digests:d schema:h codecs:c", 1)
+    kvs(2, "max_packet:n mtu:n channels:n max_message:n rx_slots:n tx_slots:n max_calls:n frag_window:n ack_timeout:n retries:n reassembly_timeout:n setup_timeout:n boundaries:b integrity:b ordered:b reliable:b names:n digests:d schema:h codecs:c", 1, 1)
   }
 }
 function got(  k) {

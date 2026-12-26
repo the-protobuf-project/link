@@ -83,7 +83,7 @@ def cobs_encode(d):
 
 
 def cobs_decode(e):
-    """COBS decoder of spec section 4.4; raises ValueError where the spec says error."""
+    """COBS decoder of spec section 4.4; raises ValueError where the spec says error (a 00 anywhere is one)."""
     out = bytearray()
     i, n = 0, len(e)
     while i < n:
@@ -91,6 +91,8 @@ def cobs_decode(e):
         i += 1
         if c == 0 or n - i < c - 1:
             raise ValueError("COBS")
+        if 0 in e[i:i + c - 1]:
+            raise ValueError("COBS: 00 inside a block")
         out += e[i:i + c - 1]
         i += c - 1
         if c < 255 and i < n:

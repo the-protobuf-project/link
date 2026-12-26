@@ -65,6 +65,15 @@ def cobs_cases(v):
            ("zero_inside", "02 11 00 22"), ("short_ff", "FF 01 02"), ("zero_after_block", "01 00")]
     for name, e in bad:
         v.fn("cobs_decode_error_" + name, "4.4 decoder: error", "cobs_decode %s -> ERROR" % e.replace(" ", ""))
+    data_zero = [("data_zero_one", "02 00"), ("data_zero_last", "03 11 00"), ("data_zero_first", "03 00 11")]
+    for name, e in data_zero:  # a 00 data byte inside a block: error (the stream cannot hold one, 00 is the delimiter)
+        try:
+            cobs_decode(unhx(e))
+            raise AssertionError("the helper must reject " + e)
+        except ValueError:
+            pass
+        v.fn("cobs_decode_error_" + name, "4.4 decoder: a 00 byte inside a block is an error (COBS)",
+             "cobs_decode %s -> ERROR" % e.replace(" ", ""))
 
 
 def build():

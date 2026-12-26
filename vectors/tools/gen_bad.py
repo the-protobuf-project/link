@@ -21,7 +21,7 @@ GROUPS = [gen_bad_frame.deframe, gen_bad_frame.control, gen_bad_frame.crc, gen_b
           gen_bad_parse.long_varints, gen_bad_parse.fragments, gen_bad_parse.hellos,
           gen_bad_state.not_established, gen_bad_state.hello_rules, gen_bad_state.sequence,
           gen_bad_refuse.protocol, gen_bad_refuse.no_channel, gen_bad_refuse.refusals,
-          gen_bad_refuse.ch0_empty_first_fragment,
+          gen_bad_refuse.ch0_empty_first_fragment, gen_bad_refuse.malformed_calls,
           gen_bad_app.handlers, gen_bad_app.slots, gen_bad_app.acks,
           gen_bad_setup.refused, gen_bad_setup.differences, gen_bad_setup.close,
           gen_bad_frame2.control_first, gen_bad_frame2.hello_oversize, gen_bad_frame2.short_units,
