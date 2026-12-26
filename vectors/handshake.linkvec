@@ -1889,3 +1889,13 @@ case hs_nonce_replaced_in_hello_old_peer_nonce_used
   state HELLO
 end
 
+case dflt_frag_window_0_in_hello
+  ref 13, 3.4: frag_window 0 is the default 8: the HELLO carries frag_window 8
+  link frag_window=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  tx -
+  deadline 500
+end
+

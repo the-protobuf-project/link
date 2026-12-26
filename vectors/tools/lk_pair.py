@@ -20,7 +20,12 @@ class Pair:
     """The link under test (role A or B) and its peer, from the keys of a 'link' line."""
 
     def __init__(self, key, role="A", peer=None, **kw):
-        """key names the macros; kw are link keys; peer overrides keys of the peer."""
+        """key names the macros; kw are link keys; peer overrides keys of the peer.
+
+        zero=("rx_slots", ...) writes those keys as 0 on the link line (the value the core replaces by its default,
+        api.md 2); cfg keeps the default value that the 0 selects.
+        """
+        self.zero = tuple(kw.pop("zero", ()))
         self.key, self.role = key, role
         nonce, mm, fw = ROLES[role]
         other = ROLES["B" if role == "A" else "A"]
@@ -40,11 +45,11 @@ class Pair:
         self.pr.update(peer or {})
 
     def link(self):
-        """The 'link' lines (at most 110 columns each): only the keys that differ from the defaults."""
+        """The 'link' lines (at most 110 columns each): only the keys that differ from the defaults, and the zero keys."""
         lines, cur = [], "link"
         for k, d in DEFAULTS:
-            if self.cfg[k] != d:
-                part = " %s=%s" % (k, self.cfg[k])
+            if self.cfg[k] != d or k in self.zero:
+                part = " %s=%s" % (k, 0 if k in self.zero else self.cfg[k])
                 if len(cur) + len(part) > 108:
                     lines, cur = lines + [cur], "link"
                 cur += part

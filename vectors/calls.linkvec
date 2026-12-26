@@ -138,6 +138,54 @@ macro open_b_m32_second
   state OPEN
 end
 
+macro ready_b_estab_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408010300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408010300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+end
+
+macro open_a_z_max_calls
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_b_z_max_calls_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408010300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408010300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case caller_request_reply_dl1
   ref X2, 7.1: REQUEST with deadline 1 ms in its field, REPLY, ACK
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -2673,5 +2721,104 @@ case caller_lost_queued_request
   tx -
   count PACKETS_IN=5 PACKETS_OUT=4 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case callee_estab_reply_not_open_then_open
+  ref 7.3, 6.7: receive-ready, not OPEN: reply() NOT_OPEN; after OPEN it is sent
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run ready_b_estab_second
+  state ESTABLISHED
+  rx 122100210100882708D00F
+  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
+  tx 202000
+  reply call=1 status=0 payload=08D00F -> NOT_OPEN
+  tx -
+  now 300
+  tx -
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  reply call=1 status=0 payload=08D00F -> OK
+  tx 12220001000008D00F
+  tx -
+  rx 202000
+  tx -
+  reply call=1 status=0 payload=08D00F -> NOT_FOUND
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case callee_estab_deadline_before_open
+  ref 7.3, 6.7: receive-ready, not OPEN: deadline 1000 passes: CALL_EXPIRED, then NOT_FOUND
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run ready_b_estab_second
+  rx 122100210100E80708D00F
+  got request ch=2 id=33 call=1 deadline=1000 payload=08D00F
+  tx 202000
+  reply call=1 status=0 payload=08D00F -> NOT_OPEN
+  now 999
+  tx -
+  now 1000
+  got event CALL_EXPIRED arg=1
+  count CALLS_EXPIRED=1
+  reply call=1 status=0 payload=08D00F -> NOT_FOUND
+  tx -
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  reply call=1 status=0 payload=08D00F -> NOT_FOUND
+  tx -
+  count PACKETS_IN=5 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
+end
+
+case dflt_max_calls_0_caller_four
+  ref 13, 6.7: max_calls 0 is the default 4: four calls open, the fifth is WOULD_BLOCK
+  link max_calls=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_z_max_calls
+  call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=1
+  tx 122100210100882708D00F
+  rx 202000
+  call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=2
+  tx 122101210200882708D00F
+  rx 202001
+  call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=3
+  tx 122102210300882708D00F
+  rx 202002
+  call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=4
+  tx 122103210400882708D00F
+  rx 202003
+  call ch=2 id=33 deadline=5000 payload=08D00F -> WOULD_BLOCK
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case dflt_max_calls_0_callee_four
+  ref 13, 5.4 step 8: max_calls 0 is the default 4: four calls served, the fifth is BUSY
+  link max_message=256 max_calls=0 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5
+  run open_b_z_max_calls_second
+  rx 122100210100882708D00F
+  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
+  tx 202000
+  rx 122101210200882708D00F
+  got request ch=2 id=33 call=2 deadline=5000 payload=08D00F
+  tx 202001
+  rx 122102210300882708D00F
+  got request ch=2 id=33 call=3 deadline=5000 payload=08D00F
+  tx 202002
+  rx 122103210400882708D00F
+  got request ch=2 id=33 call=4 deadline=5000 payload=08D00F
+  tx 202003
+  rx 122104210500882708D00F
+  tx 202104
+  count REFUSED_BUSY=1
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

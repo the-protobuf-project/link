@@ -13,6 +13,7 @@ import gen_call_callee  # noqa: E402
 import gen_call_callee2  # noqa: E402
 import gen_call_cancel  # noqa: E402
 import gen_call_cancel2  # noqa: E402
+import gen_call_estab  # noqa: E402
 import gen_call_caller  # noqa: E402
 import gen_call_lib  # noqa: E402
 import gen_call_loss  # noqa: E402
@@ -28,7 +29,8 @@ GROUPS = [gen_call_caller.basic, gen_call_caller.errors, gen_call_caller.unknown
           gen_call_callee.inside_and_later, gen_call_callee.handler_replies_then_refuses,
           gen_call_callee.lost_and_repeated, gen_call_callee.deadlines, gen_call_callee.cancels,
           gen_call_callee2.handler_results, gen_call_callee2.duplicate_call_id, gen_call_callee2.full_table,
-          gen_call_callee2.reply_limits, gen_call_callee2.reply_order, gen_call_loss.served, gen_call_loss.caller_side]
+          gen_call_callee2.reply_limits, gen_call_callee2.reply_order, gen_call_loss.served, gen_call_loss.caller_side,
+          gen_call_estab.reply_before_open, gen_call_estab.max_calls]
 
 
 def build():

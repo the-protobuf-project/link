@@ -573,7 +573,7 @@ Link (coroutines): behaviour
 - Every send that waits in Link's queue fails with UNAVAILABLE at a session loss, at a local close and at a transport fault, a best-effort publish too. Nothing is kept for the next session.
 - The timeout of call counts from the call to Link, also while it waits for a slot. With none left it ends DEADLINE_EXCEEDED and nothing is sent.
 - subscribe: one bounded queue per collector (default 16). The result is OK when at least one queue took the message, BUSY when all are full, NO_HANDLER with no collector. The owner never waits for a collector.
-- serve: a returned payload is a REPLY with status 0; CallFailed(status, detail) is that status and detail; any other exception is INTERNAL (13) with no detail; cancellation sends nothing. A reply refused as TOO_LARGE is sent once more as INTERNAL with no payload.
+- serve: a returned payload is a REPLY with status 0; CallFailed(status, detail) is that status and detail; any other exception is INTERNAL (13) with no detail; cancellation sends nothing. A reply refused as TOO_LARGE is sent once more as INTERNAL with no payload. A reply refused as NOT_OPEN (receive-ready, not yet OPEN, spec.md section 7.3) is kept and sent at the event OPEN.
 - Link takes the first nonce of every transport up from the NonceSource and corrects 0, and a repeat of the previous first nonce, by adding 1.
 - close(reason) closes the Link for good: the CLOSE is handed to the transport, the transport is closed, later calls throw LinkClosed. A session-only close is not offered in v1.
 - The would_block counter also counts Link's own retries.
@@ -607,7 +607,7 @@ NO_HANDLER, UNKNOWN_ID, UNSUPPORTED or INVALID_ARGUMENT (ACK MALFORMED). Any oth
 MALFORMED and handler_bad_result counts it. A NULL callback answers NO_HANDLER. A reply accepted before on_request returns makes the result ignored (spec.md section 7.3, Delivery of each kind). A retired id is
 a local mark outside the core
 (spec.md section 9, Payload, codec ids, names and schema): the handler, in generated dispatch code, returns UNKNOWN_ID for
-one, and the sending code rejects it the same way (spec.md section 6.7, Backpressure). tpp_link_reply returns TPP_LINK_E_NOT_FOUND ("no such call") for each of the three causes of spec.md section 7.4. The handler can stop work on EV_CALL_EXPIRED or EV_CALL_CANCELLED.
+one, and the sending code rejects it the same way (spec.md section 6.7, Backpressure). tpp_link_reply returns TPP_LINK_E_NOT_FOUND ("no such call") for each of the three causes of spec.md section 7.4. A request can reach on_request while this side is receive-ready and not yet OPEN; a tpp_link_reply made then returns TPP_LINK_E_NOT_OPEN, the call stays served with its deadline running, and the application calls it again after TPP_LINK_EV_OPEN (spec.md section 7.3). The handler can stop work on EV_CALL_EXPIRED or EV_CALL_CANCELLED.
 
 ### 6.2 Backpressure (WOULD_BLOCK)
 An acknowledged send (acknowledged publish, call, reply, ping) returns WOULD_BLOCK when the channel already has an

@@ -133,6 +133,40 @@ macro estab_a_names3
   state ESTABLISHED
 end
 
+macro open_a_names3_zero__rx_slots___
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_a_names3_zero__reassembly_timeout___
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case frag_send_40_at_20
   ref 6.1: 3 packets of 20 bytes for 40 payload bytes
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -1130,6 +1164,43 @@ case frag_reasm_bad_fragment_no_restart_empty
   count REFUSED_BUSY=1
   tx -
   count PACKETS_IN=7 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case dflt_rx_slots_0_pool_of_two
+  ref 13, 6.2: rx_slots 0 is the default 2: two slots held, a third message is BUSY
+  link rx_slots=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_zero__rx_slots___
+  rx 131000002820000102030405060708090A0B0C0D
+  tx -
+  rx 132000002820000102030405060708090A0B0C0D
+  tx -
+  rx 133000002820000102030405060708090A0B0C0D
+  tx 203100
+  count REFUSED_BUSY=1
+  tx -
+  count PACKETS_IN=7 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case dflt_reassembly_timeout_0_3000
+  ref 13, 6.2, 6.5: reassembly_timeout 0 is the default 3000: slot freed at 3000; BUSY
+  link reassembly_timeout=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_zero__reassembly_timeout___
+  rx 133000002820000102030405060708090A0B0C0D
+  tx -
+  deadline 3000
+  now 2999
+  tx -
+  deadline 3000
+  now 3000
+  tx -
+  deadline -
+  rx 1330000E0E0F101112131415161718191A1B1C1D
+  tx 203100
+  count REFUSED_BUSY=1
+  tx -
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

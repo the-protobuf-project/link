@@ -293,6 +293,57 @@ macro open_a_ack_timeout1500_names3_retries4
   state OPEN
 end
 
+macro open_a_names3_zero__tx_slots___
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_a_names3_zero__ack_timeout____retries__
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_a_names3_reliable0_zero__ack_timeout____retries__
+  up 11223344
+  tx 00114433221100000000F400000408000300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104000300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408000300
+  rx 0111D4C3B2A144332211F400000104000300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case ack_progress_receive_fw1
   ref 6.2: window 1: a progress ACK after every 1 accepted fragment(s), none for the last
   link frag_window=1 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -2273,5 +2324,101 @@ case ack63_final_before_first_packet_taken
   state OPEN
   count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case dflt_tx_slots_0_pool_of_two
+  ref 13, 6.7: tx_slots 0 is the default 2: two acknowledged sends hold both, a third is WOULD_BLOCK
+  link tx_slots=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_zero__tx_slots___
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  count WOULD_BLOCK=1
+  tx 1210002001
+  tx 1220002001
+  tx -
+  rx 201000
+  got result call=0 status=0 payload=-
+  got event CAN_SEND
+  publish ch=3 id=32 ack=1 payload=01 -> OK
+  tx 1230002001
+  tx -
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case dflt_ack_timeout_retries_0_reliable
+  ref 6.4, 6.5: ack_timeout 0 and retries 0, both RELIABLE: 2000, 4000, 8000 ms, 2 retransmissions
+  link ack_timeout=0 retries=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_zero__ack_timeout____retries__
+  nonce 11223355
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 2000
+  now 2000
+  tx 1210002001
+  count RETRANSMITS=1
+  tx -
+  deadline 6000
+  now 6000
+  tx 1210002001
+  count RETRANSMITS=2
+  tx -
+  deadline 14000
+  now 14000
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count RETRANSMITS=2 SESSIONS_LOST=1
+  tx 00115533221100000000F400000408010300
+  tx -
+  deadline 14500
+  count PACKETS_IN=4 PACKETS_OUT=8 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case dflt_ack_timeout_retries_0_progress_acks
+  ref 6.4, 6.5: ack_timeout 0 and retries 0, progress ACKs: 400, 800, 1600, 3200, 3200, 3200 ms, 5 retransmissions
+  link ack_timeout=0 retries=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_reliable0_zero__ack_timeout____retries__
+  nonce 11223355
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 400
+  now 400
+  tx 1210002001
+  count RETRANSMITS=1
+  tx -
+  deadline 1200
+  now 1200
+  tx 1210002001
+  count RETRANSMITS=2
+  tx -
+  deadline 2800
+  now 2800
+  tx 1210002001
+  count RETRANSMITS=3
+  tx -
+  deadline 6000
+  now 6000
+  tx 1210002001
+  count RETRANSMITS=4
+  tx -
+  deadline 9200
+  now 9200
+  tx 1210002001
+  count RETRANSMITS=5
+  tx -
+  deadline 12400
+  now 12400
+  got result call=0 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  count RETRANSMITS=5 SESSIONS_LOST=1
+  tx 00115533221100000000F400000408000300
+  tx -
+  deadline 12900
+  count PACKETS_IN=4 PACKETS_OUT=11 RETRANSMITS=5
+  count SESSIONS_OPENED=1 SESSIONS_LOST=1 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

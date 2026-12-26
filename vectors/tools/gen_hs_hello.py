@@ -5,6 +5,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_dflt_hs  # noqa: E402
 import gen_hs_hello_b  # noqa: E402
 import gen_hs_hello_c  # noqa: E402
 import gen_hs_hello_d  # noqa: E402
@@ -88,7 +89,7 @@ def build():
     v.head.append("A is the phone (nonce 11223344), B the device (A1B2C3D4); times are in ms from the start of the case.")
     for f in (order, lost_final, repeat, gen_hs_hello_b.rules, gen_hs_hello_c.restart, gen_hs_hello_c.versions,
               gen_hs_hello_d.sizes, gen_hs_hello_e.extra, gen_hs_hello_f.extra, gen_hs_hello_g.extra,
-              gen_hs_hello_h.extra):
+              gen_hs_hello_h.extra, gen_dflt_hs.hello):
         f(v)
     return v.text() + "\n"
 

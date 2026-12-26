@@ -293,6 +293,18 @@ macro estab_sb
   state ESTABLISHED
 end
 
+macro estab_a_z_setup_timeout
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
 case setup_before_receive_ready_not_open
   ref 5.4 step 3, 8.3: before the peer's SETUP is processed: NOT_OPEN
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
@@ -1148,5 +1160,23 @@ case setup_ninth_busy_reports_nothing
   tx 001101AA665500000000F400000408010300
   deadline 20500
   count SESSIONS_LOST=1 RETRANSMITS=0 SESSIONS_OPENED=0
+end
+
+case dflt_setup_timeout_0_at_10000
+  ref 13, 6.5, 8.6: setup_timeout 0 is the default 10000: SETUP_TIMEOUT at 10000 ms
+  link setup_timeout=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  nonce 5566AA01
+  run estab_a_z_setup_timeout
+  rx 200000
+  now 9999
+  tx -
+  state ESTABLISHED
+  now 10000
+  got event SESSION_LOST arg=SETUP_TIMEOUT
+  state HELLO
+  tx 001101AA665500000000F400000408010300
+  tx -
+  deadline 10500
+  count SESSIONS_LOST=1
 end
 
