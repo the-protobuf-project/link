@@ -250,15 +250,19 @@ What the C factories do:
 - Closing asks the link to close (tpp_link_close, reason 0, at the time of the latest step) and offers the units it then
   hands out, the CLOSE first, to the transport once each. A refusal ends it. Nothing waits. In state HELLO there is no
   CLOSE to send (spec.md section 8.5). Closing an empty conn, or twice, does nothing.
-- The nonce source is config.nonce when it is given, and it is used as it is. Without it, every factory of the three
-  host drivers uses tpp_host_nonce (link/drivers/shared/nonce.h): the operating system's generator, getentropy, never
-  0. The same source serves the first handshake and every restart. A conn with no source at all is refused at its
-  first step with INVALID_ARGUMENT, and a source that returns 0 with IO; in both the handshake is not started and the
-  next step asks again. Nothing is made up. Where the platform has no such generator, give config.nonce a counter
-  that survives a restart (spec.md section 8.1).
+- The nonce source is config.nonce when it is given, and it is used as it is. Without it, the conn uses the default
+  source of its driver, which the driver hands to tpp_link_conn_begin as the parameter fallback; the conn layer knows
+  no host. Every factory of the three host drivers hands in tpp_host_nonce (link/drivers/shared/nonce.h; the C++
+  factories detail::HostNonce of link/drivers/shared/nonce.hpp, which calls it): the operating system's generator,
+  getentropy, never 0. The same source serves the first handshake and every restart. A conn with neither a source of
+  the configuration nor one of its driver is refused at its first step with INVALID_ARGUMENT, and a source that
+  returns 0 with IO; in both the handshake is not started and the next step asks again. Nothing is made up. Where the
+  platform has no such generator, give config.nonce a counter that survives a restart (spec.md section 8.1); a driver
+  for a device hands in its own source as fallback, so that the conn layer builds for a device too.
 
 For drivers, not for applications: tpp_link_conn_begin (zero conn, check the facts and the unit size against the
-configuration, cut the memory, start the link), tpp_link_conn_bind (the conn takes the transport's operations, its close
+configuration, take the nonce source of the configuration or else the driver's fallback, cut the memory, start the
+link), tpp_link_conn_bind (the conn takes the transport's operations, its close
 and whether it owns it), tpp_link_conn_finish (start the pump) and tpp_link_conn_fail (close what was bound, zero conn,
 store the missing bits and errno). tpp_link_udp_attach, tpp_link_serial_attach and tpp_link_memory_attach are the
 transport half of each driver: they fill the 64-byte slot of the conn and leave the link alone. A C factory is begin,
@@ -313,7 +317,8 @@ What the C++ factories do (they call the C attach functions, so the rules above 
   returns BadState and touches nothing. release(), and the destructor, end the link and close what Connect opened.
 - Connection::close() ends the link for every copy of the handle: open() is false, status() is BadState, pump() returns
   UINT64_MAX and operator-> is null. Closing twice does nothing. The CLOSE is offered once and nothing waits.
-- Without Config::nonce the factories use tpp_host_nonce, as C does, for the first handshake and the restarts. A
+- Without Config::nonce the factories use detail::HostNonce (link/drivers/shared/nonce.hpp), which is tpp_host_nonce
+  as in C, for the first handshake and the restarts; detail::Make hands it to the conn as the driver's fallback. A
   source of the caller is used as it is, and one that returns 0 is refused as in C. One weak fallback is left: the
   pump of the C++ core (link/include/tpp/link/cpp/pump.hpp) mixes the address, a counter and the clock for a Link<L>
   that an application drives by hand without Config::nonce. The factories never reach it. It does not meet spec.md
@@ -1166,8 +1171,9 @@ Nonce on restart: transport_up takes the first nonce. For each later handshake o
 core asks config.nonce and applies the rule of spec.md section 8.1 to the value. In the core, a NULL nonce source counts as a source
 that gives 0, so that rule yields the previous own nonce plus 1, skipping the values the rule forbids. Use the callback
 where the platform has a random source, and where it has none, give nonce a counter that survives a restart, as the spec
-requires. The host factories never leave the source NULL: without config.nonce they give tpp_host_nonce, the operating
-system's generator (section 1.4). The first nonce of a driver's link comes from the same source.
+requires. The factories of the host drivers never leave the source NULL: without config.nonce they hand
+tpp_host_nonce, the operating system's generator (link/drivers/shared/nonce.h), to tpp_link_conn_begin as the fallback
+(section 1.4); a driver for a device hands in its own. The first nonce of a driver's link comes from the same source.
 
 ## 7. The transport interface
 A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair. Link never calls it; the application
@@ -1222,8 +1228,10 @@ Adding a transport:
 3. Add it as link/drivers/<name>/ of the runtime repository, its own build target, with Connect and Use as section 1.4
    says (C: connect.h; C++: <name>.hpp; Kotlin: an object with connect and use). Build them from the parts for drivers
    (C: tpp_link_conn_begin, _bind, _finish, _fail and tpp_link_<name>_attach; C++: that attach function and
-   detail::Make of link/drivers/conn/make.hpp; Kotlin: startLink and Ownership). Nothing is linked unless the
-   application picks it.
+   detail::Make of link/drivers/conn/make.hpp; Kotlin: startLink and Ownership). The conn layer knows no host: a driver
+   hands the default nonce source of its medium to tpp_link_conn_begin as fallback (a host driver tpp_host_nonce, a
+   driver for a device its own), so that the layer builds for a device. Nothing is linked unless the application picks
+   it.
 4. Add a binding row to spec.md section 4, Transports (facts, framing, mtu rule, service ids or topic layout).
 5. Run the conformance vectors over it with the memory pair and the bad link (they take the facts as settings),
    then add the binding's own test.
