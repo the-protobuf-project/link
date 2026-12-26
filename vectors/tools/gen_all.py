@@ -23,6 +23,8 @@ import gen_rel_sequence  # noqa: E402
 import gen_stream  # noqa: E402
 import lk_selfcheck  # noqa: E402
 
+import gen_strm  # noqa: E402  (streaming calls: the block of gen_strm*.py)
+
 # One line per vector file: (file name, function that returns its text). Add new generators here.
 # Each file is also written by its own generator (python3 -I vectors/tools/gen_NAME.py [--check]).
 GENERATORS = [
@@ -39,6 +41,7 @@ GENERATORS = [
     ("calls.linkvec", gen_call.build),
     ("crc_binding.linkvec", gen_call_crc.build),
     ("stream.linkvec", gen_stream.build),
+    ("streaming.linkvec", gen_strm.build),   # streaming calls (spec 7.7)
 ]
 
 
