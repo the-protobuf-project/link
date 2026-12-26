@@ -459,7 +459,7 @@ with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with 
 extern "C" {
 #endif
 /* ---- version ---- */
-#define TPP_LINK_ABI_VERSION 0x00010000u /* (major << 16) | minor, of this header */
+#define TPP_LINK_ABI_VERSION 0x00010001u /* (major << 16) | minor, of this header; 1.1 added streaming calls (below) */
 #define TPP_LINK_ALIGN 8u                /* the memory given to init must be aligned to this */
 #define TPP_LINK_HEAD(T) .struct_size = sizeof(T), .abi_version = TPP_LINK_ABI_VERSION
 uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encoding. */
@@ -538,6 +538,16 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
                                        The application decides. */
 #define TPP_LINK_EV_CALL_CANCELLED 9 /* The caller cancelled a call being served; arg = call_id. */
 #define TPP_LINK_EV_CALL_EXPIRED 10 /* The deadline of a call being served passed; arg = call_id; the entry is freed. */
+#define TPP_LINK_EV_REQUEST_END 11  /* ABI 1.1: the caller closed the request stream of a call being served with its END;
+                                       arg = call_id (spec.md section 7.3). */
+#define TPP_LINK_EV_STREAM_FAILED 12 /* ABI 1.1: an RITEM or a GRANT of a call being served ended with a final status other
+                                        than OK (a BUSY after its 9th send); arg = call_id, arg2 = the status of spec.md
+                                        section 7.5. The entry stays; the application decides, normally with
+                                        tpp_link_reply (spec.md section 7.7). */
+/* ---- streaming calls (ABI 1.1, spec.md section 7.7): the side argument of tpp_link_consume ---- */
+#define TPP_LINK_SIDE_CALLER 0u  /* The calls this side issued: it consumes their RITEMs. */
+#define TPP_LINK_SIDE_CALLEE 1u  /* The calls this side serves: it consumes their ITEMs. */
+#define TPP_LINK_STREAM_WINDOW_MAX 15 /* The largest stream_window; a build without streaming (TPP_LINK_STREAMING 0) has 0. */
 #define TPP_LINK_LOST_RETRIES 1     /* RETRIES: retries exhausted. */
 #define TPP_LINK_LOST_CLOSE 2       /* CLOSE_RECEIVED: the peer sent CLOSE. */
 #define TPP_LINK_LOST_PEER_RESTART 3 /* PEER_RESTART: the peer's nonce changed. */
@@ -550,6 +560,7 @@ typedef struct tpp_link tpp_link;   /* Lives in caller memory; only its address 
 /* ---- structs the caller fills (every one starts with struct_size, abi_version) ---- */
 typedef struct tpp_link_message tpp_link_message; typedef struct tpp_link_request tpp_link_request;
 typedef struct tpp_link_result  tpp_link_result;  typedef struct tpp_link_event   tpp_link_event;
+typedef struct tpp_link_item    tpp_link_item;
 typedef struct tpp_link_config {
     uint32_t struct_size, abi_version;   /* sizeof of this struct and TPP_LINK_ABI_VERSION, written by the caller */
     const uint32_t *names_prefix_digests;/* NULL, or n+1 const entries d(0)..d(n); must outlive the link. */
@@ -602,6 +613,15 @@ typedef struct tpp_link_config {
     uint32_t schema_digest;              /* Digest of this side's payload schemas. */
     uint32_t codecs_len;                 /* 1..8. */
     uint32_t reserved;                   /* Zero; keeps the count of uint32_t members even. */
+    /* appended in ABI 1.1; a caller whose struct_size ends before a field gets its default */
+    uint32_t stream_window;              /* W of spec.md section 3.4: 0 (default) = no streaming, else 1..15 (cut to
+                                            TPP_LINK_STREAM_WINDOW_MAX): the items of one stream this side accepts
+                                            beyond those it has consumed. Fixed at init. */
+    uint32_t reserved2;                  /* Zero; keeps the count of uint32_t members even. */
+    int32_t (*on_item)(void *user, const tpp_link_item *it);   /* An ITEM arrived (callee); the result becomes the ACK
+                                                                  status, as on_message's. */
+    int32_t (*on_ritem)(void *user, const tpp_link_item *it);  /* An RITEM arrived (caller); the result becomes the ACK
+                                                                  status. */
 } tpp_link_config;
 struct tpp_link_message { uint32_t struct_size, abi_version; tpp_link *link; const uint8_t *payload;
     uint32_t channel, id, acknowledged, payload_len; };
@@ -613,8 +633,14 @@ struct tpp_link_result { uint32_t struct_size, abi_version; tpp_link *link; cons
     uint32_t call_id, status, payload_len, reserved; };
     /* End of a call or acknowledged publish. payload is present when the REPLY carried bytes, also with a non-zero
        status (optional error detail, spec.md section 7.1); call_id is 0 for a publish. */
-struct tpp_link_event { uint32_t struct_size, abi_version; tpp_link *link; uint32_t code; int32_t arg; };
-    /* TPP_LINK_EV_* with its argument. */
+struct tpp_link_event { uint32_t struct_size, abi_version; tpp_link *link; uint32_t code; int32_t arg;
+    int32_t arg2; uint32_t reserved; };   /* arg2 and reserved: appended in ABI 1.1 */
+    /* TPP_LINK_EV_* with its argument; arg2 is 0 unless the code says (TPP_LINK_EV_STREAM_FAILED). */
+struct tpp_link_item { uint32_t struct_size, abi_version; tpp_link *link; const uint8_t *payload;
+    uint32_t channel, call_id, payload_len, reserved; };
+    /* ABI 1.1. An ITEM (at the callee, on_item) or an RITEM (at the caller, on_ritem) of a streaming call arrived.
+       payload is valid until the handler returns. The item counts as received only when the handler answers OK
+       (anything else is the ACK status, as for on_message) and as consumed only by tpp_link_consume. */
 typedef struct tpp_link_publish_args {
     uint32_t struct_size, abi_version;
     const uint8_t *payload;              /* Copied before the call returns. */
@@ -641,6 +667,11 @@ typedef struct tpp_link_peer_info {
     uint32_t schemas_equal;              /* 1 when the schema digests are equal. */
     int32_t tx_codec, rx_codec;          /* Codec id used in each direction, -1 for none. */
     uint32_t reserved;                   /* Zero; keeps the count of uint32_t members even. */
+    /* appended in ABI 1.1; a caller whose struct_size ends before a field does not get it */
+    uint32_t stream_window;              /* The peer's W (spec.md section 3.4), 0 = it has no streaming; 0 until its HELLO
+                                            was seen, and always 0 in a build without streaming. A typed layer reads it
+                                            to refuse a streaming method before it sends the REQUEST (section 7.7). */
+    uint32_t reserved2;                  /* Zero; keeps the count of uint32_t members even. */
 } tpp_link_peer_info;
 typedef struct tpp_link_counters {       /* Event counts; uint32_t, wrap around, never reset by Link. */
     uint32_t struct_size, abi_version;
@@ -730,6 +761,24 @@ int32_t tpp_link_ping(tpp_link *l, void *user, void (*on_result)(void *user, con
        section 7.5, UNAVAILABLE when the session is lost or closed; call_id is 0. WOULD_BLOCK while another channel 0
        message (SETUP, an earlier PING) is in flight. PING has no timer of its own: a dead peer is found by retry
        exhaustion. */
+/* ---- streaming calls (ABI 1.1, spec.md section 7.7; UNSUPPORTED in a build with TPP_LINK_STREAMING 0) ---- */
+int32_t tpp_link_send_item(tpp_link *l, uint32_t call_id, const uint8_t *payload, uint32_t len, uint64_t now_ms);
+    /* Send the next ITEM of the request stream of an issued call; the payload is copied. Local results, in this order:
+       INVALID_ARGUMENT (NULL payload with a length, or an item after the call's END), NOT_FOUND (the call is not open
+       at this side), NOT_OPEN, UNSUPPORTED (stream_window of either side is 0), TOO_LARGE, NO_CODEC, WOULD_BLOCK (no
+       credit, the channel's position is held, or no tx slot; TPP_LINK_EV_CAN_SEND follows). */
+int32_t tpp_link_end(tpp_link *l, uint32_t call_id, uint64_t now_ms);
+    /* Close the request stream with an END; OK means accepted: it goes behind the last item, once. A second END is
+       INVALID_ARGUMENT; the other results are those of tpp_link_send_item. */
+int32_t tpp_link_send_ritem(tpp_link *l, uint32_t call_id, const uint8_t *payload, uint32_t len, uint64_t now_ms);
+    /* Send the next RITEM of the reply stream of a served call. The results are those of tpp_link_send_item; NOT_FOUND
+       for a call that is not being handled (a call that is open only as an issued call included). The callee ends the
+       stream with tpp_link_reply (status 0, no payload). */
+int32_t tpp_link_consume(tpp_link *l, uint32_t side, uint32_t call_id, uint32_t n, uint64_t now_ms);
+    /* The application has taken n items of the incoming stream of a call: the RITEMs at the caller (side
+       TPP_LINK_SIDE_CALLER), the ITEMs at the callee (TPP_LINK_SIDE_CALLEE). Delivery never consumes. INVALID_ARGUMENT
+       for n 0 or for n above the items delivered and not yet consumed; NOT_FOUND when the call is not open at that side;
+       else OK, and a GRANT (RGRANT) is built when enough credit is free. */
 /* ---- inspection ---- */
 uint32_t tpp_link_get_state(const tpp_link *l);                     /* TPP_LINK_STATE_*. */
 int32_t tpp_link_get_peer_info(const tpp_link *l, tpp_link_peer_info *out);  /* Fill out (caller sets struct_size). */
@@ -825,8 +874,11 @@ The rules, exactly:
    sizeof) and accepts every struct_size from there upwards.
 10. The ABI version and the link version of the wire (HELLO, spec.md section 8, Session) are independent.
 
-How a struct grows. On a 64-bit target release 1.0 has tpp_link_config of 136 bytes (108 on a 32-bit target). Release
-1.1 appends two fields after the old end:
+How a struct grows. On a 64-bit target release 1.0 has tpp_link_config of 136 bytes (108 on a 32-bit target). The real
+release 1.1 appended streaming (section 2: stream_window and reserved2, the two item handlers, arg2 and reserved of the
+event, stream_window and reserved2 of peer_info, the struct tpp_link_item, the four functions and the two events);
+the sketch below is only an illustration of the rule, with a field that does not exist. A release that appends two
+fields after the old end:
 
 ~~~c
     uint32_t reserved;       /* 1.0: last field; the struct ends at 136 (108 on 32 bits) */
@@ -840,8 +892,8 @@ caller wrote 144. The old library reads the 136 bytes it knows and ignores the r
 first checks that tpp_link_abi_version() has minor >= 1. A flag bit the old library does not know is refused (rule 7).
 
 Sizes in bytes, taken from _Static_assert on the header sketch of section 2 (64-bit target / 32-bit target):
-config 136 / 108, message 40 / 32, request 48 / 40, result 40 / 32, event 24 / 20, publish_args 48 / 36, call_args 48 /
-36, peer_info 48 / 48, counters 152 / 152, transport_ops (section 7) 40 / 28; tpp_link_codec of section 2.1 (not ABI) 24
+config 160 / 124 (1.0: 136 / 108), message 40 / 32, request 48 / 40, result 40 / 32, event 32 / 28 (1.0: 24 / 20), item 40 /
+32, publish_args 48 / 36, call_args 48 / 36, peer_info 56 / 56 (1.0: 48 / 48), counters 152 / 152, transport_ops (section 7) 40 / 28; tpp_link_codec of section 2.1 (not ABI) 24
 / 16. The two columns differ only by the pointers.
 
 ## 4. Memory ownership
@@ -958,6 +1010,106 @@ C++ adds no behaviour. It makes the C contract hard to misuse. No exceptions, no
   os_error, mtu, bind_address and bind_port where the driver has them). They return Result<Connection>: Unsupported,
   InvalidArgument, Io, or BadState for a Storage in use. Config has no transport facts and no mtu: they come from the
   driver and from Limits::mtu. A byte-stream transport (serial) needs Limits::stream = true.
+
+#### Streaming calls in C++ (ABI 1.1, spec.md section 7.7)
+
+A streaming call is a call in which items also travel: the ITEMs of the caller, closed by one END, and the RITEMs of the callee. The core knows no
+method classes; the typed layer does, with one descriptor for each of the three shapes beside `Method`, and follows the MUST table of spec.md section 7.7:
+the REQUEST of a request stream has no payload, the END comes after the last ITEM, a reply stream has no END and ends with a REPLY of status Ok and no payload.
+
+| Method | Descriptor | Handler of `serve` | Handle `call` returns |
+| --- | --- | --- | --- |
+| request stream, one reply | `RequestStreamMethod<Item, Rep>{.id, .channel}` | `f(Incoming<Item>&, Reply<Rep>)` | `Result<RequestStreamCall<Item>>`, with `done(const Outcome<Rep>&)` |
+| one request, reply stream | `ReplyStreamMethod<Req, Item>{.id, .channel}` | `f(Incoming<Req>&, StreamReply<Item>)` | `Result<Call>`, with `items(Incoming<Item>&)` and `done(Rpc)` |
+| both streams | `BothStreamsMethod<ReqItem, RepItem>{.id, .channel}` | `f(Incoming<ReqItem>&, StreamReply<RepItem>)` | `Result<RequestStreamCall<ReqItem>>`, with `items(Incoming<RepItem>&)` and `done(Rpc)` |
+
+`link.call(m, deadline_ms, done, now)` starts a request stream, `link.call(m, req, deadline_ms, items, done, now)` a reply stream and
+`link.call(m, deadline_ms, items, done, now)` both. Every callable is stored as in section 5.1 (trivially copyable, at most four pointers).
+
+- `Limits::stream_window` (`std::uint32_t`, default 4, 0..15) is the window W of this side. It is cut to `TPP_LINK_STREAM_WINDOW_MAX` (`Limits::window()`); 0 turns
+  streaming off for this link; in a build without streaming (`--//link:streaming=false`) it is 0 whatever is written, the link has no slot table and no byte more.
+  HELLO byte 15 carries it, so a C++ link says W = 4 where it said 0 before. `serve` of a streaming method and every streaming send answer `Unsupported` when
+  this side or, for `call`, the peer (`tpp_link_peer_info.stream_window`) has no window: nothing is sent.
+- `Incoming<T>` is what a handler of a served method or the item handler of a call is told: `step` (`Step::Start` the REQUEST arrived, `Step::Item`, `Step::End` the caller
+  closed its stream (`Ev::RequestEnd`), `Step::Failed` a reply item or a grant ended with a status other than Ok (`Ev::StreamFailed`; `status` says which)), `call_id`, and
+  `value`, the decoded item (the request itself at `Step::Start` of a reply stream). A handler that returns Ok for an item has taken it, and the layer consumes it
+  (`link.consume`) as soon as the core has counted it; `in.keep()` says "not yet", and the application consumes later with `link.consume(Side::Callee, id, n, now)`
+  (`Side::Caller` for reply items). `Step::End` and `Step::Failed` are events: a reply that finds no room is answered `WouldBlock` or `Busy`, and the layer runs the step
+  again at the next `Ev::CanSend`. A handler that answers an item `Busy` makes the caller send it again.
+- `RequestStreamCall<Item>` is a `Call` with `send(const Item&)`, `send(const Item&, now)`, `end()` and `end(now)`. `StreamReply<Item>` is what the callee keeps: `send(const Item&)`,
+  `finish()` (the REPLY, status Ok, no payload), `fail(Rpc)` and `call_id()`. A send returns `WouldBlock` when there is no credit or the channel's position is held (a long
+  stream should have a channel of its own, spec.md section 7.7); `Ev::CanSend` says when to try again, and the loop below just tries on every turn.
+- On `LinkBase` the four sends of the C core, with the time kept like the other entry points: `Status send_item(call_id, std::span<const std::byte>, now)`,
+  `Status end(call_id, now)`, `Status send_ritem(call_id, std::span<const std::byte>, now)` and `Status consume(Side, call_id, n, now)`, where `Side` is `Side::Caller` or `Side::Callee`.
+- `Link<Limits>` holds two slots (`StreamSlot`) for each entry of `max_calls`, none without a window; no heap. `Ev::RequestEnd` and `Ev::StreamFailed` are
+  events for `on_event` too (`Event::arg2` is the status of `Ev::StreamFailed`).
+
+One complete program: the app sends the numbers 1 to 100 as items, then ends the stream, and the device answers with their sum. Two links over a wire in memory, on a clock that
+the program moves. The same program, and one for each of the other two shapes, are in `link/examples/streams` of runtime-cpp, where a test compiles and runs them.
+
+~~~cpp
+#include <cstdio>
+#include <cstring>
+
+#include "link/drivers/memory/memory.hpp"
+
+using namespace tpp::link;
+
+struct Number { std::uint32_t value; };  // one item, one request or one reply: four bytes copied as they are
+
+template <>
+struct tpp::link::CodecFor<Number> {
+  static Result<std::size_t> encode(const Number& v, std::span<std::byte> out) {
+    if (out.size() < sizeof v) return Status::BufferTooSmall;
+    std::memcpy(out.data(), &v, sizeof v);
+    return sizeof v;
+  }
+  static Result<Number> decode(std::span<const std::byte> in) {
+    Number v{};
+    if (in.size() != sizeof v) return Status::InvalidArgument;
+    std::memcpy(&v, in.data(), sizeof v);
+    return v;
+  }
+};
+
+constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .max_message = 64};  // stream_window is 4 unless you say otherwise
+constexpr Config kConfig{.names = {.count = 1, .digest = 0x57E4}, .codecs = {Codec::Raw}};
+constexpr RequestStreamMethod<Number, Number> kSum{.id = 32, .channel = 1};  // what protoc-gen-link would write
+constinit Storage<kLimits> g_device, g_app;
+
+int main() {
+  memory::Wire<244> wire;
+  Connection device = memory::Connect(g_device, wire.a(), kConfig).value();
+  Connection app = memory::Connect(g_app, wire.b(), kConfig).value();
+
+  std::uint32_t total = 0;  // the device adds every item and answers when the stream is closed
+  device->serve(kSum, [&total](Incoming<Number>& in, Reply<Number> reply) -> Status {
+    if (in.step == Step::Item) total += in.value->value;  // Ok = taken: the layer consumes it, and the credit flows back
+    return in.step == Step::End ? reply.ok(Number{total}) : Status(Status::Ok);
+  });
+
+  std::uint64_t now = 1000;
+  std::uint32_t answer = 0, next = 1;
+  bool done = false, ended = false;
+  RequestStreamCall<Number> call;
+  bool started = false;
+  for (; now < 21000 && !done; ++now) {  // the clock moves a millisecond at a time; a board pumps with its own
+    device.pump(now);
+    app.pump(now);
+    if (!started && app->state() == State::Open) {
+      auto r = app->call(kSum, 5000, [&answer, &done](const Outcome<Number>& o) { answer = o.value.value, done = true; }, now);
+      if (r) call = std::move(r.value()), started = true;
+    }
+    if (!started) continue;
+    if (next <= 100 && call.send(Number{next}, now)) ++next;  // WouldBlock: no credit yet; try again
+    if (next > 100 && !ended) ended = call.end(now).ok();
+  }
+  std::printf("sum of 1..100: %u\n", static_cast<unsigned>(answer));
+  app.close();  // before the wire goes
+  device.close();
+  return answer == 5050 ? 0 : 1;
+}
+~~~
 
 ### 5.2 Kotlin (pure second implementation, no NDK)
 Kotlin is written from spec.md and tested with the same vectors. It does not wrap the C core: no JNI, no .so per ABI,
