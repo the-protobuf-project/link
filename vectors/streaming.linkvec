@@ -850,6 +850,40 @@ macro open_sb71927059_second
   state OPEN
 end
 
+macro open_sb6327dfb7_second
+  up A1B2C3D4
+  rx 00114433221100000000F400200008210300
+  tx 0011D4C3B2A144332211F400000104210300
+  state HELLO
+  rx 011144332211D4C3B2A1F400200008210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sa7ff9cd07
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400200004210300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400200004210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 macro open_nsa1900df7d
   up 5566AA01
   tx 001101AA665500000000F400000408110300
@@ -12557,6 +12591,36 @@ case order_would_block_last_callee
   state OPEN
   count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case order_not_found_wrong_table_callee
+  ref 7.4, 6.7: ITEM and END name a call of the issued table: the callee has none: NOT_FOUND
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb6327dfb7_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  item call=1 payload=01 -> NOT_FOUND
+  end call=1 -> NOT_FOUND
+  tx -
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case order_not_found_wrong_table_caller
+  ref 7.4, 6.7: RITEM names a call of the served table: the caller has none: NOT_FOUND
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sa7ff9cd07
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  ritem call=1 payload=01 -> NOT_FOUND
+  tx -
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
 case fail_item_too_large_caller

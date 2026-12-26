@@ -41,7 +41,7 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_adm2.other_channel, gen_strm_adm3.fragmented, gen_strm_adm3.fragmented_refused, gen_strm_adm3.too_large,
           gen_strm_adm3.handler_results, gen_strm_adm3.reserved_kinds, gen_strm_adm3.not_open,
           gen_strm_win.hello_byte, gen_strm_win.peer_limit, gen_strm_win.local_zero, gen_strm_win.incoming_zero,
-          gen_strm_loc.after_end, gen_strm_loc.not_found, gen_strm_loc.not_open, gen_strm_loc.middle,
+          gen_strm_loc.after_end, gen_strm_loc.not_found, gen_strm_loc.not_open, gen_strm_loc.middle, gen_strm_loc.wrong_table,
           gen_strm_fail.caller_fails, gen_strm_fail.callee_fails,
           gen_strm_stop.queued_item, gen_strm_stop.behind_item, gen_strm_stop.item_busy, gen_strm_stop.busy_wait,
           gen_strm_stop.callee_queued, gen_strm_stop.callee_pending, gen_strm_stop.callee_busy, gen_strm_loss.session_lost]

@@ -103,3 +103,13 @@ def middle(v):
         s.acked(m)
         s.o("tx -", "state OPEN")
         s.case("order_would_block_last_" + who, "6.7: with nothing else wrong the send is WOULD_BLOCK (no credit; the position is held)")
+
+
+def wrong_table(v):
+    """7.4, 6.7: the call is open in the other table of this side only: NOT_FOUND (an item of the reply stream at the callee ...)."""
+    s = start(v, callee)
+    s.o("item call=1 payload=01 -> NOT_FOUND", "end call=1 -> NOT_FOUND", "tx -", "state OPEN")
+    s.case("order_not_found_wrong_table_callee", "7.4, 6.7: ITEM and END name a call of the issued table: the callee has none: NOT_FOUND")
+    s = start(v, caller)
+    s.o("ritem call=1 payload=01 -> NOT_FOUND", "tx -", "state OPEN")
+    s.case("order_not_found_wrong_table_caller", "7.4, 6.7: RITEM names a call of the served table: the caller has none: NOT_FOUND")
