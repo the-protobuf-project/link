@@ -1,11 +1,13 @@
 # Link v1: API design
 
-Status: design, before any runtime exists. The header sketch and the typed helpers (sections 2 and 2.1) pass a syntax
-check as C11 and C++20, and as C11 for a 32-bit ARM target; nothing was linked or run. Names are provisional (section
-11). The wire format is in spec.md and is referred to by section number and title (for example section 3, The packet;
-section 4, Transports; section 7, Messages and calls). Three runtimes read one spec: a C core with a
-stable ABI (no I/O, heap, threads or globals), a C++20 header layer over it, and a Kotlin implementation written again
-from the spec. All three pass the same vectors.
+Status: draft. A C core with a C++20 API over it (runtime-cpp) and a Kotlin runtime (runtime-kotlin) exist; the C
+core with its C++ layer and the Kotlin runtime pass the same conformance vectors. Nothing has run on hardware: no board
+and no phone. Nothing is released or published. Section 1.4 (Connect and Use) is decided and its code is being written:
+where a runtime ends up differing from this document, the document is corrected afterwards. Sections 2 and 2.1 sketch
+the header; the header that is built is link/include/tpp/link.h of runtime-cpp. Names are provisional (section 11). The
+wire format is in spec.md and is referred to by section number and title (for example section 3, The packet; section 4,
+Transports; section 7, Messages and calls). Three runtimes read one spec: a C core with a stable ABI (no I/O, heap,
+threads or globals), a C++20 header layer over it, and a Kotlin implementation written again from the spec.
 
 ## 1. What the user writes
 The example is a thermometer. The device publishes a reading (topic, best effort, channel 1, id 32) and serves
@@ -817,7 +819,7 @@ no native crash, no native packaging. Two layers:
 | Topic | C and C++ | Kotlin |
 |---|---|---|
 | Memory | the caller gives all of it | JVM heap, ByteArray copies; the same max_message applies |
-| Send when full | WOULD_BLOCK | the suspend function waits for a slot |
+| Send when full | WOULD_BLOCK | the suspend function waits for a slot, in order (Link: behaviour, order of sends) |
 | Acknowledged publish | on_result later | suspend publish returns after the final ACK |
 | Topic | C++ Topic<T> carries id, channel and acknowledged | Topic(id, channel, codec): the flag is the parameter acknowledged of publish (default false), so one constant serves both kinds of publish |
 | Call | args and on_result | suspend call with a kotlin.time.Duration; cancelling the coroutine sends CANCEL |
@@ -852,6 +854,27 @@ Link (coroutines): behaviour
   call must end: at a session loss, at a local close and at a transport fault it fails with UNAVAILABLE, a best-effort
   publish too. Nothing is kept for the next session. This differs from the core, which reports nothing for a best-effort
   publish it had already accepted (spec.md section 8.7): that publish has returned and nothing waits for it.
+- Order of sends. Link keeps one lane for each channel, for the publishes, calls and replies on it (a reply is on the
+  channel of its call), and one lane for the pings. The rules:
+  - A send never passes an earlier waiting send of its lane, whatever the earlier one waits for: a tx slot, a call
+    entry, a free acknowledgement or OPEN. A waiting send does not hold up the other lanes.
+  - Pings have their own order: they are one lane, they wait behind no channel and no channel waits behind them.
+  - A reply may pass a waiting call of its lane. This is the one exception: without it two links that both wait for
+    call entries block each other, because the entries are held by calls that wait for the peer's replies, and the
+    peer's replies wait behind its own calls. A reply is still held by a waiting publish, by a waiting reply and by a
+    reply that waits for OPEN.
+  - A waiter that is cancelled or whose time ran out leaves its lane, and the sends behind it move up at once. A CANCEL
+    is not a waiter: the core takes it without WOULD_BLOCK, so it is in no lane. A call that is passed over keeps its
+    deadline.
+  - A send behind a reply that waits for OPEN (the core refused it as NOT_OPEN, see serve below) waits for OPEN too,
+    and ends UNAVAILABLE at a session loss; it does not fail with NOT_OPEN at once.
+  - Best-effort publishes are not ordered against acknowledged ones: Link takes a best-effort publish while an
+    acknowledged message is in flight, and on the wire it may arrive before it (spec.md section 1: the order between
+    the two sequence spaces of a channel is not promised). The order that holds is among the acknowledged publishes,
+    calls and replies of a channel.
+- State and events. state is always current: it is the state of the core after the last step of the owner, and a slow
+  collector sees the latest value. events keeps 64 events for a slow collector and drops the oldest, so an OPEN or a
+  SESSION_LOST can be missed: read state for facts and events for notices. Link's own logic never reads either flow.
 - The timeout of call counts from the call to Link, also while it waits for a slot. With none left it ends
   DEADLINE_EXCEEDED and nothing is sent.
 - subscribe: one bounded queue per collector (default 16). The result is OK when at least one queue took the message,
@@ -1064,7 +1087,9 @@ UDP (UdpTransport, spec.md section 4.5)
   the stream ends. A silent peer is a session lost by retries (spec.md section 8.7), never a Down.
 
 ## 8. Checks behind the memory-safety claims
-Design only. No code exists and none of these checks has been run. They become CI jobs when the code is written.
+These are the checks that the runtimes are held to. The jobs that exist are the workflows of runtime-cpp
+(.github/workflows: checks, sanitizers, fuzz, cross, cmake, host-tests); a check of this list with no job there has not
+run. Nothing has run on hardware.
 
 - Warnings as errors (-Wall -Wextra -Wpedantic -Wconversion -Wshadow), compiled as C11, C17, C23 and with the header
   included from C++. Backs: portable source, valid header.
