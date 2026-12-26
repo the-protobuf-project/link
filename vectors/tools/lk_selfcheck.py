@@ -135,6 +135,8 @@ def check_digests():
 
 def run():
     """Run every check; raises AssertionError at the first difference."""
+    import lk_strm_check  # the streaming block: its own checks are in lk_strm_check.py
+    lk_strm_check.run()
     check_crc_cobs()
     check_session()
     check_x6()
