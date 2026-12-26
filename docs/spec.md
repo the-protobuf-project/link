@@ -667,7 +667,7 @@ All memory is given by the caller at init; nothing grows at run time.
 | Part | Code budget |
 |---|---|
 | Packet encode and decode with varints | <= 1.0 KB |
-| COBS and CRC-32 (linked only by stream and unordered bindings) | <= 0.8 KB |
+| COBS and CRC-32 (used only by stream and unordered bindings; the C core links them always, because the binding is chosen at run time from the transport facts) | <= 0.8 KB |
 | Frame encode and decode (the two rows above) | under 4 KB, the figure proposal 0028 asks for |
 | Fragments and reassembly | <= 1.5 KB |
 | Session, ACKs, timers, scheduler | <= 3.0 KB |
@@ -675,30 +675,30 @@ All memory is given by the caller at init; nothing grows at run time.
 | Whole C core | <= 8 KB, no .data |
 | Stack below any entry point | <= 256 bytes, no recursion |
 
-**State budget (informative), computed from a layout sketch, not measured on a built core; CI will hold the core to it with a compile-time check of the state size for a 32-bit target.** The sketch holds the fields of this design (a core may lay them out differently but MUST stay inside the budget). Timers are stored as u32 milliseconds (wrapping; every timer of this specification is below 2^31 ms), although the API passes u64 now_ms. Sizes are for a 32-bit target with 4-byte pointers; a part is padded at its end to a multiple of 4.
+**State budget (informative), computed from the layout of the C core's state for a 32-bit target (armv7m, clang record layout; not a built binary); the C core holds itself to it with a compile-time check of the state size for a 32-bit target.** The layout holds the fields of this design (a core may lay them out differently but MUST stay inside the budget). Timers are stored as u32 milliseconds (wrapping; every timer of this specification is below 2^31 ms), although the API passes u64 now_ms. Sizes are for a 32-bit target with 4-byte pointers; a part is padded at its end to a multiple of 4. The session is 68 bytes because it keeps the last now (u64), since the next-deadline query takes no time argument; the reassembly slot is 16 bytes because it keeps the message id.
 
 | Part | Bytes each (32-bit) | Count with the defaults | Bytes |
 |---|---|---|---|
-| Session (once) | 56 | 1 | 56 |
+| Session (once) | 68 | 1 | 68 |
 | Configuration kept (once) | 64 | 1 | 64 |
 | Stream decoder (once) | 8 | 1 | 8 |
 | Per channel, C | 28 | 4 channels | 112 |
-| Per reassembly slot, R (rx_slots + 1) | 12 | 2 + 1 | 36 |
+| Per reassembly slot, R (rx_slots + 1) | 16 | 2 + 1 | 48 |
 | Per transmit slot, T (tx_slots + 1) | 24 | 2 + 1 | 72 |
 | Per issued call, I | 20 | 4 | 80 |
 | Per served call, S | 8 | 4 | 32 |
-| Sum without counters | | | 460 |
+| Sum without counters | | | 484 |
 | Counters (35 x u32) | 140 | 1 | 140 |
-| Sum with counters | | | 600 |
+| Sum with counters | | | 624 |
 
-state = fixed + channels x C + (rx_slots + 1) x R + (tx_slots + 1) x T + max_calls x (I + S) [+ counters], with fixed = 56 + 64 + 8 = 128.
+state = fixed + channels x C + (rx_slots + 1) x R + (tx_slots + 1) x T + max_calls x (I + S) [+ counters], with fixed = 68 + 64 + 8 = 140.
 
-Budget = the sum without counters plus 10 per cent, rounded up to a multiple of 16; with counters add 4 x 35 = 140.
+The budgets are fixed numbers: 512 without counters and 652 with them for the defaults, 352 and 492 for the small device. Counters add 4 x 35 = 140.
 
-| Case | Sum without counters | Budget without counters | Budget with counters |
-|---|---|---|---|
-| Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 460 | 512 | 652 |
-| Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 312 | 352 | 492 |
+| Case | Sum without counters | Sum with counters | Budget without counters | Budget with counters |
+|---|---|---|---|---|
+| Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 484 | 624 | 512 | 652 |
+| Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 332 | 472 | 352 | 492 |
 
 RAM per connection = state budget + reassembly slots x max_message + transmit slots x max_message + 64 (channel 0 receive) + 64 (channel 0 transmit). Defaults (2 + 2 slots of 1024): 512 + 2048 + 2048 + 128 = 4736 bytes, or 4876 with counters (652 + 4224). A small device with 1 + 1 slots of 256: 352 + 256 + 256 + 128 = 992 bytes, under 1 KB, or 1132 with counters (492 + 640). A runtime MAY be built without counters (they are local); a conformance run needs them. A stream binding (boundaries false) adds its frame buffer of Fmax bytes (section 4.4), which these sums do not include.
 

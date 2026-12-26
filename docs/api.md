@@ -212,17 +212,20 @@ typedef struct tpp_link_config {
     uint32_t (*nonce)(void *user);       /* NULL, or a fresh non-zero nonce for each restart of the handshake. */
     uint32_t transport_flags;            /* TPP_LINK_T_* facts of the transport binding */
     uint32_t max_packet;                 /* Largest packet this side can receive, >= 20; advertised in HELLO; sizes the buffers. */
-    uint32_t mtu;                        /* Transport unit at start (a stream binding: packet bytes), >= 20; with the CRC trailer on a
-                                            datagram binding the unit must be >= 24 (spec.md section 4.2); see tpp_link_set_mtu. */
+    uint32_t mtu;                        /* Transport unit at start. Datagram binding with the CRC trailer: the whole unit, trailer included,
+                                            >= 24 (spec.md section 4.2); other datagram binding: the unit, >= 20. Stream binding: packet bytes
+                                            only, >= 20, and the frame buffer is part of the init block. See tpp_link_set_mtu. */
     uint32_t channels;                   /* Channels 0..channels-1 exist; 1..16, default 4. */
     uint32_t max_message;                /* Largest payload received and sent, 1..65535, default 1024. */
-    uint32_t rx_slots, tx_slots;         /* Reassembly and transmit slots, each max_message bytes; default 2, 2. */
-    uint32_t max_calls;                  /* Entries in each of two tables: calls issued, calls served; default 4. */
+    uint32_t rx_slots, tx_slots;         /* Reassembly and transmit slots, each max_message bytes; 0 = default 2; at most 255 (a link with
+                                            no pool slot cannot be configured). */
+    uint32_t max_calls;                  /* Entries in each of two tables: calls issued, calls served; 0 = default 4; at most 255. */
     uint32_t frag_window;                /* Fragments the peer may have outstanding, 1..255; 0 = default 8. */
     uint32_t ack_timeout_ms, retries, reassembly_timeout_ms;  /* 0 = default (spec.md section 6.5, Timers and who owns them):
-                                                                 400 ms and 5, or 2000 ms and 2 when both are RELIABLE; 3000 ms. */
+                                                                 400 ms and 5, or 2000 ms and 2 when both are RELIABLE; 3000 ms.
+                                                                 ack_timeout_ms and reassembly_timeout_ms at most 65535; retries at most 255. */
     uint32_t setup_timeout_ms;           /* 0 = default 10000: ESTABLISHED, not OPEN after this: TPP_LINK_LOST_SETUP_TIMEOUT (spec.md
-                                            section 8.6); not used once a SETUP was refused. */
+                                            section 8.6); below 2^31; not used once a SETUP was refused. */
     uint32_t names_count;                /* Entries in this side's table (n), 0..12256. */
     uint32_t names_digest;               /* Digest of the whole table (k = names_count); by hand, any constant both sides share.
                                             When the agreed count is 0 the core sends k = 0 with digest 0. */
@@ -291,7 +294,8 @@ int32_t tpp_link_deinit(tpp_link *l);   /* Give the memory back. Runs no callbac
 int32_t tpp_link_transport_up(tpp_link *l, uint32_t nonce, uint64_t now_ms);
     /* Start the handshake from CLOSED (else ignored, returns OK: spec.md section 8.3). nonce is not 0 and differs from the
        previous attempt's (spec.md section 8.1). */
-int32_t tpp_link_transport_down(tpp_link *l, uint64_t now_ms);  /* Lose the session; every open call ends UNAVAILABLE; state CLOSED. */
+int32_t tpp_link_transport_down(tpp_link *l, uint64_t now_ms);  /* Lose the session; every open call ends UNAVAILABLE; state CLOSED.
+    From state HELLO no session existed: no EV_LOST (spec.md section 8.7). */
 int32_t tpp_link_close(tpp_link *l, uint32_t reason, uint64_t now_ms);
     /* Local close (spec.md section 8.5). reason 0..255 (0 normal, 1 protocol error, 2 incompatible, others reserved but accepted;
        above 255 INVALID_ARGUMENT). Every open call and acknowledged publish ends UNAVAILABLE at once (on_result runs; no EV_LOST)
@@ -403,7 +407,8 @@ The rules, exactly:
    uint32_t members in an even number, with an explicit reserved field where the count would be odd. A release appends
    uint32_t fields in pairs and adds a static assertion that the first new field starts at or after the sizeof of the
    previous release.
-7. A reserved field or flag is written as 0. The library returns INVALID_ARGUMENT for a flag bit it does not know, so
+7. A reserved field or flag is written as 0. The library returns INVALID_ARGUMENT for a non-zero reserved field of tpp_link_config
+   and for a flag bit it does not know, so
    a new feature never becomes a silent no-op in an old library.
 8. abi_version is (major << 16) | minor. A new field, function or constant raises minor. Anything else raises major.
    init and every call that takes a struct return ABI_MISMATCH for another major, or a struct_size below that of
@@ -437,7 +442,7 @@ buffer except the ones named in the table.
 
 | Buffer | Owner | From | To | Notes |
 |---|---|---|---|---|
-| State block (memory of init) | the core | init returns OK | deinit returns | State, rx slots, tx slots, two call tables (issued, served), stream frame buffer, two 64-byte channel 0 buffers (receive and transmit). Aligned to 8. Size from tpp_link_state_size. On a failed init it stays the caller's. The caller must not read or write it. |
+| State block (memory of init) | the core | init returns OK | deinit returns | State, rx slots, tx slots, two call tables (issued, served), stream frame buffer, two 64-byte channel 0 buffers (receive and transmit). Aligned to 8. Size from tpp_link_state_size. A NULL block or one not aligned to 8 is INVALID_ARGUMENT. On a failed init it stays the caller's and *out is set to NULL. The caller must not read or write it. |
 | tpp_link_config and the codecs list | caller | before init | init returns | Copied (codecs: at most 8 bytes). The function pointers and user are kept in the state until deinit. |
 | names_prefix_digests (const array) | caller | before init | deinit returns | The one array not copied (it can have 12257 entries). Const and unchanged; normally generated flash data. |
 | Bytes given to receive | caller | the call | the call returns | Parsed in place. A fragment is copied into an rx slot; nothing else is kept. |
@@ -484,6 +489,7 @@ section 8, Session; and section 13, Limits and size budget; the names in capital
 | SETUP, PING | each TLV has 2 bytes left for its header and its length <= bytes left; NAMES 6, SCHEMA 4, CODECS 1..8, once each, in this order, none missing (first failure decides); a critical TLV (0x80 up) is refused; PING <= 8 bytes | ACK MALFORMED; ACK UNSUPPORTED |
 | ACK | seq is the message in flight; a progress ACK only for a fragmented message and not when both sides are RELIABLE; its offset <= the highest end offset sent and < total_len | drop: UNSOLICITED_ACK, BAD_ACK |
 | REPLY | call_id is open at the caller, not cancelled, not Replied; status 0..16 | not open: dropped, ACK OK; 17..255: status UNKNOWN |
+| Configuration (init and tpp_link_state_size; not wire data) | ack_timeout_ms and reassembly_timeout_ms at most 65535; retries, rx_slots, tx_slots, max_calls and frag_window at most 255; setup_timeout_ms below 2^31; the other limits are in the comments of tpp_link_config (section 2); rx_slots and tx_slots 0 mean the default 2 | INVALID_ARGUMENT (state_size returns 0) |
 
 ## 5. What C++ adds, what Kotlin does differently
 ### 5.1 C++20 (tpp/link.hpp, header only)
@@ -580,7 +586,7 @@ above the slot's next_offset is a gap (drop_gap): the slot is freed and later fr
 ### 6.3 Session lost, names differ, schemas differ
 | Situation | C and C++ | Kotlin |
 |---|---|---|
-| Session lost (retries, CLOSE, peer restart, setup timeout, transport down) | EV_LOST with the reason; each open call, acknowledged publish and ping gets on_result UNAVAILABLE; slots and tables are cleared; with the transport still up, the state is HELLO and the handshake restarts with a new nonce (transport down: CLOSED; tpp_link_close ends the same way but raises no EV_LOST, and the state is CLOSED once the CLOSE is taken) | LinkState leaves Open for Connecting; waiting calls throw CallFailed(UNAVAILABLE) |
+| Session lost (retries, CLOSE, peer restart, setup timeout, transport down) | EV_LOST with the reason; each open call, acknowledged publish and ping gets on_result UNAVAILABLE; slots and tables are cleared; with the transport still up, the state is HELLO and the handshake restarts with a new nonce (transport down: CLOSED, and from state HELLO no EV_LOST, because no session existed, spec.md section 8.7; tpp_link_close ends the same way but raises no EV_LOST, and the state is CLOSED once the CLOSE is taken) | LinkState leaves Open for Connecting; waiting calls throw CallFailed(UNAVAILABLE) |
 | Link version incompatible | EV_INCOMPATIBLE; state stays HELLO | LinkState.Incompatible |
 | Names differ (if one table is only a prefix of the other, or one is empty, no event: agreed_names is the shorter count) | EV_NAMES_DIFFER; peer_info.agreed_names = 0; publish and call return UNKNOWN_ID; an incoming id is answered UNKNOWN_ID and no handler runs; control still works | LinkState.Open(namesAgreed = 0); calls throw UnknownId (a LinkException) |
 | Schemas differ | EV_SCHEMAS_DIFFER; peer_info.schemas_equal = 0; Link continues and the application decides | LinkState.Open(schemasEqual = false) |
