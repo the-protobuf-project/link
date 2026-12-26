@@ -1,7 +1,8 @@
 """Security vectors: setup_timeout after a refused handshake (spec 8.6, 10.3): close(), a second refusal, a new session."""
 
 import lk_pkt as P
-from gen_sec_lib import ack, got_ref, go, la, lb, lost, noprot, refcount
+from gen_sec_lib import ack, got_ref, go, la, lb, lost, noprot, pub, refcount
+from lk_out import count
 from gen_sec_tx import later_session
 from lk_seal import WRONG, secure
 from lk_seal_flow import Flow, stages
@@ -9,6 +10,7 @@ from lk_seal_pair import SPair
 
 OK = P.ack_final(0, 0, 0)
 CLOSE = "close reason=2 -> OK"
+END = ["now 10000", "tx -", "state CLOSED"]  # the timer is gone: nothing at the old setup_timeout
 NEXT = 0x5566AA01  # the nonce the source gives for the new attempt
 
 
@@ -32,30 +34,54 @@ def refused_responder(v, p):
 
 def close_before_timeout(v):
     """close() after SECURITY_REFUSED and before setup_timeout: state CLOSED, no SESSION_LOST, the timer is gone (8.5, 8.6)."""
-    end = ["now 10000", "tx -", "state CLOSED"]
     p = lb("cl")
     v.case("close_after_refusal_not_keyed_sends_no_close", "8.5, 3.7, 8.6: refused, not keyed: close(2) sends no CLOSE; CLOSED", p,
-           [refused_initiator(v, p), "now 5000", CLOSE, "state CLOSED", "tx -", end])
+           [refused_initiator(v, p), "now 5000", CLOSE, "state CLOSED", "tx -", END])
     p = la("cl")
-    f = Flow(p, 0, 0)
-    v.case("close_after_refusal_keyed_sends_sealed_close", "8.5, 3.7, 8.6: refused, keyed: close(2): the CLOSE, sealed; CLOSED", p,
-           [refused_responder(v, p), "now 5000", CLOSE, "state CLOSED", f.tx(P.data(0, P.CLOSE, 0, b"\x02")), "tx -", end])
+    v.case("close_after_refusal_responder_sends_no_close", "8.5, 3.7, 8.6: message 2 refused: no keys; close(2) sends no CLOSE; CLOSED", p, [refused_responder(v, p), "now 5000", CLOSE, "state CLOSED", "tx -", END])
     p = lb("cl_floor", mtu=40)
     v.case("close_after_unit_floor_refusal", "8.5, 10.3: below the floor, nothing started: close(2) sends no CLOSE; CLOSED", p,
            [go(v, p, "hello"), p.rx(p.hello_pr(1, p.nonce)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, p.pr["nonce"])),
-            "tx -", "now 5000", CLOSE, "state CLOSED", "tx -", end])
+            "tx -", "now 5000", CLOSE, "state CLOSED", "tx -", END])
 
 
 def second_refusal(v):
     """A second refusal in the same session reports nothing (8.6: once per session); the answer and the counter still follow."""
     p = lb("sr")
     wrong = secure(0, p.run(psk=WRONG).payload(2))
-    v.case("second_refusal_message_2_after_own_message_1_refused", "8.6, 10.3: message 1 refused UNKNOWN_ID, then message 2 AUTH: "
-           "one event", p,
-           [go(v, p, "estab"), p.rx(ack(3, 0)), got_ref(3), "tx -", p.rx(wrong), p.tx(ack(8, 0)), "tx -", refcount(8), lost(p)])
+    v.case("message_2_with_wrong_key_after_own_message_1_refused_is_unsupported", "8.6, 10.3: message 1 refused, then message 2 "
+           "with a wrong key: UNSUPPORTED, no AUTH, no event", p,
+           [go(v, p, "estab"), p.rx(ack(3, 0)), got_ref(3), "tx -", p.rx(wrong), p.tx(ack(4, 0)), "tx -", refcount(4), lost(p)])
     v.case("second_refusal_own_message_1_after_message_2_refused", "8.6, 10.3: message 2 refused AUTH, then message 1 "
            "answered UNSUPPORTED: one event", p,
            [go(v, p, "estab"), p.rx(wrong), got_ref(8), p.tx(ack(8, 0)), "tx -", p.rx(ack(4, 0)), "tx -", refcount(8), lost(p)])
+
+
+def after_refusal(v):
+    """A side with secure_refused answers every later SECURE message UNSUPPORTED and processes none (8.6, 10.3)."""
+    p = lb("ar")
+    v.case("message_2_valid_after_own_message_1_refused_is_unsupported", "8.6, 10.3: message 1 refused, then a valid "
+           "message 2: UNSUPPORTED, nothing processed, no event", p,
+           [go(v, p, "estab"), p.rx(ack(3, 0)), got_ref(3), "tx -", p.rx(secure(0, p.run().payload(2))), p.tx(ack(4, 0)), "tx -",
+            "state ESTABLISHED", refcount(4), lost(p), noprot()])
+    p = la("ar")
+    run = p.run()
+    v.case("responder_refused_message_2_then_secure_message_unsupported", "8.6, 10.3: message 2 refused, then a SECURE message "
+           "with d = 0: UNSUPPORTED, plain, no event", p,
+           [refused_responder(v, p), p.rx(secure(1, run.payload(1))), p.tx(ack(4, 1)), "tx -", refcount(4), lost(p), noprot()])
+    v.case("responder_refused_message_2_then_message_1_again_gets_ack_again", "3.7, 5.2: message 2 refused, then message 1 again "
+           "(d = 255): the plain final ACK again", p,
+           [refused_responder(v, p), p.rx(secure(0, run.payload(1))), p.tx(OK), "tx -", count(STALE_SEQ=1), "state ESTABLISHED"])
+
+
+def responder_without_keys(v):
+    """A responder whose message 2 is refused in its final ACK clears its keys (8.6, 3.7): SEALED is NO_KEYS, no CLOSE."""
+    p = la("rk")
+    f = Flow(p, 0, 0)
+    v.case("responder_refused_message_2_then_sealed_is_no_keys_and_close_sends_nothing", "8.6, 3.7, 8.5: message 2 refused: no keys; "
+           "SEALED is NO_KEYS; close(2) sends no CLOSE", p,
+           [refused_responder(v, p), f.rx(pub(0, b"\x41")), "tx -", noprot(NO_KEYS=1), "state ESTABLISHED", "now 5000", CLOSE,
+            "state CLOSED", "tx -", END])
 
 
 def new_session(v):
