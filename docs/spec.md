@@ -2,7 +2,7 @@
 
 Status: draft for implementation. Link is a small message link between a device and anything else. It is payload-blind (it never looks inside a payload) and transport-independent (BLE, serial and UDP in v1; MQTT and CAN later).
 
-A person with this file alone can write a runtime. Where the file says MUST, MUST NOT or MAY, the words are normative. Every "drop" below says whether anything is sent. Names in CAPITALS are protocol constants. Examples are in section 16; a runtime MUST reproduce every byte of them. Sections 11 and 12, the size budget of section 13 and the digest construction of section 9.3 are informative: a runtime does not need them to conform.
+A person with this file alone can write a runtime. Where the file says MUST, MUST NOT or MAY, the words are normative. Every "drop" below says whether anything is sent. Names in CAPITALS are protocol constants. Examples are in section 16; a runtime MUST reproduce every byte of them. Sections 11 and 12, the size budget of section 13, the comparison and the cost in sections 10.8 and 10.9, the worked layout of section 10.10 and the digest construction of section 9.3 are informative: a runtime does not need them to conform. Two features are optional at compile time: streaming calls (section 7) and security (sections 3.7 and 10). A session that uses neither sends and accepts exactly the bytes of a build that has neither, and a build without a feature answers as section 17 lists.
 
 ## 1. Conventions
 
@@ -11,8 +11,9 @@ A person with this file alone can write a runtime. Where the file says MUST, MUS
 - A varint is unsigned LEB128: 7 bits per byte, low group first, high bit set on every byte but the last. A varint MUST be minimal (`80 00` is malformed). Each field below states its maximum length in bytes and its range. A cut-off, non-minimal, too long or out-of-range varint, or a packet cut off inside its fixed part, in the packet layout (offset, total_len, the ACK offset) makes the packet malformed (BAD_VARINT or TRUNCATED, section 3.5 step 5). The same errors in a field of a message header make the message MALFORMED (answered, section 5.4 step 5).
 - Time is a u64 count of milliseconds from a monotonic clock that the caller supplies. A timer fires when now >= its deadline. The core never reads a clock. The time given to the core does not go back. A core that is given a time smaller than the last one takes it as the last one (nothing runs again): this clamp is defined behaviour of every core, and a caller may rely on it. Every entry point of the core (a received packet, a call of the application, a timer poll) first runs all timers whose deadline is <= now, then does its work. Due timers run in order of deadline, ties in the order of the table of section 6.5; a timer whose owner was cleared by an earlier one does not run.
 - "Drop silently": discard the packet, send nothing, count the reason. "Answer S": if the message had ACKREQ, send a final ACK with status S (section 3.3); otherwise drop silently. A packet is dropped without an answer when it fails before the sequence rules of section 5 run. A refused message is counted (section 3.6).
-- A "message" is what the layer above sends: a payload plus the message header of its kind. A "packet" is one unit that the core returns to the binding (before any CRC trailer or framing). A packet is *taken* at the moment the core returns it: at that moment its pending flag is cleared and, for a packet of an acknowledged message in flight, its retransmission timer is armed (section 6.4). A binding asks the core for a packet only when it can send one, or keeps the unit until its stack accepts it; it never discards a unit it asked for, and the core is never asked for the same packet twice. "Taken" has this meaning everywhere in this specification.
+- A "message" is what the layer above sends: a payload plus the message header of its kind. A "packet" is one unit that the core returns to the binding (before any CRC trailer or framing). A packet is *taken* at the moment the core returns it: at that moment its pending flag is cleared and, for a packet of an acknowledged message in flight, its retransmission timer is armed (section 6.4); in a protected session a DATA or ACK packet is sealed at that moment and gets its counter then (section 3.7). A binding asks the core for a packet only when it can send one, or keeps the unit until its stack accepts it; it never discards a unit it asked for, and the core is never asked for the same packet twice. "Taken" has this meaning everywhere in this specification.
 - Defaults of every compile-time and run-time number are collected in section 13 and the timers in section 6.5.
+- Security terms (sections 3.7 and 10). A side is *required* when its local mode is required (section 10.2). A *protected session* is a session of a required side. A side is *keyed* from the moment the handshake of section 10.3 has given it its two cipher keys (Noise "Split"). A DATA or ACK packet is *plain* when it is not inside a SEALED packet.
 
 ## 2. Layers and what each one promises
 
@@ -20,9 +21,9 @@ A person with this file alone can write a runtime. Where the file says MUST, MUS
 |---|---|---|---|
 | Transport (not part of Link) | transport unit | Sends and receives units. Six facts: mtu (largest unit in bytes, at least 20; at least 24 when the binding adds the CRC trailer, section 4.2), boundaries (a unit arrives whole or not at all), integrity (a corrupt unit is not delivered), ordered (never delivers a unit after one sent later), reliable (while connected every unit arrives), connected (has up and down events). Link reads the facts and turns on only what is missing. | Anything that a fact does not state. |
 | Packet | packet | One packet in is the same packet out, or nothing. Exactly one packet per transport unit (after framing and CRC when the binding needs them). | Delivery; order; no duplicates. |
-| Session | HELLO, SETUP | Both peers are alive, speak a common version, know each other's sizes, and know each other's nonces (they make the CRC prefix of section 4.3; not a secret). A restarted peer is detected by the HELLO exchange (section 8.2). States CLOSED, HELLO, ESTABLISHED, OPEN. | Authentication, confidentiality. |
+| Session | HELLO, SETUP | Both peers are alive, speak a common version, know each other's sizes, and know each other's nonces (they make the CRC prefix of section 4.3; not a secret). A restarted peer is detected by the HELLO exchange (section 8.2). States CLOSED, HELLO, ESTABLISHED, OPEN. A protected session adds proof that the peer holds a pre-shared key, and confidentiality, integrity and replay protection for every DATA and ACK packet (sections 3.7 and 10). | Authentication and confidentiality in a session that is not protected. |
 | Message | message | A payload of up to the peer's max_message bytes arrives whole on a channel, fragmented if it does not fit one packet. Best effort: zero or one time; stale and duplicate copies within the window of 16 are dropped; a copy 16 or more behind is accepted again (section 5.2). Acknowledged: at most once per session and in order per channel; exactly once if the sender sees final ACK OK. | Order between channels; order between the two sequence spaces of one channel. |
-| Call | PUBLISH, REQUEST, REPLY, CANCEL | Publish on a topic id. Request with one reply, matched by a call id, with a mandatory deadline, cancel and a status code. A handler runs at most once per request. | That a handler ran, when no reply arrived (section 7.6). |
+| Call | PUBLISH, REQUEST, REPLY, CANCEL (with streaming also ITEM, END, RITEM, GRANT, RGRANT) | Publish on a topic id. Request with one reply, matched by a call id, with a mandatory deadline, cancel and a status code. A handler runs at most once per request. With streaming a request and a reply may each be a stream of items, in order and under credit (section 7). | That a handler ran, when no reply arrived (section 7.6). |
 
 ## 3. The packet
 
@@ -33,14 +34,14 @@ Every packet starts with one control byte.
 | Bits | Name | Values |
 |---|---|---|
 | 7-6 | format | 0 in this specification. A packet with another format is dropped silently (reason BAD_FORMAT). |
-| 5-4 | type | 0 HELLO, 1 DATA, 2 ACK, 3 reserved: dropped silently (BAD_TYPE). |
-| 3-0 | flags | Defined per type below. A reserved flag bit sent as 1 makes a DATA or ACK packet malformed: dropped silently (RESERVED_FLAG). Senders MUST send reserved bits as 0. HELLO is the exception (section 3.4). |
+| 5-4 | type | 0 HELLO, 1 DATA, 2 ACK, 3 SEALED (section 3.7; a build without security drops it silently, BAD_TYPE). |
+| 3-0 | flags | Defined per type below. A reserved flag bit sent as 1 makes a DATA, ACK or SEALED packet malformed: dropped silently (RESERVED_FLAG). Senders MUST send reserved bits as 0. HELLO is the exception (section 3.4). |
 
-There is no length field: a packet ends where the transport unit, or the stream frame after COBS and CRC removal, ends. There is no checksum inside the packet: the CRC is a trailer added by the binding only where the transport needs it (section 4.3). The format field is the packet format, not the protocol version. HELLO is always format 0 in every future version; versions 1 to 15 are agreed inside HELLO. A later packet format may be used only after a HELLO has agreed a version that defines it.
+There is no length field: a packet ends where the transport unit, or the stream frame after COBS and CRC removal, ends. There is no checksum inside a plain packet: the CRC is a trailer added by the binding only where the transport needs it (section 4.3). A SEALED packet carries a 16-byte authentication tag instead (section 3.7). The format field is the packet format, not the protocol version. HELLO is always format 0 in every future version; versions 1 to 15 are agreed inside HELLO. A later packet format may be used only after a HELLO has agreed a version that defines it.
 
 ### 3.2 DATA (type 1)
 
-Flags: bit 0 FRAG, bit 1 ACKREQ, bit 2 reserved, bit 3 reserved (kept for a security envelope, section 10). Control byte = `10` | flags: `10` best effort whole, `12` acknowledged whole, `11` best-effort fragment, `13` acknowledged fragment.
+Flags: bit 0 FRAG, bit 1 ACKREQ, bits 2 and 3 reserved. Control byte = `10` | flags: `10` best effort whole, `12` acknowledged whole, `11` best-effort fragment, `13` acknowledged fragment. In a protected session a DATA packet travels inside a SEALED packet (section 3.7); the table below describes the packet inside.
 
 | Offset | Field | Width | Range, meaning, when present |
 |---|---|---|---|
@@ -61,11 +62,11 @@ Rules:
 5. In a continuation fragment the sender MUST repeat the kind nibble of the first fragment; the receiver ignores it.
 6. A sender fragments only when the message does not fit one packet (3 + header + payload > packet size). A receiver accepts any valid fragmentation. A FRAG packet that is complete in itself is handled by section 6.2.
 
-Overhead of each packet kind on BLE (no framing, no CRC): section 16, X6.
+Overhead of each packet kind on BLE (no framing, no CRC): section 16, X6. A SEALED packet adds 21 bytes (section 3.7).
 
 ### 3.3 ACK (type 2)
 
-Flags: bit 0 PROGRESS; bits 1-3 reserved (a set bit: dropped silently, RESERVED_FLAG). ACKs exist only for ACKREQ messages. An ACK says nothing about direction: it acknowledges a message that this side sent. An ACK is TRUNCATED when it ends before its 3 fixed bytes (section 3.5 step 5). Bytes after the defined end of a final ACK (3 bytes) or of a progress ACK (after its varint) are ignored.
+Flags: bit 0 PROGRESS; bits 1-3 reserved (a set bit: dropped silently, RESERVED_FLAG). ACKs exist only for ACKREQ messages. In a protected session an ACK travels inside a SEALED packet, except the final ACK of a SECURE message (section 3.7). An ACK says nothing about direction: it acknowledges a message that this side sent. An ACK is TRUNCATED when it ends before its 3 fixed bytes (section 3.5 step 5). Bytes after the defined end of a final ACK (3 bytes) or of a progress ACK (after its varint) are ignored.
 
 | Offset | Field | Width | Meaning |
 |---|---|---|---|
@@ -81,12 +82,13 @@ Final status:
 | 0 | OK | delivered |
 | 1 | BUSY | no slot (also for a continuation fragment whose slot is gone, section 6.2), no call entry, or the application refused it now. The sender sends it again by section 6.6. |
 | 2 | TOO_LARGE | payload (or total_len) above the receiver's max_message, or above 64 on channel 0 |
-| 3 | UNKNOWN_ID | id outside 32..31+m (m is the agreed count) or retired (section 9.3) |
-| 4 | UNSUPPORTED | unknown kind or control opcode, channel the receiver does not have, unknown critical TLV, a second SETUP in the session, or a feature of a later version |
+| 3 | UNKNOWN_ID | id outside 32..31+m (m is the agreed count) or retired (section 9.3); also a SECURE message whose key_id has no key (section 10.3) |
+| 4 | UNSUPPORTED | unknown kind or control opcode (a stream kind of section 7.1 or SECURE in a build without that feature too), channel the receiver does not have, unknown critical TLV, a second SETUP in the session, a second or unexpected SECURE message, an unknown suite, or a feature of a later version |
 | 5 | NOT_OPEN | application channel before the receiver is receive-ready (it has not yet processed the sender's SETUP with status OK, section 5.4). NOT_OPEN is final: the sender does not send the message again. Exception: a continuation fragment (offset > 0) is never answered NOT_OPEN; with no slot it gets BUSY (section 5.4) |
 | 6 | NO_HANDLER | known id, nobody registered |
-| 7 | MALFORMED | bad message header |
-| 8-15 | reserved | never sent; a final ACK that carries 8..15 is a valid packet (only a progress ACK checks the status nibble); a sender treats a received 8..15 as a permanent failure (section 7.5) |
+| 7 | MALFORMED | bad message header; also a SECURE message of the wrong length |
+| 8 | AUTH | the Noise read of a SECURE message failed: a wrong pre-shared key, or an altered handshake message or HELLO field (section 10.3). It answers no other message; a sender maps it by section 7.5, and for a SECURE message by section 8.6 |
+| 9-15 | reserved | never sent; a final ACK that carries 9..15 is a valid packet (only a progress ACK checks the status nibble); a sender treats a received 9..15 as a permanent failure (section 7.5) |
 
 Every final status, BUSY included, consumes the sequence number (section 5.2). The one exception is an unknown channel, which has no state (section 5.1).
 
@@ -103,24 +105,28 @@ Flags: bit 0 E ("I have seen my own nonce echoed"); bits 3-1 are sent as 0 and I
 | 10 | max_packet | u16 | >= 20: largest packet (without CRC trailer or framing) this side can receive; a configuration value, not necessarily equal to the size this side sends (section 4.2) |
 | 12 | max_message | u16 | >= 1: largest payload this side reassembles |
 | 14 | frag_window | u8 | >= 1: fragments the peer may have outstanding beyond the last acknowledged offset of one message |
-| 15 | capabilities | u8 | bit 0 RELIABLE: this side's transport is reliable and ordered while connected; it is set when the transport facts reliable AND ordered are both true, and a transport that is reliable but not ordered does not set it. Bits 7-1 reserved, sent as 0, ignored. |
+| 15 | capabilities | u8 | bit 0 RELIABLE: this side's transport is reliable and ordered while connected; it is set when the transport facts reliable AND ordered are both true, and a transport that is reliable but not ordered does not set it. Bit 1 SECURE: this side is required (section 10.2); a hint for diagnostics that never decides anything. Bits 3-2 reserved, sent as 0, ignored. Bits 7-4 stream_window W, 0..15: 0 means this side has no streaming; 1..15 is the number of items of one stream that this side accepts beyond those its application has consumed (the credit rules are in section 7). A side with neither feature sends `00` or `01`. |
 | 16 | names_count | u16 | 0..12256: number of entries in this side's name table (section 9.3) |
 
-A HELLO with any field outside these ranges is dropped silently (BAD_HELLO). The defaults of max_message and frag_window are in section 13.
+A HELLO with any field outside these ranges is dropped silently (BAD_HELLO). The defaults of max_message, frag_window and stream_window are in section 13.
+
+Every HELLO that a side sends with one nonce MUST carry the same bytes 1 and 10 to 17 (versions, max_packet, max_message, frag_window, capabilities, names_count): only the E flag and echo_nonce change between them. A side that needs another value starts a new attempt with a new nonce (section 8.1). A protected session binds these bytes into its handshake (section 10.3).
+
+stream_window is frozen with the other peer sizes at ESTABLISHED (section 8.1). Streaming is usable in a session when both sides sent W >= 1. Otherwise a local call that would start or serve a stream, or send an item, is refused locally with UNSUPPORTED and nothing is sent (section 6.7), and a build without streaming (W = 0) answers a stream kind that arrives anyway UNSUPPORTED (section 5.4 step 4). W adds no byte: HELLO stays 18 bytes. A SETUP TLV for the window was rejected: it adds 3 bytes to SETUP, which then no longer fits one 20-byte packet, and 15 items are enough because each item may be as large as max_message.
 
 ### 3.5 What a receiver does with a packet, in order
 
 1. Deframe: the binding removes the framing. A unit of zero length, an empty frame, or a frame that decodes to zero bytes (the frame `01`) is an empty unit: drop silently (EMPTY_FRAME); a bad frame: COBS, FRAME_TOO_LONG (section 4.4).
-2. Read the control byte: the format is checked first: a wrong format is dropped silently (BAD_FORMAT) whatever the type bits are; then a wrong type (BAD_TYPE). This comes before the CRC, so no prefix is needed for such a packet.
-3. CRC, when the binding has it (section 4.3): a unit shorter than 5 bytes is dropped (CRC) in every state, before the state is looked at; a failed comparison: drop silently (CRC). The trailer is stripped in every state; only the comparison is skipped, for a DATA or ACK packet in state CLOSED or HELLO (no nonce pair is agreed).
+2. Read the control byte: the format is checked first: a wrong format is dropped silently (BAD_FORMAT) whatever the type bits are; then a wrong type (BAD_TYPE; type 3 is a wrong type in a build without security). This comes before the CRC, so no prefix is needed for such a packet.
+3. CRC, when the binding has it (section 4.3): a unit shorter than 5 bytes is dropped (CRC) in every state, before the state is looked at; a failed comparison: drop silently (CRC). The trailer is stripped in every state; only the comparison is skipped, for a DATA, ACK or SEALED packet in state CLOSED or HELLO (no nonce pair is agreed). The CRC of a SEALED packet covers the whole packet, counter, ciphertext and tag (section 4.3).
 4. A packet of any type, a HELLO too, longer than own max_packet (after framing and CRC removal; every binding): drop silently (OVERSIZE).
-5. Parse by type. A DATA or ACK packet is checked in this order, and the first failure decides: (1) a reserved flag bit of the control byte set: RESERVED_FLAG; (2) the fixed part is not all there: TRUNCATED; (3) a progress ACK with a status nibble other than 0: RESERVED_FLAG; (4) each packet-level varint in turn: TRUNCATED if the packet ends inside it before its maximum length (a FRAG packet with no offset byte, a first fragment that ends before its first total_len byte, and a progress ACK with no offset included), BAD_VARINT if it is not minimal, reaches its maximum length with the continuation bit still set (also when the packet ends there), or is out of range; (5) BAD_FRAGMENT for a continuation fragment (offset > 0) with no payload byte: this is the only payload check of this step; the other BAD_FRAGMENT drops come later (a first fragment longer than total_len: section 5.4 step 6, after the header checks of step 5; a continuation past total_len: section 6.2). A HELLO: TRUNCATED, BAD_HELLO as in section 3.4. These drops, and the BAD_FRAGMENT drop of section 5.4 step 6, never touch sequence state. A packet that fails here is never answered and never causes a stray HELLO, in any state.
-6. HELLO: section 8. DATA and ACK in state CLOSED: drop silently (NOT_ESTABLISHED); nothing is sent. In state HELLO: drop silently (NOT_ESTABLISHED) and send a HELLO (section 8.2).
-7. ACK: section 6.3. DATA: sections 5.1 to 5.4 and 6.2.
+5. Parse by type. A DATA or ACK packet is checked in this order, and the first failure decides: (1) a reserved flag bit of the control byte set: RESERVED_FLAG; (2) the fixed part is not all there: TRUNCATED; (3) a progress ACK with a status nibble other than 0: RESERVED_FLAG; (4) each packet-level varint in turn: TRUNCATED if the packet ends inside it before its maximum length (a FRAG packet with no offset byte, a first fragment that ends before its first total_len byte, and a progress ACK with no offset included), BAD_VARINT if it is not minimal, reaches its maximum length with the continuation bit still set (also when the packet ends there), or is out of range; (5) BAD_FRAGMENT for a continuation fragment (offset > 0) with no payload byte: this is the only payload check of this step; the other BAD_FRAGMENT drops come later (a first fragment longer than total_len: section 5.4 step 6, after the header checks of step 5; a continuation past total_len: section 6.2). A HELLO: TRUNCATED, BAD_HELLO as in section 3.4. These drops, and the BAD_FRAGMENT drop of section 5.4 step 6, never touch sequence state. A packet that fails here is never answered and never causes a stray HELLO, in any state. A SEALED packet is not parsed by this list: step 5 only checks its control byte for a reserved flag bit (RESERVED_FLAG), and its other checks follow step 6 in the order of section 3.7. The packet inside a SEALED packet is parsed by this list, from step 5 on, after it was opened.
+6. HELLO: section 8. DATA, ACK and SEALED in state CLOSED: drop silently (NOT_ESTABLISHED); nothing is sent. In state HELLO: drop silently (NOT_ESTABLISHED) and send a HELLO (section 8.2).
+7. ACK: section 6.3. DATA: sections 5.1 to 5.4 and 6.2. SEALED: section 3.7, which ends by running steps 5 to 7 on the packet inside. At a required side a plain DATA or ACK packet in state ESTABLISHED or OPEN first meets the PLAIN rule of section 3.7 (drop silently, nothing is sent), before section 5.1 and section 6.3 look at it.
 
 ### 3.6 Drop reasons (counted; used by test vectors)
 
-The 20 drop reasons. A drop is counted under its reason:
+The 20 drop reasons of every build, and 4 more in a build with security (24). A drop is counted under its reason:
 
 - BAD_FORMAT, BAD_TYPE, RESERVED_FLAG.
 - TRUNCATED and BAD_VARINT: errors of the packet layout; the boundary and the order are in section 3.5 step 5.
@@ -136,21 +142,70 @@ The 20 drop reasons. A drop is counted under its reason:
 - UNSOLICITED_ACK (an ACK that matches nothing in flight, or a progress ACK when both sides are RELIABLE).
 - BAD_ACK (progress offset beyond what was sent, or at or above total_len).
 - PROTOCOL (ACKREQ missing on REQUEST, REPLY or CANCEL, or wrong on a channel 0 opcode, or a best-effort fragment on channel 0, section 5.4 step 2).
+- In a build with security, four more, all from section 3.7: PLAIN (a plain DATA or ACK packet that a required side does not process), NO_KEYS (a SEALED packet received while this side is not keyed or security is off), REPLAY (a SEALED packet whose counter was seen or is below the replay window) and AUTH (a SEALED packet whose tag failed).
 
 The other counters:
 
-- Every refused message, acknowledged or best effort, is counted whether or not an ACK is sent, under the name of the status it is answered with, or would be: REFUSED_NOT_OPEN, REFUSED_UNKNOWN_ID, REFUSED_UNSUPPORTED, REFUSED_NO_HANDLER, REFUSED_MALFORMED, REFUSED_TOO_LARGE, REFUSED_BUSY. A d = 255 copy (section 5.2) and the answer for an absent channel (section 5.1) move no REFUSED counter.
+- Every refused message, acknowledged or best effort, is counted whether or not an ACK is sent, under the name of the status it is answered with, or would be: REFUSED_NOT_OPEN, REFUSED_UNKNOWN_ID, REFUSED_UNSUPPORTED, REFUSED_NO_HANDLER, REFUSED_MALFORMED, REFUSED_TOO_LARGE, REFUSED_BUSY. A d = 255 copy (section 5.2) and the answer for an absent channel (section 5.1) move no REFUSED counter. A SECURE message answered AUTH (section 10.3) is counted in AUTH, which is also the name of the drop reason: the status and the reason share one counter.
 - A runtime keeps one counter per name. Counters are local and never sent.
 - HANDLER_BAD_RESULT is kept with them but is not a drop reason: a handler result that Link could not use (section 7.3, which also counts the message in REFUSED_MALFORMED).
-- PACKETS_IN: units handed to section 3.5 after deframing, dropped ones included; a stream frame that fails COBS or is too long (FRAME_TOO_LONG) is not handed over and is not counted, and neither is an empty frame or an empty unit.
-- PACKETS_OUT: packets taken, retransmissions included.
+- PACKETS_IN: units handed to section 3.5 after deframing, dropped ones included (a SEALED packet counts once; the packet inside is not counted again); a stream frame that fails COBS or is too long (FRAME_TOO_LONG) is not handed over and is not counted, and neither is an empty frame or an empty unit.
+- PACKETS_OUT: packets taken, retransmissions included (a SEALED packet counts once).
 - RETRANSMITS: packets taken again after a retransmission timer expired (section 6.4); a resend after BUSY is a new message and is not counted.
 - SESSIONS_OPENED: entries into OPEN.
 - SESSIONS_LOST: the session losses of section 8.7, LOCAL_CLOSE included.
 - WOULD_BLOCK: local send calls that returned WOULD_BLOCK.
 - CALLS_EXPIRED: caller calls completed with DEADLINE_EXCEEDED, and served calls freed at their deadline; an expiry that does nothing, in Replied, in REPLYING or in Cancelling (the application already cancelled the call), is not counted.
 
-With the 20 drop reasons, the 7 REFUSED counters and HANDLER_BAD_RESULT that makes the 35 counters of section 13.
+With the 20 drop reasons, the 7 REFUSED counters and HANDLER_BAD_RESULT that makes the 35 counters of section 13; a build with security has the 4 reasons above as well: 39 counters.
+
+### 3.7 SEALED (type 3)
+
+A SEALED packet carries one DATA or ACK packet, the *inner packet*, of a protected session. It exists only in a build with security (section 10); a build without it drops type 3 as BAD_TYPE (section 3.5 step 2).
+
+| Offset | Field | Width | Meaning |
+|---|---|---|---|
+| 0 | control | 1 | `30`: format 0, type 3, flags 0. A flag bit set: RESERVED_FLAG |
+| 1 | counter | u32 | the number of this packet in its direction, from 0 after the handshake; it is the Noise nonce n of the ciphertext |
+| 5 | ciphertext | 3.. | the inner packet, encrypted with ChaCha20-Poly1305 |
+| last 16 | tag | 16 | the authentication tag of the ciphertext |
+
+A SEALED packet is the inner packet plus 21 bytes, so at least 24 bytes (the smallest inner packet is a final ACK of 3).
+
+**Inner packet.** A whole DATA or ACK packet exactly as sections 3.2 and 3.3 define it, with no CRC trailer and no framing. A HELLO is never sealed, and a SEALED packet is never inside another one (BAD_TYPE).
+
+**Keys and nonce.** Each direction has its own key: the first key of Split for the initiator's packets, the second for the responder's (section 10.3). The 96-bit nonce is 4 zero bytes, then the counter as a 64-bit little-endian number: `00 00 00 00 c0 c1 c2 c3 00 00 00 00`, where c0 to c3 are the counter bytes as sent (Noise section 12.3). The associated data is empty (zero length, as Noise section 5 requires for transport messages). The counter travels with each packet, as Noise section 11.4 provides for transports that lose or reorder packets, so one format serves every binding; the alternatives are in section 10.8.
+
+**Which packets are plain.** A keyed side seals every DATA and ACK packet it sends, except the packets of the handshake: a SECURE message (channel 0, kind 3) and the final ACK of a SECURE message. A side that is not keyed sends only HELLO, SECURE messages and ACKs of channel 0 (section 10.3). The receiver of channel 0 notes, together with last_status (section 5.2), whether the message it finished last was a SECURE message; a final ACK built from that state (a repeated one, d = 255, included) is plain when the note is set and sealed otherwise.
+
+**Sender.** The counter is given when the packet is taken (section 1). The two directions count apart, from 0, one step for each SEALED packet taken. A packet that is taken again (a retransmission, a repeated final ACK) is sealed again with a new counter: the inner bytes repeat, the outer bytes do not. Counters 0 to FFFFFFFE are used and FFFFFFFF never. When a packet would need FFFFFFFF, the session is lost instead (cause SECURITY, section 8.7) and no packet is taken for it; the next session runs a new handshake.
+
+**Receiver.** After steps 1 to 4 of section 3.5 (type, CRC, and OVERSIZE against own max_packet, all on the outer packet) the checks run in this order, and the first failure decides:
+
+1. A flag bit is set: RESERVED_FLAG.
+2. State CLOSED: NOT_ESTABLISHED. State HELLO: NOT_ESTABLISHED and send a HELLO (section 3.5 step 6).
+3. This side is not keyed (security off, or the handshake is not done): NO_KEYS.
+4. Shorter than 24 bytes: TRUNCATED.
+5. The replay check below fails: REPLAY.
+6. The tag does not verify: AUTH.
+7. The counter is marked as seen. The replay state changes here and never before the tag was verified.
+8. The inner packet is not of format 0 and type DATA or ACK: BAD_TYPE.
+9. The inner packet is processed as if it had arrived plain, from section 3.5 step 5 on.
+
+Apart from the HELLO of check 2, none of these drops is answered, and none touches sequence state. A packet that passed check 7 has used its counter, even when a later rule drops its inner packet.
+
+**Replay window** (RFC 4303 section 3.4.3, RFC 6479). The receiver keeps the highest counter accepted, hi, and a 64-bit map in which bit k (0..63) says that counter hi - 1 - k was accepted. A counter c is accepted when nothing was accepted yet, or c > hi, or hi - 64 <= c < hi and its bit is clear. Every other counter is REPLAY: c = hi, c below hi - 64, or a marked bit. Marking: when c > hi, the bits move up by c - hi, the bit of the old hi is set, bits that leave the map are lost, and hi = c; otherwise the bit of c is set. The window is cleared at session loss.
+
+**Plain packets at a required side.** A required side never processes a plain SETUP, application message, PING or CLOSE. In state ESTABLISHED or OPEN it applies the PLAIN rule before sections 5.1 and 6.3:
+
+| Side | A plain packet is processed when | Every other plain DATA or ACK packet |
+|---|---|---|
+| not keyed | it is DATA on channel 0 with kind 3 (a SECURE message), or an ACK on channel 0 | dropped silently (PLAIN) |
+| keyed | it is DATA on channel 0, kind 3, with ACKREQ and d = 255 (section 5.2) for a SECURE message of the peer that was already processed (it gets the plain final ACK again), or an ACK that matches this side's own SECURE message still in flight | dropped silently (PLAIN), a CLOSE included; nothing is sent |
+
+The final ACKs of a SECURE message are always plain; a forged one can only stall the handshake until setup_timeout, which dropping packets does as well. An off side, and a build without security, process plain packets as this specification says everywhere else.
+
+**Sizes.** Own max_packet and the unit are sizes of the outer packet. The packet size of a message (section 4.2) is min(local usable size, peer max_packet) minus 21 in a protected session, for every message that travels sealed. The CRC trailer and the stream frame of a binding go around the SEALED packet unchanged (sections 4.3 and 4.4).
 
 ## 4. Transports
 
@@ -166,15 +221,16 @@ A transport binding offers: send one unit, receive one unit (or, for a stream, b
 | integrity false, or ordered false | CRC trailer of 4 bytes (section 4.3). A transport with ordered false MUST use it. |
 | reliable false (either side's HELLO has RELIABLE = 0) | Progress ACKs, the fragment window and the shorter ack timeout (section 6). When both sides set RELIABLE, none of them is used. |
 | connected | Nothing on the wire. "Up" is when the application starts the link; "down" is when the application reports it. Retries exhausted is not "down": it is a session lost (section 8.7). |
+| nothing missing: a required side (a local mode, not a fact) | A SEALED packet of 21 bytes around every DATA and ACK packet but those of the handshake (section 3.7). The CRC trailer and the stream frame go around it unchanged. |
 
 Sizes:
 
-- Usable packet size of the local side = unit size minus 4 when the CRC trailer is on (datagram bindings), otherwise the unit size; for a stream binding the configured mtu. A binding with the CRC trailer needs units of at least 24 bytes (usable packet at least 20; a stream binding's configured mtu already counts packet bytes only); a unit is at most 65535 bytes, so a packet is at most 65535 bytes (65531 when the binding adds the CRC trailer).
+- Usable packet size of the local side = unit size minus 4 when the CRC trailer is on (datagram bindings), otherwise the unit size; for a stream binding the configured mtu. A binding with the CRC trailer needs units of at least 24 bytes (usable packet at least 20; a stream binding's configured mtu already counts packet bytes only). A required side needs a usable size of at least 41, so units of at least 45 with the CRC trailer (section 10.3). A unit is at most 65535 bytes, so a packet is at most 65535 bytes (65531 when the binding adds the CRC trailer).
 - Own max_packet (HELLO, section 3.4) is a configuration value of at least 20, independent of the current send size.
-- Packet size for sending a message = min(local usable size, peer max_packet), read when the first packet of that message is made and kept for that message including all retransmissions. A unit size that grows is used by messages started afterwards.
-- If the usable packet size becomes smaller than the packet size of a message that uses the old size (next item), that message can no longer be sent: the session is lost with the cause MTU (section 8.7), and the next session uses the new size. The comparison uses the packet size kept for that message (not the length of its packets). The loss takes effect when the new unit size is reported. A binding whose unit can shrink should state its smallest unit at the start.
+- Packet size for sending a message = min(local usable size, peer max_packet), read when the first packet of that message is made and kept for that message including all retransmissions. In a protected session the packet size of a message that travels sealed is that minimum minus 21 (section 3.7), which is at least 20 because a required side does not start below 41; a SECURE message is plain and uses the minimum itself. A unit size that grows is used by messages started afterwards.
+- If the usable packet size becomes smaller than the packet size of a message that uses the old size (next item), that message can no longer be sent: the session is lost with the cause MTU (section 8.7), and the next session uses the new size. The comparison uses the packet size kept for that message (not the length of its packets). In a protected session both sides of the comparison are taken minus 21, and a usable size below 41 loses the session with the cause MTU even when no message uses the old size, because no packet can be made. The loss takes effect when the new unit size is reported. A binding whose unit can shrink should state its smallest unit at the start.
 - For this rule a message counts as using the old size when a packet of it has been made and it has not ended: an acknowledged message until its final ACK or its failure, whole or fragmented; a best-effort message until its last packet is taken. A message waiting for a resend after BUSY (section 6.6) does not count, although it holds its channel's in-flight position (section 6.7): its resend is a new message and uses the new size. A message that was accepted but of which no packet has been made does not count either.
-- Overhead: the CRC trailer is 4 bytes; the stream frame is 1 COBS code byte plus the 1-byte delimiter (1 + 1) for content up to 254 bytes, and one more code byte for each further 254. One more `00` byte is added in front of the frame in the two cases of section 4.4.
+- Overhead: a SEALED packet is 21 bytes (inside the CRC trailer and the frame); the CRC trailer is 4 bytes; the stream frame is 1 COBS code byte plus the 1-byte delimiter (1 + 1) for content up to 254 bytes, and one more code byte for each further 254. One more `00` byte is added in front of the frame in the two cases of section 4.4.
 
 ### 4.3 The CRC trailer
 
@@ -187,18 +243,18 @@ Sizes:
 | refin, refout | true, true |
 | xorout | 0xFFFFFFFF |
 | check | CRC of the 9 ASCII bytes `31 32 33 34 35 36 37 38 39` = 0xCBF43926 |
-| Input | an 8-byte prefix, then the packet bytes. The prefix is never sent |
-| Prefix of DATA and ACK | the sender's nonce, then the receiver's nonce, each u32 little-endian. The side that builds the packet uses my_nonce then peer_nonce; the side that checks it uses peer_nonce then my_nonce (section 8.1) |
+| Input | an 8-byte prefix, then the packet bytes (of a SEALED packet: the bytes as sent, counter, ciphertext and tag). The prefix is never sent |
+| Prefix of DATA, ACK and SEALED | the sender's nonce, then the receiver's nonce, each u32 little-endian. The side that builds the packet uses my_nonce then peer_nonce; the side that checks it uses peer_nonce then my_nonce (section 8.1) |
 | Prefix of HELLO | 8 zero bytes |
 | Trailer | 4 bytes after the packet: the CRC as u32 little-endian |
 
-The receiver strips the last 4 bytes, reads the type from the control byte of the rest (after the format and type checks of section 3.5), picks the prefix (HELLO: zero; DATA and ACK in ESTABLISHED or OPEN: peer_nonce then my_nonce), recomputes and compares. The drops (a unit shorter than 5 bytes, a mismatch, a DATA or ACK packet in CLOSED or HELLO, where no nonce pair is agreed) are section 3.5 steps 3 and 6.
+The receiver strips the last 4 bytes, reads the type from the control byte of the rest (after the format and type checks of section 3.5), picks the prefix (HELLO: zero; DATA, ACK and SEALED in ESTABLISHED or OPEN: peer_nonce then my_nonce), recomputes and compares. The drops (a unit shorter than 5 bytes, a mismatch, a DATA, ACK or SEALED packet in CLOSED or HELLO, where no nonce pair is agreed) are section 3.5 steps 3 and 6.
 
-The ordered pair (sender nonce, receiver nonce) is new whenever either nonce is new, so a packet of an earlier session is checked against another prefix. A packet reflected to its own sender is too: the two nonces are swapped and are never equal (section 8.2 step 1). Different prefixes do not guarantee different CRCs. If only one of the two nonces differs, the CRC of the same packet always differs (the difference is a burst of at most 32 bits, which CRC-32 always detects). If both differ, each difference of one nonce has exactly one difference of the other that gives the same CRC, for every packet: about 2^-32 for random nonces. A side that repeats its own nonce leaves only the other side's nonce to make the pair new; if both repeat, old packets pass (section 8.1). This detects accidents only; an attacker can compute it (section 10).
+The ordered pair (sender nonce, receiver nonce) is new whenever either nonce is new, so a packet of an earlier session is checked against another prefix. A packet reflected to its own sender is too: the two nonces are swapped and are never equal (section 8.2 step 1). Different prefixes do not guarantee different CRCs. If only one of the two nonces differs, the CRC of the same packet always differs (the difference is a burst of at most 32 bits, which CRC-32 always detects). If both differ, each difference of one nonce has exactly one difference of the other that gives the same CRC, for every packet: about 2^-32 for random nonces. A side that repeats its own nonce leaves only the other side's nonce to make the pair new; if both repeat, old packets pass (section 8.1). This detects accidents only; an attacker can compute it (section 10). In a protected session the CRC is checked first and spares the cost of opening a damaged SEALED packet; whether a packet is genuine is decided by its tag (section 3.7), never by the CRC.
 
 ### 4.4 COBS framing for streams
 
-Frame on the wire = COBS(content) followed by one `00` delimiter. Content = packet, then the CRC trailer when the binding has one. A sender MUST put one extra `00` byte in front of a frame, in the same unit, in two cases: the first frame after the transport comes up, and a frame that is taken 100 ms or more after the previous frame was taken. Such a unit is `00`, COBS(content), `00`. A receiver counts and ignores the resulting empty frame (EMPTY_FRAME); it MAY discard a partial buffer after an idle gap of at least 100 ms.
+Frame on the wire = COBS(content) followed by one `00` delimiter. Content = packet, then the CRC trailer when the binding has one. A SEALED packet is a packet here: it is framed whole and counts against own max_packet. A sender MUST put one extra `00` byte in front of a frame, in the same unit, in two cases: the first frame after the transport comes up, and a frame that is taken 100 ms or more after the previous frame was taken. Such a unit is `00`, COBS(content), `00`. A receiver counts and ignores the resulting empty frame (EMPTY_FRAME); it MAY discard a partial buffer after an idle gap of at least 100 ms.
 
 Encoder (canonical; vectors depend on it). Let d be the content, n its length. Write blocks; each block is one code byte followed by data bytes. Start at i = 0 and repeat: take the longest run of non-zero bytes from i, at most 254 bytes; write code = run length + 1, then the run. Then: if the run had 254 bytes, set i to the end of the run and stop when i = n (no extra block; a zero that follows starts the next block); else if a zero byte follows the run, consume it, and continue even when it was the last byte of d (this writes a final block with code `01`); else stop. The encoded length is n + ceil(n/254) at most for n >= 1, and 1 for n = 0; it contains no `00`.
 
@@ -225,7 +281,7 @@ Test vectors for the encoder (without delimiter):
 |---|---|---|---|---|---|---|
 | BLE GATT | yes | yes | yes | yes | nothing | mtu = min(ATT_MTU - 3, what the stack allows), at least 20 (section 4.6) |
 | Serial (UART, USB CDC) | no | no | yes | no | frame + CRC, progress ACKs | mtu configured |
-| UDP | yes | no (weak checksum) | no | no | CRC, progress ACKs | unit 24..1400 bytes, so packet 20..1396; one packet per datagram |
+| UDP | yes | no (weak checksum) | no | no | CRC, progress ACKs | unit 24..1400 bytes, so packet 20..1396 (45 or more for a required side); one packet per datagram |
 | Test pair and bad link | configurable | configurable | configurable | configurable | as the facts say | the bad link runs with CRC on |
 | TCP (later) | no | yes | yes | yes | frame without CRC | |
 | MQTT (later) | yes | yes | yes | yes | nothing | one topic per direction; like BLE |
@@ -243,18 +299,18 @@ For a binding that is reliable only while connected, RELIABLE in HELLO means "wh
 | Characteristic "from device" | 491670C2-B484-46EC-A10E-B152F4391578, property Notify. The peripheral sends exactly one packet per notification. |
 | Roles | the central (phone) writes and subscribes; the peripheral (device) is the other end of the link. |
 | Discovery | The peripheral advertises the 128-bit service UUID above in its advertising data or in its scan response. A central scans for that UUID, connects to the device it finds, discovers the service and the two characteristics, and subscribes. |
-| Transport up | the central has enabled notifications on "from device" and the stack has reported that the subscription succeeded. Transport down: disconnect or notifications disabled. |
-| Unit size | min(ATT_MTU - 3, what the stack allows for one write or one notification) bytes, at least 20. A change of this size during a connection follows section 4.2: a larger size is used by later messages, a smaller one can end the session with the cause MTU. Prepared (long) writes and long reads MUST NOT be used. |
-| Security | Both characteristics SHOULD require an encrypted link (LE Secure Connections pairing), so that Link is not exposed to a peer that has not paired (section 10). |
+| Transport up | the central has enabled notifications on "from device" and the stack has reported that the subscription succeeded. A binding for a required side SHOULD also wait until the unit size is known (the ATT MTU exchange has ended, with success or not) before it reports transport up, because section 10.3 reads the size once, at ESTABLISHED. Transport down: disconnect or notifications disabled. |
+| Unit size | min(ATT_MTU - 3, what the stack allows for one write or one notification) bytes, at least 20. A change of this size during a connection follows section 4.2: a larger size is used by later messages, a smaller one can end the session with the cause MTU. Prepared (long) writes and long reads MUST NOT be used. A protected session needs 41 bytes or more (ATT_MTU 44 or more, section 10.3); on the default ATT_MTU of 23 the unit is 20 and a required side does not start. |
+| Security | Both characteristics SHOULD require an encrypted link (LE Secure Connections pairing), so that Link is not exposed to a peer that has not paired (section 10). This stays the choice where the unit is smaller than 41 bytes; where it is larger, Link's own protection (section 10) is the other choice, and the two may run together. |
 | Overhead | none beyond the packet; no CRC, no framing |
 
 When the ATT MTU, or what the stack allows, changes, the transport reports the new unit size at once; section 4.2 says what a larger and a smaller size do. HELLO advertises max_packet as the largest packet the side can receive; a device that can receive 244 bytes advertises 244 even before the MTU exchange, and the sender is bounded by its own transport mtu.
 
 The binding sets RELIABLE, so it follows section 4.1 for Write Without Response and for Notify alike; a BLE binding that cannot do this MUST NOT set RELIABLE. For section 4.1 the stack has taken a unit when it reports that it accepted the write or the notification for sending (its completion report), not when the call that starts it returns; one write or notification is open at a time. A completion report of a failure is a transport down.
 
-The transport down that section 4.1 asks for, when the binding cannot hand a received unit to Link, does not need the connection to end: a binding that owns the connection may end it, and a binding that only borrows a stack it must not disconnect keeps the connection and, while the central's subscription still stands, may report transport up again once it can receive, without a new subscription. The session then starts anew with a new nonce (section 8), which is how the central learns of it.
+The transport down that section 4.1 asks for, when the binding cannot hand a received unit to Link, does not need the connection to end: a binding that owns the connection may end it, and a binding that only borrows a stack it must not disconnect keeps the connection and, while the central's subscription still stands, may report transport up again once it can receive (and, for a required side, once the unit size is known), without a new subscription. The session then starts anew with a new nonce (section 8), which is how the central learns of it.
 
-Pairing. Link v1 needs none: the protocol runs on a link that is not encrypted, and the Security row is a SHOULD for the product, not a condition of Link. A product that requires an encrypted link for the characteristics gets the subscription only after the link is encrypted, so transport up is reported only after the subscription succeeded (row Transport up), never before (section 10).
+Pairing. Link v1 needs none: the protocol runs on a link that is not encrypted, and the Security row is a SHOULD for the product, not a condition of Link. Link's own protection (section 10) needs no pairing either: it needs a pre-shared key and a unit of 41 bytes or more. A product that requires an encrypted link for the characteristics gets the subscription only after the link is encrypted, so transport up is reported only after the subscription succeeded (row Transport up), never before (section 10).
 
 ## 5. Channels, sequence numbers and sending order
 
@@ -593,10 +649,13 @@ Only the sender acts; the side that gave the refusal does nothing more. A side w
 | state | CLOSED, HELLO, ESTABLISHED, OPEN |
 | my_nonce | u32 from the caller, never 0, new for every session attempt; the rules are below the table |
 | peer_nonce | u32 or unknown |
-| peer sizes | max_packet, max_message, frag_window, RELIABLE, names_count of the peer's last valid HELLO; frozen at the moment the state becomes ESTABLISHED |
+| peer sizes | max_packet, max_message, frag_window, RELIABLE, SECURE, stream_window, names_count of the peer's last valid HELLO; frozen at the moment the state becomes ESTABLISHED |
 | setup_acked, setup_rcvd | my SETUP has final ACK OK; the peer's SETUP was processed OK (setup_rcvd makes this side receive-ready, section 5.4) |
 | setup_refused | my SETUP was answered UNSUPPORTED, MALFORMED or TOO_LARGE, or this side answered the peer's SETUP with one of these three (section 8.6) |
-| agreed | version, codec per direction, agreed id count m, names_ok, schema_ok (section 9) |
+| agreed | version, codec per direction, agreed id count m, names_ok, schema_ok (section 9); streaming usable (both stream_window values are at least 1, section 3.4) |
+| mode | off or required: local configuration that does not change during a session; a build without security is off (section 10.2) |
+| keyed | this side holds its two cipher keys, its send counter and its replay window (section 3.7); set at Split, cleared when the session is lost |
+| secure_refused | a SECURE message was answered UNSUPPORTED, UNKNOWN_ID, MALFORMED, AUTH or TOO_LARGE, this side answered the peer's SECURE message with one of these, or the unit floor of section 10.3 failed (section 8.6) |
 
 **Choosing my_nonce.** The first nonce comes with transport up and is the caller's. A new my_nonce MUST differ from the nonce this side used in its previous attempt and from the peer nonce last seen, when one is held. The peer nonce last seen is the one the core holds at that moment: a nonce picked by a session loss or by step 2(a) meets the peer nonce of the session that ends (the entry into state HELLO then clears it); in state HELLO it is the peer nonce recorded since the entry; when none is held (before a peer HELLO is recorded, or at transport up from CLOSED) there is nothing to compare with, and only the other two rules apply. Random if the platform can; a platform without a random source MUST use a counter that survives a restart. For a later attempt the core asks its nonce source once. When the source gives 0, the previous own nonce, or the peer nonce last seen, the core uses the previous own nonce plus 1 and adds 1 again while the value is still one of those three. The addition is on u32: FFFFFFFF + 1 wraps to 0, which is forbidden, so 1 follows.
 
@@ -609,6 +668,7 @@ A device that repeats its nonce after a restart is not detected as restarted by 
 - Transport up (state CLOSED): pick my_nonce, peer_nonce = unknown, state HELLO, send a HELLO now, then again after 500 ms, 1000, 2000, 4000, 4000, ... for as long as the state is HELLO. The interval counts from the moment the HELLO is taken. While a schedule-driven HELLO is pending and not yet taken, the repeat timer has no deadline; the next interval starts when that HELLO is taken. A HELLO that only the reply rule or the stray rule asked for leaves the repeat timer and its deadline as they are, while it is pending and after it is taken.
 - The repeat schedule restarts (HELLO sent now, next after 500 ms) on every entry into state HELLO. Every entry into state HELLO also sets peer_nonce to unknown, after a session loss too, so the next HELLO has echo_nonce 0 until step 3 records a peer nonce. Only timer-driven sends double the interval. A HELLO sent on entering ESTABLISHED does not touch the schedule, and neither does one of the reply rule or the stray rule (previous item) or the replacement of the nonce in state HELLO (step 1).
 - A HELLO is built at the moment it is taken: E = 1 if the state is ESTABLISHED or OPEN, else 0; echo_nonce = peer_nonce if known, else 0. At most one HELLO is pending; "send a HELLO" sets that flag. The one HELLO that is taken counts for every cause that asked for it while it was pending (repeat schedule, reply rule, stray rule). A stray packet that arrives while a HELLO is already pending asks for it as well when the stray limit allows; the HELLO then taken is also the last stray-caused HELLO for the 100 ms limit.
+- HELLO contents. A HELLO is built when it is taken, but only E and echo_nonce come from state: bytes 1 and 10 to 17 are the same in every HELLO of one nonce (section 3.4), which is what lets the handshake of section 10.3 bind them.
 - HELLO rate. On entering ESTABLISHED a side always sends one HELLO (E = 1), whatever the E of the HELLO that got it there. In ESTABLISHED and OPEN, after that HELLO, a HELLO asked for by the reply rule or by step 2(b) is sent only if at least 100 ms have passed since the last HELLO was taken; otherwise it is not sent (not delayed). In state HELLO, replies are not limited; stray-caused sends keep their own limit (section 6.5). So a flood of HELLOs costs at most one HELLO per 100 ms in a session.
 - On a valid HELLO (and not in CLOSED), steps 1 to 5 run in this order (step 1 applies in every state):
   1. Own nonce: if the HELLO's my_nonce equals my own my_nonce, drop it (BAD_HELLO) and send nothing for it; this test runs before the restart test of step 2. In state HELLO the nonce is also replaced (section 8.1); the new one is carried by the next timer-driven HELLO: no HELLO is sent at once. A reflecting or loop-back link must not sustain itself: a HELLO sent for a reflected HELLO would be reflected again. Stop.
@@ -616,10 +676,10 @@ A device that repeats its nonce after a restart is not detected as restarted by 
      (a) its echo_nonce equals my_nonce: the peer restarted. Lose the session (section 8.7: everything in flight fails), pick a new my_nonce, peer_nonce = unknown, state HELLO. Continue with step 3 as in state HELLO.
      (b) otherwise (a stale HELLO of an older attempt, or a peer that has not seen my nonce yet): keep the session, record nothing, send a HELLO (it carries E = 1, my nonce and the echo of the current peer_nonce), subject to the HELLO rate above. Stop.
      A peer that really restarted answers that HELLO with one that echoes my nonce (its reply rule), which is case (a): one more round trip. A HELLO that does not echo my nonce never resets a session. A reordered old HELLO that already echoes my current nonce cannot be told from a restart and does reset the session; this needs an unordered binding and a peer that restarted its handshake while this side kept its nonce; the cost is one handshake.
-  3. If the state is HELLO: version check: agreed = min(my highest, peer highest). If agreed < max(my lowest, peer lowest), the peers are incompatible: record that peer nonce as incompatible (one value, the latest, is enough; it is forgotten at every entry into state HELLO; peer_nonce is not set by it, so the echo is 0 unless a compatible nonce is held), tell the application once per such nonce, send one HELLO in reply only the first time this nonce is seen, and never become ESTABLISHED with it. That single reply is an ordinary HELLO built when taken; it is not counted by any 100 ms limit and the repeat schedule is not changed; later HELLOs with the same nonce get no reply. Stop. Otherwise record peer_nonce and the peer sizes; a HELLO with another nonce simply overwrites peer_nonce (the real peer's next HELLO overwrites it again). If echo_nonce equals my nonce: state ESTABLISHED, freeze sizes, queue my SETUP (section 8.5), start setup_timeout (section 8.6), and send one HELLO (E = 1). A side that was established by a stale HELLO is then corrected by the real peer through step 2. If the correcting HELLO is lost, or is not sent because of the 100 ms limit, the wrongly established side is not corrected: it does not become OPEN and ends by setup_timeout (section 8.6).
+  3. If the state is HELLO: version check: agreed = min(my highest, peer highest). If agreed < max(my lowest, peer lowest), the peers are incompatible: record that peer nonce as incompatible (one value, the latest, is enough; it is forgotten at every entry into state HELLO; peer_nonce is not set by it, so the echo is 0 unless a compatible nonce is held), tell the application once per such nonce, send one HELLO in reply only the first time this nonce is seen, and never become ESTABLISHED with it. That single reply is an ordinary HELLO built when taken; it is not counted by any 100 ms limit and the repeat schedule is not changed; later HELLOs with the same nonce get no reply. Stop. Otherwise record peer_nonce and the peer sizes; a HELLO with another nonce simply overwrites peer_nonce (the real peer's next HELLO overwrites it again). If echo_nonce equals my nonce: state ESTABLISHED, freeze sizes, start setup_timeout (section 8.6), queue what opens the session, and send one HELLO (E = 1). A side that is not required queues its SETUP (section 8.5). A required side checks the unit floor and runs the handshake of section 10.3 instead: the side with the larger my_nonce (the initiator) queues its SECURE message 1, the other side queues nothing yet, and each side queues its SETUP only when it is keyed. A side of a build with security compares its own SECURE bit with the peer's here and reports SECURITY_DIFFERS once when they differ (a hint only: the HELLOs are not authenticated yet, section 10.2). A side that was established by a stale HELLO is then corrected by the real peer through step 2. If the correcting HELLO is lost, or is not sent because of the 100 ms limit, the wrongly established side is not corrected: it does not become OPEN and ends by setup_timeout (section 8.6).
   4. If the state was already ESTABLISHED or OPEN with the same peer nonce: record nothing (every field of this and of any later HELLO is ignored, max_packet included); apply the reply rule only.
   5. Reply rule: if the received HELLO has E = 0, or its echo_nonce is not my nonce, send a HELLO (the HELLO of step 3 is that HELLO when it is pending). If it has E = 1 and echoes my nonce, send nothing more.
-- Stray packets: a DATA or ACK packet received in state HELLO is dropped silently (NOT_ESTABLISHED) and a HELLO is sent at once, at most one per 100 ms (section 6.5). This tells a peer that still believes in a session that this side restarted. A packet that failed parsing never causes one (section 3.5).
+- Stray packets: a DATA, ACK or SEALED packet received in state HELLO is dropped silently (NOT_ESTABLISHED) and a HELLO is sent at once, at most one per 100 ms (section 6.5). This tells a peer that still believes in a session that this side restarted. A packet that failed parsing never causes one (section 3.5).
 - HELLO received in state CLOSED, an invalid HELLO, or a HELLO with another format: dropped silently; nothing is sent.
 - Simultaneous start, a lost HELLO at any step and a repeated HELLO all converge by these rules (section 15). The handshake takes four HELLOs when the second side's first HELLO is taken after the first side's HELLO arrived (X3 in section 16); when both sides start at once, or the first HELLOs cross, it takes up to six HELLOs in total (section 15).
 
@@ -629,14 +689,17 @@ A device that repeats its nonce after a restart is not detected as restarted by 
 |---|---|---|---|---|
 | valid HELLO | drop (NOT_ESTABLISHED) | step 1 (my own nonce: drop, replace the nonce, send nothing), else steps 3 to 5 of section 8.2; may become ESTABLISHED, then one HELLO (E = 1); an incompatible one is recorded and answered once | steps 1, 2, 4 and 5 of section 8.2 (my own nonce: drop (BAD_HELLO), nothing sent; same nonce: reply rule only; other nonce, step 2: if it echoes my nonce the session is lost, then as state HELLO, otherwise the session is kept and a HELLO is sent); the HELLO rate applies | same as ESTABLISHED |
 | invalid HELLO | drop (BAD_HELLO) | drop (BAD_HELLO) | drop (BAD_HELLO) | drop (BAD_HELLO) |
-| DATA, channel 0 | drop (NOT_ESTABLISHED) | drop (NOT_ESTABLISHED), stray rule | process: SETUP, PING, CLOSE (8.5) | process |
+| DATA, channel 0 | drop (NOT_ESTABLISHED) | drop (NOT_ESTABLISHED), stray rule | process: SETUP, PING, CLOSE, SECURE (8.5) | process |
 | DATA, channels 1..15 | drop (NOT_ESTABLISHED) | drop (NOT_ESTABLISHED), stray rule | receive-ready (peer's SETUP processed OK): process (section 5); otherwise, for a whole message or a first fragment, ACKREQ: answer NOT_OPEN; best effort: drop (NOT_OPEN) (a continuation: section 5.4) | process (section 5) |
 | DATA, a channel this side does not have | drop (NOT_ESTABLISHED) | drop, stray rule | ACKREQ: answer UNSUPPORTED; best effort: drop (NO_CHANNEL) | same as ESTABLISHED |
 | ACK | drop (NOT_ESTABLISHED) | drop (NOT_ESTABLISHED), stray rule | section 6.3; absent channel: drop (NO_CHANNEL) | same as ESTABLISHED |
+| SEALED | drop (NOT_ESTABLISHED) | drop (NOT_ESTABLISHED), stray rule | not keyed: drop (NO_KEYS); keyed: section 3.7 | same as ESTABLISHED |
 | transport down | - | CLOSED at once; nothing is reported (no session existed, section 8.7) | CLOSED at once (session lost, cause TRANSPORT_DOWN) | same |
 | local close | nothing (section 8.5) | CLOSED at once, nothing sent, nothing reported | CLOSE queued and returned next; the state reported is CLOSED (cause LOCAL_CLOSE; section 8.5) | same as ESTABLISHED |
-| setup_timeout | - | - | session lost (SETUP_TIMEOUT), then HELLO; stopped by a refused SETUP | not running |
+| setup_timeout | - | - | session lost (SETUP_TIMEOUT), then HELLO; stopped by a refused SETUP or SECURE message | not running |
 | transport up | HELLO | ignored | ignored | ignored |
+
+At a required side a plain DATA or ACK packet in ESTABLISHED or OPEN is first judged by the PLAIN rule of section 3.7 and is dropped (PLAIN) unless it belongs to the handshake; the DATA and ACK rows above then describe the packet that came inside a SEALED packet.
 
 ### 8.4 Versions
 
@@ -650,12 +713,13 @@ Channel 0 carries messages with no message header; the kind nibble is the opcode
 |---|---|---|---|---|
 | 0 | SETUP | MUST | TLV list, at most 64 bytes | below |
 | 1 | PING | MUST | 0..8 bytes, ignored | final ACK OK is the answer; longer than 8 bytes: MALFORMED. A non-OK final ACK maps by section 7.5; PING has no timer of its own |
-| 2 | CLOSE | MUST NOT | reason u8: 0 normal, 1 protocol error, 2 incompatible, others reserved but accepted | honoured (the first byte, if present, is the reason, otherwise 0): loses the session without retries; if the transport is still up, starts again at HELLO with a new nonce. The size limit of 64 bytes applies: a longer CLOSE is dropped (REFUSED_TOO_LARGE counter) |
-| 3..15 | reserved (names kept: ALIAS, SUBSCRIBE, UNSUBSCRIBE) | | | answer UNSUPPORTED |
+| 2 | CLOSE | MUST NOT | reason u8: 0 normal, 1 protocol error, 2 incompatible, others reserved but accepted | honoured (the first byte, if present, is the reason, otherwise 0; in a protected session it arrives sealed, section 3.7): loses the session without retries; if the transport is still up, starts again at HELLO with a new nonce. The size limit of 64 bytes applies: a longer CLOSE is dropped (REFUSED_TOO_LARGE counter) |
+| 3 | SECURE | MUST | suite u8, key_id u8, then the handshake message; 50 bytes in suite 1 (section 10.3) | a required side: section 10.3. An off side, and a build without security: answer UNSUPPORTED. A second SECURE message in a session, and one that the role or the state does not expect: UNSUPPORTED |
+| 4..15 | reserved (names kept: ALIAS, SUBSCRIBE, UNSUBSCRIBE) | | | answer UNSUPPORTED |
 
 The drop and answer rules of channel 0 (the ACKREQ column, no best-effort fragment, the limit of 64 bytes, the order of the checks) are section 5.4 steps 2 and 7 and the completion.
 
-SETUP and CLOSE have no completion callback, also when the session is lost with a SETUP in flight, and also when the 9th send of a SETUP is answered BUSY (section 6.6): the entry is freed, nothing is reported, and the session stays ESTABLISHED until setup_timeout (a BUSY is no refusal, section 8.6). A PING is an ordinary acknowledged message of channel 0: it is retransmitted by the timers of section 6.4, and because channel 0 has one acknowledged message in flight at a time, a ping while a SETUP or another PING is in flight returns WOULD_BLOCK.
+SETUP, SECURE and CLOSE have no completion callback, also when the session is lost with a SETUP or SECURE message in flight, and also when the 9th send of a SETUP or SECURE message is answered BUSY (section 6.6): the entry is freed, nothing is reported, and the session stays ESTABLISHED until setup_timeout (a BUSY is no refusal, section 8.6). A refused SECURE message is reported as section 8.6 says. A PING is an ordinary acknowledged message of channel 0: it is retransmitted by the timers of section 6.4, and because channel 0 has one acknowledged message in flight at a time, a ping while a SETUP or another PING is in flight returns WOULD_BLOCK.
 
 Local close: close(reason), default 0; it returns OK in every state.
 
@@ -667,7 +731,7 @@ Local close: close(reason), default 0; it returns OK in every state.
 - CLOSE stays best effort on purpose: it has no ACK and is not repeated, so a lost CLOSE is found by the peer through retries (RETRIES) or setup_timeout.
 - The receiver of a CLOSE restarts at HELLO and keeps offering a session at the 4000 ms rate until the transport goes down or its application stops the link: this is intended.
 
-SETUP is the first acknowledged message each side sends on channel 0 (seq 0 unless a BUSY resend moved it) and follows the ordinary sequence rules (section 5.2). After a SETUP was processed with OK or refused (section 8.6), another SETUP in the session is answered UNSUPPORTED and is not processed; that answer is no refusal in the sense of section 8.6: no event, and setup_timeout is not stopped by it. A SETUP that does not fit one packet is fragmented like any acknowledged message and uses the channel 0 slot (example X7); its only BUSY cause is the missing-slot rule of section 6.2. A SETUP answered BUSY is sent again by section 6.6; it was not processed, so a later SETUP is processed as the first one. The payload is a list of TLVs: type u8, length u8 (0..255), value.
+SETUP is the first acknowledged message each side sends on channel 0 (seq 0 unless a BUSY resend moved it) and follows the ordinary sequence rules (section 5.2). In a protected session the first acknowledged message of each side on channel 0 is its SECURE message (seq 0) and the SETUP follows it with seq 1 (again unless a BUSY resend moved it), sealed (section 3.7). After a SETUP was processed with OK or refused (section 8.6), another SETUP in the session is answered UNSUPPORTED and is not processed; that answer is no refusal in the sense of section 8.6: no event, and setup_timeout is not stopped by it. A SETUP that does not fit one packet is fragmented like any acknowledged message and uses the channel 0 slot (example X7); its only BUSY cause is the missing-slot rule of section 6.2. A SETUP answered BUSY is sent again by section 6.6; it was not processed, so a later SETUP is processed as the first one. The payload is a list of TLVs: type u8, length u8 (0..255), value.
 
 | Type | Name | Length | Value |
 |---|---|---|---|
@@ -677,17 +741,19 @@ SETUP is the first acknowledged message each side sends on channel 0 (seq 0 unle
 | 0x04 | ALIAS | | reserved; v1 does not define it, so it is skipped |
 | 0x05 | CHANNEL_CODEC | | reserved; skipped by v1 |
 | 0x06 | MESSAGE_WINDOW | | reserved; skipped by v1 |
-| 0x86 | SECURITY | | reserved, critical: answered UNSUPPORTED |
+| 0x86 | (no name) | | reserved, critical: answered UNSUPPORTED; not earmarked for any feature |
 
 The TLVs are scanned left to right at completion and the first failure decides. Types 0x01, 0x02 and 0x03 MUST each appear exactly once and in that relative order; other types may appear anywhere. For each TLV in turn: if fewer than 2 bytes remain, or its length runs past the end: answer MALFORMED; otherwise by type: a v1 type (0x01, 0x02, 0x03) with the wrong length, repeated or out of order: MALFORMED; any other type below 0x80 (0x04, 0x05 and 0x06 included): skipped; any other type 0x80 or above (0x86 included): answer UNSUPPORTED, and the session is then not opened (section 8.6). At the end, a missing v1 type: MALFORMED. CODECS may contain duplicates and reserved ids; they are harmless. The sender uses k = min(own n, peer n) when it has a digest for that k, otherwise k = own n; every table holds d(0) = 0 (section 9.3), so a peer n of 0 gives k = 0 with digest 0. A SETUP with one codec is 17 payload bytes and fits one 20-byte packet (3 header bytes); with two codecs it is 18 payload bytes and is fragmented in 20-byte packets (X7).
 
 ### 8.6 OPEN
 
-On ESTABLISHED a side queues its SETUP and starts setup_timeout. It becomes OPEN when its SETUP has final ACK OK and it has processed the peer's SETUP OK. Receiving and sending of application messages: section 5.4 step 3. If its SETUP is answered UNSUPPORTED, MALFORMED or TOO_LARGE, or it answered the peer's SETUP with one of these, the session stays ESTABLISHED and is never OPEN; the refusal stops setup_timeout, so there is no timeout; the application is told the status and decides (for example close(2)); the session is not closed by Link. A BUSY is no refusal (the refusals are exactly these three statuses): it follows section 6.6. A side that became ESTABLISHED and is not OPEN after setup_timeout (default 10000 ms, local), and whose SETUP was not refused, loses the session (cause SETUP_TIMEOUT) and starts again at HELLO with a new nonce. When the peer's SETUP is processed, the agreement of section 9 is computed (the codec result included) and the application is told of every difference, in this order: NAMES_DIFFER, then SCHEMAS_DIFFER, then NO_COMMON_CODEC, then OPEN if that same step makes the side OPEN.
+On ESTABLISHED a side that is not required queues its SETUP and starts setup_timeout. A required side starts setup_timeout and the handshake of section 10.3 and queues its SETUP when it is keyed (seq 1, sealed); a plain SETUP is never accepted at a required side (section 3.7). A side becomes OPEN when its SETUP has final ACK OK and it has processed the peer's SETUP OK. In a protected session both SETUPs travel sealed, so OPEN means that each side has opened a packet of the other: this is the key confirmation of section 10.3. Receiving and sending of application messages: section 5.4 step 3. If its SETUP is answered UNSUPPORTED, MALFORMED or TOO_LARGE, or it answered the peer's SETUP with one of these, the session stays ESTABLISHED and is never OPEN; the refusal stops setup_timeout, so there is no timeout; the application is told the status and decides (for example close(2)); the session is not closed by Link. A BUSY is no refusal (the refusals are exactly these three statuses for a SETUP, and the five statuses below for a SECURE message): it follows section 6.6.
+
+A refused handshake is handled the same way. A required side whose SECURE message is answered UNSUPPORTED, UNKNOWN_ID, MALFORMED, AUTH or TOO_LARGE, that answered the peer's SECURE message with one of these, or that does not start for the unit floor of section 10.3, sets secure_refused: the session stays ESTABLISHED and is never OPEN, the refusal stops setup_timeout, and the application is told SECURITY_REFUSED with the status (TOO_LARGE for the unit floor) instead of ESTABLISHED-not-OPEN; it decides (for example close(2)) and Link does not close the session. An off side that answers a SECURE message UNSUPPORTED changes nothing: its SETUP is not acknowledged by a required peer, and the session ends by setup_timeout or RETRIES; its application learns the cause from SECURITY_DIFFERS (section 8.2 step 3). A side that became ESTABLISHED and is not OPEN after setup_timeout (default 10000 ms, local), and whose SETUP and SECURE message were not refused, loses the session (cause SETUP_TIMEOUT) and starts again at HELLO with a new nonce. When the peer's SETUP is processed, the agreement of section 9 is computed (the codec result included) and the application is told of every difference, in this order: NAMES_DIFFER, then SCHEMAS_DIFFER, then NO_COMMON_CODEC, then OPEN if that same step makes the side OPEN.
 
 ### 8.7 Session lost
 
-Causes: RETRIES (retries exhausted), CLOSE_RECEIVED, PEER_RESTART (a HELLO with a changed nonce that echoes my nonce, section 8.2 step 2), SETUP_TIMEOUT, MTU (the unit became smaller than the packet size of a message that uses the old size, section 4.2), LOCAL_CLOSE (local close), TRANSPORT_DOWN (transport down). Then: every message in flight and every open call fails with "session lost" (calls: UNAVAILABLE); all sequence numbers, slots, pending ACKs and call tables are cleared; the application is told: first the completions of the messages and calls in flight, in no specified order, then SESSION_LOST with the cause (none for LOCAL_CLOSE). A best-effort publish in flight gets no completion, because it never reports one: only acknowledged publishes, pings and calls have completions. When the completions and SESSION_LOST are reported, the state has already changed (HELLO or CLOSED) and every table above is already cleared, before the first completion: a publish, call or ping made from such a callback is refused with NOT_OPEN, and reply() returns NOT_FOUND. SESSION_LOST is reported, and SESSIONS_LOST counted, only when a session existed (the state was ESTABLISHED or OPEN): leaving state HELLO for CLOSED (transport down, local close) reports nothing. If the transport is still up, state HELLO with a new nonce and peer_nonce unknown (section 8.2); on transport down and on local close, state CLOSED (section 8.5). This holds on every binding, also one without connection events.
+Causes: RETRIES (retries exhausted), CLOSE_RECEIVED, PEER_RESTART (a HELLO with a changed nonce that echoes my nonce, section 8.2 step 2), SETUP_TIMEOUT, MTU (the unit became smaller than the packet size of a message that uses the old size, section 4.2), SECURITY (the sender's counter was used up, section 3.7), LOCAL_CLOSE (local close), TRANSPORT_DOWN (transport down). Then: every message in flight and every open call fails with "session lost" (calls: UNAVAILABLE, a stream included); all sequence numbers, slots, pending ACKs, call tables and the stream state of every call are cleared; the handshake state, the cipher keys, the counters and the replay window of section 10 are cleared too, and the next session runs a new handshake with fresh ephemeral keys; the application is told: first the completions of the messages and calls in flight, in no specified order, then SESSION_LOST with the cause (none for LOCAL_CLOSE). A best-effort publish in flight gets no completion, because it never reports one: only acknowledged publishes, pings and calls have completions. When the completions and SESSION_LOST are reported, the state has already changed (HELLO or CLOSED) and every table above is already cleared, before the first completion: a publish, call or ping made from such a callback is refused with NOT_OPEN, and reply() returns NOT_FOUND. SESSION_LOST is reported, and SESSIONS_LOST counted, only when a session existed (the state was ESTABLISHED or OPEN): leaving state HELLO for CLOSED (transport down, local close) reports nothing. If the transport is still up, state HELLO with a new nonce and peer_nonce unknown (section 8.2); on transport down and on local close, state CLOSED (section 8.5). This holds on every binding, also one without connection events.
 
 Events the core reports to the application:
 
@@ -700,6 +766,10 @@ Events the core reports to the application:
 - CAN_SEND (no argument, section 6.7).
 - CALL_CANCELLED (argument: the call id) when a CANCEL arrives for a call being handled.
 - CALL_EXPIRED (argument: the call id) when its deadline passes (on a session loss the served calls are freed with no event of their own; SESSION_LOST tells the application).
+- REQUEST_END (argument: the call id) when the END of a request stream arrives for a call being handled (section 7). Only a build with streaming has it.
+- STREAM_FAILED (arguments: the call id and the status of section 7.5) when an RITEM or GRANT of a call being handled got a final status other than OK at this side as the sender; the entry stays and the application decides (section 7). Only a build with streaming has it.
+- SECURITY_REFUSED (argument: the status) when the handshake was refused (section 8.6). Only a build with security has it.
+- SECURITY_DIFFERS (no argument) once, at ESTABLISHED, when this side's SECURE bit and the peer's differ (section 8.2 step 3). Only a build with security has it.
 - The delivery of messages, requests, replies and call completions.
 
 ## 9. Payload, codec ids, names and schema
@@ -731,15 +801,192 @@ The SCHEMA digest of section 8.5 (the digest of this side's payload schemas) is 
 
 ## 10. Security
 
-Link has no confidentiality, no authentication and no replay protection. It relies on the transport: BLE LE Secure Connections pairing with an encrypted link and characteristics that require encryption; TLS for TCP and MQTT; DTLS for UDP. Nonces travel in clear. The CRC and the digests detect accidents and do NOT protect against an attacker: anyone can compute them.
+Link's own protection is optional at compile time and, in a build that has it, a local mode (section 10.2). A session that uses it is a protected session (section 1). Without it Link has no confidentiality, no authentication and no replay protection and relies on the transport (section 10.7). Sections 10.1 to 10.7 are normative; sections 10.8 to 10.10 are informative.
+
+**This design needs an independent review before a product relies on it.** It is built from published parts; what is Link's own is the way it combines them: the prologue, the SEALED packet, the replay window and the plain packets of the handshake.
+
+### 10.1 The protocol and its references
+
+| Item | Value | Reference |
+|---|---|---|
+| Framework | the Noise Protocol Framework, revision 34, referred to as "Noise" | noiseprotocol.org/noise.html (public domain) |
+| Protocol name, suite 1 | `Noise_NNpsk0_25519_ChaChaPoly_SHA256` (36 ASCII bytes) | Noise section 8 |
+| Pattern | `-> psk, e` then `<- e, ee`; both handshake payloads are empty | Noise sections 7 and 9 |
+| Key agreement | X25519 | RFC 7748; Noise section 12.1 |
+| AEAD | ChaCha20-Poly1305, nonce = 4 zero bytes, then n as 64 bits little-endian | RFC 8439; Noise section 12.3 |
+| Hash, key derivation | SHA-256; HMAC-SHA-256 inside Noise's HKDF | Noise sections 4.3 and 12.5 |
+| Pre-shared key | 32 bytes, chosen by key_id (section 10.4) | Noise section 9 |
+| Replay window | 64 counters | RFC 4303 section 3.4.3; RFC 6479 |
+
+Both handshake messages are 48 bytes (e 32, tag 16). The suite number of the SECURE message is 1.
+
+Link writes no cryptography. Every primitive (X25519, ChaCha20-Poly1305, SHA-256, HMAC-SHA-256, random bytes) comes from a maintained library through a crypto interface that the caller supplies: PSA Crypto or Mbed TLS on devices, the JCA on the JVM and Android. Link's own code is the Noise state machine (MixHash, MixKey, MixKeyAndHash, EncryptAndHash, DecryptAndHash, Split), written from the Noise specification and checked with the Noise test vectors (the Noise wiki format; the cacophony and snow files) before it is used.
+
+### 10.2 Modes and negotiation
+
+There are two local modes, off and required, set by local configuration only and never negotiated. There is no opportunistic mode. A build without security is an off side.
+
+- A required side never sends or accepts a plain SETUP, application message, PING or CLOSE (section 3.7). A plain session with it cannot open.
+- An off side answers SECURE UNSUPPORTED and drops SEALED: BAD_TYPE in a build without security, NO_KEYS otherwise.
+- HELLO capabilities bit 1 SECURE (section 3.4) is 1 when this side is required. It is a hint for diagnostics and decides nothing. At ESTABLISHED a side of a build with security compares its own bit with the peer's and, when they differ, reports SECURITY_DIFFERS once (section 8.2 step 3). The comparison is a hint because the HELLOs are not authenticated at that moment.
+- A required side needs a source of random bytes that suits cryptography (section 10.4); a build or a platform without one MUST refuse to enable security.
+
+### 10.3 The handshake
+
+The handshake is two SECURE messages on channel 0 (opcode 3, ACKREQ MUST, section 8.5):
+
+| Offset | Field | Width | Meaning |
+|---|---|---|---|
+| 0 | suite | u8 | 1 in this specification; others are reserved |
+| 1 | key_id | u8 | chosen by the initiator's application; names the pre-shared key (section 10.4); message 2 repeats it |
+| 2 | handshake message | 48 in suite 1 | Noise handshake message: e (32 bytes), then the tag (16 bytes) |
+
+A SECURE message has 50 payload bytes in suite 1, so its packet is 53 bytes, plain (section 3.7).
+
+**Roles.** The side whose my_nonce is numerically larger is the Noise initiator; the other side is the responder. The two nonces of a session are never equal (section 8.2 step 1). Each side knows the roles at ESTABLISHED.
+
+**Prologue**, 36 bytes, byte for byte the same at both sides. The two HELLO parts are copied from the HELLO of that side as it sent it (the peer's part from the HELLO that was frozen at ESTABLISHED), so a HELLO field altered on the way makes the handshake fail instead of being used.
+
+| Offset | Bytes | Content |
+|---|---|---|
+| 0 | 8 | the ASCII bytes `tpp.link` (`74 70 70 2E 6C 69 6E 6B`) |
+| 8 | 1 | suite |
+| 9 | 1 | key_id |
+| 10 | 4 | initiator: my_nonce, as on the wire (u32 little-endian) |
+| 14 | 1 | initiator: HELLO byte 1, versions |
+| 15 | 2 | initiator: HELLO bytes 10-11, max_packet |
+| 17 | 2 | initiator: HELLO bytes 12-13, max_message |
+| 19 | 1 | initiator: HELLO byte 14, frag_window |
+| 20 | 1 | initiator: HELLO byte 15, capabilities |
+| 21 | 2 | initiator: HELLO bytes 16-17, names_count |
+| 23 | 4 | responder: my_nonce |
+| 27 | 9 | responder: HELLO bytes 1 and 10 to 17, in the same order |
+
+**Steps** (Noise sections 5 and 9; what a receiver answers is in the flow below):
+
+| Step | Initiator | Responder |
+|---|---|---|
+| start | h = SHA-256 of the protocol name (36 bytes is more than 32, so the name is hashed, not padded); ck = h; MixHash(prologue) | the same |
+| message 1 | MixKeyAndHash(pre-shared key); generate e; send e.public; MixHash(e.public); MixKey(e.public); EncryptAndHash(empty) gives the 16-byte tag | MixKeyAndHash(pre-shared key); read re; MixHash(re); MixKey(re); DecryptAndHash(tag) |
+| message 2 | read re; MixHash(re); MixKey(re); MixKey(DH(e, re)); DecryptAndHash(tag) | generate e; send e.public; MixHash(e.public); MixKey(e.public); MixKey(DH(e, re)); EncryptAndHash(empty) gives the tag |
+| Split | k1, k2 = HKDF(ck, empty, 2); send with k1, receive with k2 | the same Split; send with k2, receive with k1 |
+
+Every counter starts at 0 after Split (section 3.7). In a SECURE message the Noise write is run once: a SECURE message that is sent again (retransmission or BUSY resend) is the same bytes.
+
+**Flow**, for a required side; it replaces "queue my SETUP" at ESTABLISHED (section 8.2 step 3). setup_timeout starts at ESTABLISHED as for any session and covers the handshake.
+
+1. Initiator: queue SECURE message 1, its first acknowledged message on channel 0 (seq 0).
+2. Responder, on message 1 at completion (d = 0; a payload above 64 bytes is TOO_LARGE already at admission, section 5.4 step 7), checks in this order: fewer than 2 bytes: MALFORMED; suite unknown: UNSUPPORTED; no key for key_id: UNKNOWN_ID; payload not 50 bytes: MALFORMED; the Noise read fails (wrong key, or an altered HELLO field or message): AUTH (status 8). Otherwise it answers OK, builds message 2 (once, seq 0 of its channel 0), Splits, and queues message 2 and then its SETUP (seq 1).
+3. Initiator, on message 2: the same checks, and suite and key_id must be those of message 1 (a different one is answered like an unknown one: UNSUPPORTED, UNKNOWN_ID). On OK it Splits and queues its SETUP (seq 1). Its SETUP waits for the final ACK of message 1 (window 1 per channel, section 6.1); the responder keeps the plain final ACK available for a repeat of message 1 (section 3.7).
+4. From Split on, each side seals everything but the handshake packets (section 3.7).
+
+A SECURE message that is not the one expected is answered UNSUPPORTED: a second SECURE message in a session (d = 0 after the handshake), a message 1 at the initiator, a message 2 at the responder or before message 1 was sent. A refusal of a SECURE message, given or received, is handled like a refused SETUP (section 8.6): the session stays ESTABLISHED and is never OPEN, setup_timeout stops, and the application is told SECURITY_REFUSED with the status and decides.
+
+**Unit floor.** A SEALED packet adds 21 bytes and the inner packet must still be at least 20, so a protected session needs a usable size of at least 41. A required side whose min(local usable size, peer max_packet) is below 41 at ESTABLISHED does not start: it sends no SECURE message, answers a SECURE message of the peer TOO_LARGE, and reports SECURITY_REFUSED with TOO_LARGE; the session stays ESTABLISHED. So a protected session never runs on the 20-byte BLE units of the default ATT_MTU; there BLE link encryption remains the choice (section 4.6). When a binding should report transport up for a required side is in section 4.6.
+
+**Key confirmation.** Message 2 proves to the initiator that the responder holds the key. The initiator is proven to the responder by its first SEALED packet, and a side becomes OPEN only after it has opened the peer's sealed SETUP and the peer has opened its own (section 8.6).
+
+### 10.4 Keys
+
+The application supplies the keys: a function from key_id (u8) to a 32-byte key. Link creates and stores none and never logs one. Link needs the platform's cryptographic random generator for the ephemeral keys; a build or a platform without one MUST refuse to enable security. Every handshake uses fresh ephemeral keys, so no nonce is reused after a restart and no counter has to survive one. Protection of the key at rest is the platform's job.
+
+How far a key should be shared is in section 10.5.
+
+### 10.5 What it gives and what it does not
+
+After the handshake a protected session gives:
+
+- confidentiality and integrity of every DATA and ACK packet: SETUP with its names and digests, messages, calls, items, PING and CLOSE;
+- proof that the peer holds the pre-shared key;
+- no replay inside a session (counter and replay window) and none from an older session (fresh ephemeral keys);
+- keys of past sessions that stay safe if the pre-shared key leaks later, against an attacker who only recorded them.
+
+It does not give:
+
+- availability: a forged HELLO that echoes the current nonce still resets a session (a restarted peer has no keys to prove itself), and anyone on the path can drop packets;
+- hiding of lengths, timing, packet counts, the nonces and key_id;
+- protection from a peer that holds the key: every holder can pose as either side, so one key per pair of devices SHOULD be used, and a key shared by a fleet lets one opened device pose as any other;
+- protection of the key at rest;
+- resistance to a quantum computer.
+
+### 10.6 Downgrade
+
+The mode is local, a required side opens nothing plain, and the HELLO fields are bound into the handshake. An attacker who clears the SECURE bit of a HELLO, or removes a SECURE message, can stop a session from opening; it cannot make a required side take a plain session.
+
+### 10.7 Sessions that are not protected
+
+Without protection Link has no confidentiality, no authentication and no replay protection. It relies on the transport: BLE LE Secure Connections pairing with an encrypted link and characteristics that require encryption (section 4.6); TLS for TCP and MQTT; DTLS for UDP. Nonces travel in clear. The CRC and the digests detect accidents and do NOT protect against an attacker: anyone can compute them.
 
 What a peer that can send packets can do without authentication: publish false readings; call any method; reset the session at will with a CLOSE, or with a HELLO that echoes the current nonce (a peer needs to know the current nonce to reset the session, and any peer on the path can read it; sections 8.2 and 8.7 limit the cost of a flood of HELLOs); hold every reassembly slot for the reassembly timeout by starting fragmented messages, and for longer by repeating a fragment of each one (section 6.2); fill the call table with requests; make the receiver compute a CRC and copy at most one packet per packet received.
 
-What it cannot do: make the core write outside its buffers (every length from the wire is checked before use: packet length against each header, varint length and range, total_len against max_message, offset + length against total_len, TLV length against the message); make it allocate; make it loop longer than the packet is long. Link's own reply to one received packet is bounded (section 5.3), so Link itself does not amplify. A REPLY is the application's answer, not Link's own reply, and may be larger than the REQUEST. Whole messages need no slot and channel 0 has its own (section 6.2), so they keep working while the pool is held.
+In a protected session a peer without the key can publish nothing, call nothing, send no CLOSE, and hold no slot or call entry, because its packets fail the PLAIN rule or the tag (section 3.7). It can still reset the session with a forged HELLO, drop or delay packets, and make the receiver pay for one CRC and one failed tag check per packet.
 
-A peer that cannot inject packets cannot cause a handler to run twice (section 7.6). A peer that can inject packets can make a session lose messages or replay copies within the stale-copy bound only.
+What it cannot do in either case: make the core write outside its buffers (every length from the wire is checked before use: packet length against each header, varint length and range, total_len against max_message, offset + length against total_len, TLV length against the message); make it allocate; make it loop longer than the packet is long. Link's own reply to one received packet is bounded (section 5.3), so Link itself does not amplify. A REPLY is the application's answer, not Link's own reply, and may be larger than the REQUEST. Whole messages need no slot and channel 0 has its own (section 6.2), so they keep working while the pool is held.
 
-Reserved for authenticated encryption: DATA and ACK flag bit 3, the SECURITY critical TLV (0x86), a per-packet counter and a tag trailer. No algorithm is chosen here; it will be a published AEAD with a published key agreement. At 20-byte packets, BLE link encryption remains the practical choice.
+A peer that cannot inject packets cannot cause a handler to run twice (section 7.6). A peer that can inject packets into a session that is not protected can make it lose messages or replay copies within the stale-copy bound only.
+
+### 10.8 Alternatives compared (informative)
+
+| Alternative | Why it was not chosen |
+|---|---|
+| TLS 1.3 with an external pre-shared key | SunJSSE (JDK 21, checked) and Android's Conscrypt offer no external-PSK TLS 1.3; the handshake is several hundred bytes; the record overhead is 22 bytes; it needs tens of KB of code and KB of buffers on a device; and it would run as a tunnel over Link's messages, leaving HELLO, ACKs and sequence numbers outside it |
+| DTLS 1.3 | not in Mbed TLS (4.1.1, checked); the same gap on the JVM |
+| EDHOC (RFC 9528, traces in RFC 9529) | small messages and official traces, but it needs CBOR and COSE, its PSK method is still a draft, and no maintained JVM library exists |
+| Noise KK (known static keys; two messages of 48 bytes as well) | fits the same frame; not specified now, and the suite byte leaves room for it (section 11) |
+| Noise XX and XXpsk3 | the second message is 96 bytes, above the 64 bytes of channel 0 |
+| Flag bit 3 on DATA and ACK, with the header as associated data | leaves channel, kind and seq in clear and departs from Noise's rule for transport messages |
+| An implicit counter on bindings that are RELIABLE | saves 4 bytes of 244 and costs a second wire format, a second set of vectors and a session that dies when two counters drift |
+
+### 10.9 Cost (informative; estimates, not measured)
+
+- On the wire: 21 bytes a packet; the handshake is 2 messages of 53 bytes plus their ACKs.
+- Work: two X25519 operations per side per session.
+- Code: Link's own code about 2 to 3 KB on Cortex-M4 at -Os, plus the library's X25519, ChaCha20-Poly1305, SHA-256 and HMAC (roughly 8 to 14 KB of Mbed TLS when not linked already; the ChaCha20-Poly1305 option of ESP-IDF's Mbed TLS is off by default).
+- State: about 230 bytes more per link (two keys, counters, the replay window, and for the handshake the hash, the chaining key and the ephemeral key). The library's stack use during X25519 is outside the 256 bytes of the core.
+- A build without the feature pays nothing.
+
+### 10.10 Worked layout of the handshake (informative)
+
+The layout follows X3 (section 16): A is the phone, B is the device, both required, both RELIABLE, no streaming, so capabilities = `03` (bit 0 RELIABLE, bit 1 SECURE). B has the larger nonce (0xA1B2C3D4 against 0x11223344), so B is the initiator. Values that need X25519 or ChaCha20-Poly1305 are in vectors/security.linkvec; none is written here.
+
+| Input | Value |
+|---|---|
+| pre-shared key | `00 01 02 ... 1F` (32 bytes) |
+| key_id, suite | 1, 1 |
+| initiator, responder | B, A |
+| ephemeral key pairs, e of each side | in vectors/security.linkvec |
+
+The four HELLOs are those of X3 with byte 15 = `03`:
+
+1. A to B: `00 11 44 33 22 11 00 00 00 00 F4 00 00 04 08 03 03 00`
+2. B to A: `00 11 D4 C3 B2 A1 44 33 22 11 F4 00 00 01 04 03 03 00`
+3. A to B: `01 11 44 33 22 11 D4 C3 B2 A1 F4 00 00 04 08 03 03 00`
+4. B to A: `01 11 D4 C3 B2 A1 44 33 22 11 F4 00 00 01 04 03 03 00`
+
+Prologue (36 bytes; initiator B first, then responder A):
+
+`74 70 70 2E 6C 69 6E 6B 01 01 | D4 C3 B2 A1 11 F4 00 00 01 04 03 03 00 | 44 33 22 11 11 F4 00 00 04 08 03 03 00`
+
+Values that need no X25519 or ChaCha20-Poly1305:
+
+| Item | Value |
+|---|---|
+| h after the start (SHA-256 of the protocol name) | `F0B890826FB8E6584AF6948D227169C381C9ED6A4C1C90DF4B9FF454FA947F7B` |
+| h after MixHash(prologue) | `2AA6B7A2C15B43942859F591D077668D96558FAC1D25036770DC00D58C954DFA` |
+
+Everything after this point (ck and the keys, e, the tags, the ciphertexts) is in vectors/security.linkvec.
+
+| Step | Direction | Packet | Bytes |
+|---|---|---|---|
+| 5 | B to A | SECURE message 1, plain: control `12`, channel 0 kind 3 `03`, seq `00`, suite `01`, key_id `01`, e of B (32), tag (16) | 53 |
+| 6 | A to B | final ACK, plain: `20 00 00`. A is keyed. With a wrong key A answers `20 08 00` (status 8, AUTH) and no message 2 follows | 3 |
+| 7 | A to B | SECURE message 2, plain: `12 03 00 01 01`, e of A (32), tag (16) | 53 |
+| 8 | B to A | final ACK, plain: `20 00 00`. B is keyed | 3 |
+| 9 | B to A | SETUP, sealed: `30 00 00 00 00`, then the ciphertext of `12 00 01 01 06 03 00 7F BE BB 14 02 04 E5 AF A9 BC 03 01 01` (20 bytes; the SETUP of X3 with seq 1), then the tag (16) | 41 |
+| 10 | A to B | SETUP, sealed, the same shape with the key of A to B; counter `00 00 00 00` | 41 |
+| 11 | each way | final ACK for the SETUP, sealed: `30 01 00 00 00`, the ciphertext of `20 00 01` (3 bytes), the tag (16) | 24 |
+
+The SETUP packet of step 9 has the smallest size of a SEALED packet that carries a one-codec SETUP: 41 bytes, the unit floor of section 10.3. Each sender's counters are its own: steps 9 and 10 are each side's first sealed packet, and the ACKs of step 11 are the second. When the SETUPs cross in the other order, each side's counters follow its own sending order, not the table.
 
 ## 11. Room for later work (nothing here is built in v1; informative)
 
@@ -747,16 +994,16 @@ None of these needs a new packet format. A v1 peer that meets one answers as sho
 
 | Feature | Where it fits | What a v1 peer does |
 |---|---|---|
-| Session aliases (short ids announced at session start) | ids 1..31 (one byte) and 12288..16383; ALIAS TLV 0x04 or a control opcode 3..15 | skips the TLV; answers UNKNOWN_ID to an alias id, so the sender falls back to static ids |
+| Session aliases (short ids announced at session start) | ids 1..31 (one byte) and 12288..16383; ALIAS TLV 0x04 or a control opcode 4..15 | skips the TLV; answers UNKNOWN_ID to an alias id, so the sender falls back to static ids |
 | Codec per channel | CHANNEL_CODEC TLV 0x05 over the codec of section 9.2 | skips the TLV; the session codec applies |
-| Bound publish (channel tied to one alias, no id byte: 3 header bytes, 17 payload bytes in 20) | a reserved kind (6..15) | answers UNSUPPORTED |
+| Bound publish (channel tied to one alias, no id byte: 3 header bytes, 17 payload bytes in 20) | a reserved kind (9..15) | answers UNSUPPORTED |
 | Sensor data model | topics and aliases above; the header is 4 bytes, so a short reading fits 20 bytes | not applicable |
 | Larger message window | MESSAGE_WINDOW TLV 0x06 (v1 window is 1) | skips the TLV; window stays 1 |
-| Streaming calls | kinds 4 ITEM and 5 END with header call_id | answers UNSUPPORTED |
-| Subscribe, unsubscribe | control opcodes 3..15 | answers UNSUPPORTED |
+| Subscribe, unsubscribe | control opcodes 4..15 | answers UNSUPPORTED |
 | MQTT, CAN FD, TCP | transport bindings only (section 4.5) | not applicable |
-| Firmware update | a large acknowledged transfer on a low-priority channel; later a resume opcode (offsets already allow it) | ordinary acknowledged messages |
-| Authenticated encryption | flag bit 3, SECURITY TLV 0x86, counter and tag trailer (section 10) | answers UNSUPPORTED to the critical TLV; session not OPEN |
+| Firmware update | a large acknowledged transfer on a low-priority channel, or chunks as the items of a client-stream call (section 7) that a new call resumes at the stored offset; Link knows nothing update-specific | ordinary acknowledged messages; a peer without streaming answers the stream kinds UNSUPPORTED |
+| Another security suite (for example Noise KK with known static keys: two messages of 48 bytes fit the same frame) | the suite byte of the SECURE message (section 10.3) | answers UNSUPPORTED (unknown suite); the session is not OPEN |
+| A feature that needs a flag or a critical TLV | DATA and ACK flag bit 3 (free), SETUP TLV 0x86 (reserved, critical) | RESERVED_FLAG; UNSUPPORTED and the session is not OPEN |
 | A new packet format | the 2-bit format field (section 3.1) | drops it (BAD_FORMAT) |
 | Other runtimes (Rust, Swift, Go, Dart) | this text and the test vectors are language-neutral; the C core has a stable ABI | not applicable |
 
@@ -803,6 +1050,10 @@ Every size has a compile-time maximum. Three limits are kept apart:
 | CODECS entries | 8 | 8 |
 | name table entries | 0 | 12256 |
 | frag_window | 8 | 255 |
+| stream_window (HELLO capabilities bits 7-4) | 4 with streaming, 0 without | 15 |
+| usable size of a protected session | at least 41 (20 + the 21 of a SEALED packet) | section 4.2 |
+| pre-shared key, key_id | 32 bytes, 0..255 | fixed in v1 |
+| replay window (counters) | 64 | fixed in v1 |
 | best-effort stale window (BE_STALE_WINDOW) | 16 | fixed in v1 |
 | call deadline | | 2097151 ms |
 
@@ -821,6 +1072,14 @@ All memory is given by the caller at init; nothing grows at run time.
 | Whole C core | <= 8 KB, no .data |
 | Stack below any entry point | <= 256 bytes, no recursion |
 
+These budgets are for a build without streaming and security. The two features add, as estimates that are not measured:
+
+| Feature | Code | Notes |
+|---|---|---|
+| Streaming | about 1.2 to 1.8 KB on Cortex-M4 at -Os; 0 without it | no new buffer; state below |
+| Security, Link's own code | about 2 to 3 KB; 0 without it | state: about 230 bytes more per link |
+| Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the 256 bytes of the core |
+
 **State budget (informative), computed from the layout of the C core's state for a 32-bit target (armv7m, clang record layout; not a built binary); the C core holds itself to it with a compile-time check of the state size for a 32-bit target.** The layout holds the fields of this design (a core may lay them out differently but MUST stay inside the budget). Timers are stored as u32 milliseconds (wrapping; every timer of this specification is below 2^31 ms), although the API passes u64 now_ms. A stored time (for example the time the last HELLO was taken) that is 2^31 ms or more in the past must be treated as long past, not as in the future. When 2^31 ms or more pass between two entry points, every running timer counts as due. Sizes are for a 32-bit target with 4-byte pointers; a part is padded at its end to a multiple of 4. The session is 76 bytes because it keeps the last now (u64), since the next-deadline query takes no time argument, and it also holds the can-send flag, the time the last frame was taken and 16-bit codec ids; the reassembly slot is 16 bytes because it keeps the message id.
 
 | Part | Bytes each (32-bit) | Count with the defaults | Bytes |
@@ -837,6 +1096,8 @@ All memory is given by the caller at init; nothing grows at run time.
 | Counters (35 x u32) | 140 | 1 | 140 |
 | Sum with counters | | | 632 |
 
+These are the figures of a build without streaming and security.
+
 state = fixed + channels x C + (rx_slots + 1) x R + (tx_slots + 1) x T + max_calls x (I + S) [+ counters], with fixed = 76 + 64 + 8 = 148.
 
 The budgets are fixed numbers (the last two columns of the table below).
@@ -846,7 +1107,16 @@ The budgets are fixed numbers (the last two columns of the table below).
 | Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 492 | 632 | 512 | 652 |
 | Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 340 | 480 | 352 | 492 |
 
-RAM per connection = state budget + reassembly slots x max_message + transmit slots x max_message + 64 (channel 0 receive) + 64 (channel 0 transmit). Defaults (2 + 2 slots of 1024): 512 + 2048 + 2048 + 128 = 4736 bytes, or 4876 with counters (652 + 4224). A small device with 1 + 1 slots of 256: 352 + 256 + 256 + 128 = 992 bytes, under 1 KB, or 1132 with counters (492 + 640). A runtime MAY be built without counters (they are local); a conformance run needs them. A stream binding (boundaries false) adds its frame buffer of Fmax bytes (section 4.4), which these sums do not include.
+**With streaming (estimates, not measured).** Each issued call and each served call keeps 8 more bytes (sent, limit, received, consumed, granted, flags, padding): I is 28 and S is 16, so max_calls x (I + S) uses 44 bytes a call pair. Nothing else grows, and no buffer is added. The defaults (4 + 4 calls) add 64 bytes, the small device 32.
+
+| Case, with streaming | Sum without counters | Sum with counters | Budget without counters | Budget with counters |
+|---|---|---|---|---|
+| Defaults (4 channels, 2 + 1 and 2 + 1 slots, 4 + 4 calls) | 556 | 696 | 576 | 716 |
+| Small device (2 channels, 1 + 1 and 1 + 1 slots, 2 + 2 calls) | 372 | 512 | 384 | 524 |
+
+**With security (estimate, not measured).** About 230 bytes more per link: two 32-byte keys, the two counters, the replay window (the highest counter and a 64-bit map), and for the handshake the hash, the chaining key and the ephemeral key of 32 bytes each, and a few flags. A build with security also keeps 4 more counters (39 x u32 = 156 bytes, 16 more). Both are added to a figure above for a build that has the feature.
+
+RAM per connection = state budget + reassembly slots x max_message + transmit slots x max_message + 64 (channel 0 receive) + 64 (channel 0 transmit). Defaults (2 + 2 slots of 1024): 512 + 2048 + 2048 + 128 = 4736 bytes, or 4876 with counters (652 + 4224). A small device with 1 + 1 slots of 256: 352 + 256 + 256 + 128 = 992 bytes, under 1 KB, or 1132 with counters (492 + 640). A runtime MAY be built without counters (they are local); a conformance run needs them. A stream binding (boundaries false) adds its frame buffer of Fmax bytes (section 4.4), which these sums do not include. The sums use the state budget of a build without streaming and security; a build with a feature uses the figures above.
 
 ## 14. State machines
 
@@ -858,7 +1128,7 @@ The tables are the complete definition. The diagrams show the main paths only: e
   <img src="assets/session.svg" alt="A session opens in three steps; a lost session goes back to HELLO, and a lost transport or a close goes back to CLOSED." width="900">
 </p>
 
-The diagram shows how a session opens and how it ends; what each HELLO and SETUP does inside a state is in the table.
+The diagram shows how a session opens and how it ends; what each HELLO and SETUP does inside a state is in the table. It shows a session that is not protected: on a required side the handshake of section 10.3 runs between ESTABLISHED and OPEN, and the rows below give it.
 
 | From | Event | To | Action |
 |---|---|---|---|
@@ -867,17 +1137,19 @@ The diagram shows how a session opens and how it ends; what each HELLO and SETUP
 | HELLO | valid HELLO of another nonce than the recorded one | HELLO | overwrite peer_nonce (step 3) |
 | HELLO | HELLO with my own nonce | HELLO | drop (BAD_HELLO), replace the nonce, send nothing (step 1) |
 | HELLO | incompatible HELLO | HELLO | record the nonce as incompatible, tell the application, one reply per nonce (step 3) |
-| HELLO | valid HELLO that echoes my nonce | ESTABLISHED | freeze sizes, queue SETUP, start setup_timeout, send one HELLO with E = 1 (step 3) |
+| HELLO | valid HELLO that echoes my nonce | ESTABLISHED | freeze sizes, start setup_timeout, send one HELLO with E = 1, queue SETUP; a required side starts the handshake instead (step 3, section 10.3) |
+| ESTABLISHED, required, not keyed | the handshake gives this side its keys (Split) | ESTABLISHED, keyed | queue SETUP with seq 1, sealed (section 10.3) |
 | ESTABLISHED | my SETUP acked OK and the peer's SETUP processed | OPEN | section 8.6 |
 | ESTABLISHED, OPEN | HELLO of another nonce that does not echo mine | same | keep the session, send a HELLO subject to the HELLO rate (step 2(b)) |
 | ESTABLISHED, OPEN | HELLO with my own nonce | same | drop (BAD_HELLO), nothing sent (step 1) |
 | ESTABLISHED | SETUP refused | ESTABLISHED | stop setup_timeout, tell the application, it decides (section 8.6) |
-| ESTABLISHED, OPEN | session lost, transport up | HELLO | section 8.7, new nonce |
+| ESTABLISHED, required | SECURE message refused (given or received), or the unit floor of 41 fails | ESTABLISHED | stop setup_timeout, SECURITY_REFUSED with the status; never OPEN (sections 8.6 and 10.3) |
+| ESTABLISHED, OPEN | session lost, transport up | HELLO | section 8.7, new nonce; keys and replay window cleared |
 | HELLO | transport down, or local close | CLOSED | at once; nothing sent or reported (sections 8.5 and 8.7) |
 | ESTABLISHED, OPEN | transport down | CLOSED | at once, session lost (TRANSPORT_DOWN) |
 | ESTABLISHED, OPEN | local close | CLOSED | the CLOSE is queued and is the next packet returned (section 8.5) |
 
-Session lost is caused by RETRIES, CLOSE_RECEIVED, SETUP_TIMEOUT, MTU, or PEER_RESTART, a peer restart proven by an echo of my nonce (section 8.2 step 2, case (a)); LOCAL_CLOSE and TRANSPORT_DOWN are also session losses, but end in CLOSED. The packet-by-state table is section 8.3; HELLO transitions are section 8.2. In every table of this section an event whose cell says only drop, ignore, none or n/a is not a transition.
+Session lost is caused by RETRIES, CLOSE_RECEIVED, SETUP_TIMEOUT, MTU, SECURITY (a counter used up, section 3.7), or PEER_RESTART, a peer restart proven by an echo of my nonce (section 8.2 step 2, case (a)); LOCAL_CLOSE and TRANSPORT_DOWN are also session losses, but end in CLOSED. The packet-by-state table is section 8.3; HELLO transitions are section 8.2. In every table of this section an event whose cell says only drop, ignore, none or n/a is not a transition.
 
 ### 14.2 Sender of one acknowledged message (per channel)
 
@@ -1431,12 +1703,22 @@ The call took 12 packets and 57 bytes: 27 from A to B and 30 from B to A. Each i
 | 3. Transports; what Link turns on; framing and resync | 4 (4.2 table, 4.4 COBS, 4.6 BLE) |
 | 4. Fragments and reassembly at 20 bytes; loss, duplicates, reorder, peer stops, too large | 5.2, 6.1, 6.2, 6.8, 16 (X4, X6, X7) |
 | 5. Reliability per message; window, timeouts, retries, backpressure; sensor readings not behind a transfer | 5.5, 6.1 to 6.7, 14.2, 16 (X6) |
-| 6. Messages and calls; correlation id, deadline, cancel, status; topics from resource names; streaming reserved | 7, 5.4, 14.4, 14.5 |
+| 6. Messages and calls; correlation id, deadline, cancel, status; topics from resource names; streaming calls | 7, 5.4, 14.4, 14.5 |
 | 7. Payload, codec id, schema id; how schema differences are found | 9, 8.5 |
 | 8. Starting: handshake, sizes, codecs; old and new peers | 8, 9.3, 14.1, 15, 16 (X3, X7) |
-| 9. Security | 10, 4.3 |
+| 9. Security | 10, 3.7, 4.3, 8.5, 8.6 |
 | 10. The existing stream frame | 12 (informative) |
 | 11. Limits: packet, message, payload; nothing grows | 13, 5.1, 5.5, 6.2 |
 | 12. Room for the next job | 11 (informative), 8.5, 8.4, 3.1 |
 | State machines as diagrams | 14 |
 | Worked example of a reading and of a command with its reply | 16 (X1, X2) |
+
+**Bytes that streaming and security change.** These are all the bytes of this specification that mean something other than in a build without the two features. Nothing else changes: no existing field moves and no existing value changes meaning. A session that uses neither feature sends and accepts exactly the bytes of a build that has neither, and every existing test vector file stays byte-identical.
+
+1. HELLO byte 15 (capabilities): bit 1 SECURE and bits 7-4 stream_window are defined (they were reserved: sent as 0 and ignored). A side with neither feature still sends `00` or `01` (section 3.4).
+2. Packet type 3 is SEALED (it was reserved and dropped as BAD_TYPE). A build without security still drops it as BAD_TYPE (section 3.7).
+3. DATA kinds 4 ITEM and 5 END are defined on channels 1..15, and 6 RITEM, 7 GRANT and 8 RGRANT are new (they were reserved); 9..15 stay reserved. A build without streaming answers 4..8 UNSUPPORTED, as before (section 7.1).
+4. Channel 0 opcode 3 is SECURE (it was reserved). A build without security answers it UNSUPPORTED, as before (section 8.5).
+5. The final ACK status 8 is AUTH (it was reserved); 9..15 stay reserved (section 3.3).
+6. In a protected session only: the SETUP of each side has seq 1, not 0 (seq 0 is its SECURE message), and every DATA and ACK packet but those of the handshake travels inside a SEALED packet (sections 3.7 and 8.5).
+7. DATA and ACK flag bit 3 and SETUP TLV 0x86 are no longer earmarked for security: bit 3 is plainly reserved (RESERVED_FLAG) and 0x86 stays a reserved critical type that v1 answers UNSUPPORTED (sections 3.2 and 8.5).
