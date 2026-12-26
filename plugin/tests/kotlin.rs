@@ -1,5 +1,6 @@
 //! The kotlin target next to the others: the same digests as the c target, the same link.lock, no file without the target,
-//! and every Kotlin golden file is listed in the Bazel package that compiles it (runtime-kotlin/gen, when it is checked out).
+//! and every Kotlin golden file is listed in the Bazel package that compiles it (runtime-kotlin//link/tests/generated, when it is checked out;
+//! LINK_RUNTIME_KOTLIN names the checkout, else ../../runtime-kotlin).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -134,9 +135,14 @@ fn no_kotlin_file_without_the_target() {
 
 #[test]
 fn every_kotlin_golden_file_is_listed_in_the_bazel_package() {
-    let build = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../runtime-kotlin/gen/BUILD.bazel");
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../runtime-kotlin");
+    let root = PathBuf::from(env::var("LINK_RUNTIME_KOTLIN").unwrap_or(beside.into()));
+    let build = root.join("link/tests/generated/BUILD.bazel");
     let Ok(text) = fs::read_to_string(&build) else {
-        eprintln!("kotlin golden list SKIPPED: {} is not checked out", build.display());
+        eprintln!(
+            "kotlin golden list SKIPPED: {} is not checked out; set LINK_RUNTIME_KOTLIN to the runtime-kotlin checkout",
+            build.display()
+        );
         return;
     };
     for case in kotlin_cases() {

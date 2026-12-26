@@ -1,4 +1,4 @@
-"""Bazel package of the generator: its Kotlin golden files, for the tests of another module (runtime-kotlin//gen).
+"""Bazel package of the generator: its Kotlin golden files, for the tests of another module (runtime-kotlin//link/tests/generated).
 
 The plugin itself is built with cargo (README.md); only its Kotlin output is exported here.
 """
