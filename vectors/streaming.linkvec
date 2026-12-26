@@ -333,6 +333,359 @@ macro estab_sadb37633f
   state ESTABLISHED
 end
 
+macro hello_sa66bd0885
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+end
+
+macro hello_sb6316ad63_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+end
+
+macro hello_sa1900df7d
+  up 11223344
+  tx 00114433221100000000F400000408110300
+  state HELLO
+end
+
+macro hello_sb451c0446_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104110300
+  state HELLO
+end
+
+macro hello_sadb37633f
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+end
+
+macro hello_sb872bb804_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104210300
+  state HELLO
+end
+
+macro hello_sa2c0af53e
+  up 11223344
+  tx 00114433221100000000F400000408310300
+  state HELLO
+end
+
+macro hello_sb70162e05_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104310300
+  state HELLO
+end
+
+macro hello_sa84291dfa
+  up 11223344
+  tx 00114433221100000000F400000408410300
+  state HELLO
+end
+
+macro hello_sbd835c6c1_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104410300
+  state HELLO
+end
+
+macro hello_sa461ea1b8
+  up 11223344
+  tx 00114433221100000000F400000408710300
+  state HELLO
+end
+
+macro hello_sb1a027a83_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104710300
+  state HELLO
+end
+
+macro hello_sa3a15e070
+  up 11223344
+  tx 00114433221100000000F400000408810300
+  state HELLO
+end
+
+macro hello_sb66093b4b_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104810300
+  state HELLO
+end
+
+macro hello_saa8a2b038
+  up 11223344
+  tx 00114433221100000000F400000408F10300
+  state HELLO
+end
+
+macro hello_sbe08648cb_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104F10300
+  state HELLO
+end
+
+macro estab_sa713eabb4
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sac982ccd1
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104110300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sa638b045a
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104310300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104310300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_safe5c3ce3
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104410300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104410300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_saece9930d
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104710300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104710300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sab48a835b
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104810300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104810300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sa63c98336
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104F10300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104F10300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro open_sa638b045a
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104310300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104310300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_safe5c3ce3
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104410300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104410300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sa63c98336
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104F10300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104F10300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sa66bd0885
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104210300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sb6316ad63_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sa713eabb4
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sb2d22708f_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408010300
+  tx 0011D4C3B2A144332211F400000104210300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408010300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_saccb4c00e
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104010300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sbc91f65e8_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408010300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408010300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro estab_sb6316ad63_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104010300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104010300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
 case x8_caller
   ref X8, 7.7: server stream, A W=2, B W=1: A as the link under test
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
@@ -11025,6 +11378,745 @@ case adm_grant_not_open
   count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
   count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w0_a
+  ref 3.4: own stream_window 0: byte 15 of the HELLO is 01
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_sa66bd0885
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w0_b
+  ref 3.4: own stream_window 0: byte 15 of the HELLO is 01
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run hello_sb6316ad63_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w1_a
+  ref 3.4: own stream_window 1: byte 15 of the HELLO is 11
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run hello_sa1900df7d
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w1_b
+  ref 3.4: own stream_window 1: byte 15 of the HELLO is 11
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run hello_sb451c0446_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w2_a
+  ref 3.4: own stream_window 2: byte 15 of the HELLO is 21
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run hello_sadb37633f
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w2_b
+  ref 3.4: own stream_window 2: byte 15 of the HELLO is 21
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run hello_sb872bb804_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w3_a
+  ref 3.4: own stream_window 3: byte 15 of the HELLO is 31
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=3
+  run hello_sa2c0af53e
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w3_b
+  ref 3.4: own stream_window 3: byte 15 of the HELLO is 31
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=3
+  run hello_sb70162e05_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w4_a
+  ref 3.4: own stream_window 4: byte 15 of the HELLO is 41
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=4
+  run hello_sa84291dfa
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w4_b
+  ref 3.4: own stream_window 4: byte 15 of the HELLO is 41
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=4
+  run hello_sbd835c6c1_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w7_a
+  ref 3.4: own stream_window 7: byte 15 of the HELLO is 71
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=7
+  run hello_sa461ea1b8
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w7_b
+  ref 3.4: own stream_window 7: byte 15 of the HELLO is 71
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=7
+  run hello_sb1a027a83_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w8_a
+  ref 3.4: own stream_window 8: byte 15 of the HELLO is 81
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=8
+  run hello_sa3a15e070
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w8_b
+  ref 3.4: own stream_window 8: byte 15 of the HELLO is 81
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=8
+  run hello_sb66093b4b_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w15_a
+  ref 3.4: own stream_window 15: byte 15 of the HELLO is F1
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=15
+  run hello_saa8a2b038
+  tx -
+  count PACKETS_IN=0 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_byte15_w15_b
+  ref 3.4: own stream_window 15: byte 15 of the HELLO is F1
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=15
+  run hello_sbe08648cb_second
+  tx -
+  count PACKETS_IN=1 PACKETS_OUT=1 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w0
+  ref 3.4: the peer's stream_window 0 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sa713eabb4
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w1
+  ref 3.4: the peer's stream_window 1 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sac982ccd1
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w2
+  ref 3.4: the peer's stream_window 2 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sadb37633f
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w3
+  ref 3.4: the peer's stream_window 3 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sa638b045a
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w4
+  ref 3.4: the peer's stream_window 4 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_safe5c3ce3
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w7
+  ref 3.4: the peer's stream_window 7 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_saece9930d
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w8
+  ref 3.4: the peer's stream_window 8 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sab48a835b
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case hello_peer_w15
+  ref 3.4: the peer's stream_window 15 is taken from its HELLO; ESTABLISHED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sa63c98336
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case limit_starts_at_peer_w1
+  ref 7.7: the peer's W is 1: 1 items go, the next is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sac982ccd1
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=63 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case limit_starts_at_peer_w2
+  ref 7.7: the peer's W is 2: 2 items go, the next is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=01 -> OK
+  tx 123402010001
+  rx 203002
+  item call=1 payload=63 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case limit_starts_at_peer_w3
+  ref 7.7: the peer's W is 3: 3 items go, the next is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sa638b045a
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=01 -> OK
+  tx 123402010001
+  rx 203002
+  item call=1 payload=02 -> OK
+  tx 123403010002
+  rx 203003
+  item call=1 payload=63 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case limit_starts_at_peer_w4
+  ref 7.7: the peer's W is 4: 4 items go, the next is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_safe5c3ce3
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=01 -> OK
+  tx 123402010001
+  rx 203002
+  item call=1 payload=02 -> OK
+  tx 123403010002
+  rx 203003
+  item call=1 payload=03 -> OK
+  tx 123404010003
+  rx 203004
+  item call=1 payload=63 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case limit_starts_at_peer_w15
+  ref 7.7: the peer's W is 15: 15 items go, the next is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sa63c98336
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=01 -> OK
+  tx 123402010001
+  rx 203002
+  item call=1 payload=02 -> OK
+  tx 123403010002
+  rx 203003
+  item call=1 payload=03 -> OK
+  tx 123404010003
+  rx 203004
+  item call=1 payload=04 -> OK
+  tx 123405010004
+  rx 203005
+  item call=1 payload=05 -> OK
+  tx 123406010005
+  rx 203006
+  item call=1 payload=06 -> OK
+  tx 123407010006
+  rx 203007
+  item call=1 payload=07 -> OK
+  tx 123408010007
+  rx 203008
+  item call=1 payload=08 -> OK
+  tx 123409010008
+  rx 203009
+  item call=1 payload=09 -> OK
+  tx 12340A010009
+  rx 20300A
+  item call=1 payload=0A -> OK
+  tx 12340B01000A
+  rx 20300B
+  item call=1 payload=0B -> OK
+  tx 12340C01000B
+  rx 20300C
+  item call=1 payload=0C -> OK
+  tx 12340D01000C
+  rx 20300D
+  item call=1 payload=0D -> OK
+  tx 12340E01000D
+  rx 20300E
+  item call=1 payload=0E -> OK
+  tx 12340F01000E
+  rx 20300F
+  item call=1 payload=63 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=20 PACKETS_OUT=20 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case hello_peer_reserved_bits
+  ref 3.4: reserved bits 3-2 of byte 15 are ignored: HELLO with 2D is W = 2
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sadb37633f
+  state ESTABLISHED
+  count PACKETS_IN=2 PACKETS_OUT=3 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_caller_w0_peer_w2
+  ref 6.7, 7.7: own W 0, peer W 2: ITEM and END are UNSUPPORTED, call 9 is NOT_FOUND first
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> UNSUPPORTED
+  end call=1 -> UNSUPPORTED
+  item call=9 payload=01 -> NOT_FOUND
+  tx -
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_callee_w0_peer_w2
+  ref 6.7, 7.7: own W 0, peer W 2: RITEM is UNSUPPORTED, call 9 is NOT_FOUND first
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> UNSUPPORTED
+  ritem call=9 payload=01 -> NOT_FOUND
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_caller_w2_peer_w0
+  ref 6.7, 7.7: own W 2, peer W 0: ITEM and END are UNSUPPORTED, call 9 is NOT_FOUND first
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sa713eabb4
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> UNSUPPORTED
+  end call=1 -> UNSUPPORTED
+  item call=9 payload=01 -> NOT_FOUND
+  tx -
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_callee_w2_peer_w0
+  ref 6.7, 7.7: own W 2, peer W 0: RITEM is UNSUPPORTED, call 9 is NOT_FOUND first
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb2d22708f_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> UNSUPPORTED
+  ritem call=9 payload=01 -> NOT_FOUND
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_caller_w0_peer_w0
+  ref 6.7, 7.7: own W 0, peer W 0: ITEM and END are UNSUPPORTED, call 9 is NOT_FOUND first
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_saccb4c00e
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> UNSUPPORTED
+  end call=1 -> UNSUPPORTED
+  item call=9 payload=01 -> NOT_FOUND
+  tx -
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_send_callee_w0_peer_w0
+  ref 6.7, 7.7: own W 0, peer W 0: RITEM is UNSUPPORTED, call 9 is NOT_FOUND first
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sbc91f65e8_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> UNSUPPORTED
+  ritem call=9 payload=01 -> NOT_FOUND
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_item_callee
+  ref 5.4 step 4, 7.7: W = 0 (callee): ITEM for call 1, 7 and 0: UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010055
+  tx 203401
+  rx 123402070055
+  tx 203402
+  rx 123403000055
+  tx 203403
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_item_caller
+  ref 5.4 step 4, 7.7: W = 0 (caller): ITEM for call 1, 7 and 0: UNSUPPORTED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123400010055
+  tx 203400
+  rx 123401070055
+  tx 203401
+  rx 123402000055
+  tx 203402
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_end_callee
+  ref 5.4 step 4, 7.7: W = 0 (callee): END for call 1, 7 and 0: UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010100
+  tx 203401
+  rx 1235020700
+  tx 203402
+  rx 1235030000
+  tx 203403
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_end_caller
+  ref 5.4 step 4, 7.7: W = 0 (caller): END for call 1, 7 and 0: UNSUPPORTED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 1235000100
+  tx 203400
+  rx 1235010700
+  tx 203401
+  rx 1235020000
+  tx 203402
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_rgrant_callee
+  ref 5.4 step 4, 7.7: W = 0 (callee): RGRANT for call 1, 7 and 0: UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801010005
+  tx 203401
+  rx 123802070005
+  tx 203402
+  rx 123803000005
+  tx 203403
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_rgrant_caller
+  ref 5.4 step 4, 7.7: W = 0 (caller): RGRANT for call 1, 7 and 0: UNSUPPORTED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123800010005
+  tx 203400
+  rx 123801070005
+  tx 203401
+  rx 123802000005
+  tx 203402
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_ritem_callee
+  ref 5.4 step 4, 7.7: W = 0 (callee): RITEM for call 1, 7 and 0: UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123601010055
+  tx 203401
+  rx 123602070055
+  tx 203402
+  rx 123603000055
+  tx 203403
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_ritem_caller
+  ref 5.4 step 4, 7.7: W = 0 (caller): RITEM for call 1, 7 and 0: UNSUPPORTED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010055
+  tx 203400
+  rx 123601070055
+  tx 203401
+  rx 123602000055
+  tx 203402
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_grant_callee
+  ref 5.4 step 4, 7.7: W = 0 (callee): GRANT for call 1, 7 and 0: UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123701010005
+  tx 203401
+  rx 123702070005
+  tx 203402
+  rx 123703000005
+  tx 203403
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_grant_caller
+  ref 5.4 step 4, 7.7: W = 0 (caller): GRANT for call 1, 7 and 0: UNSUPPORTED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sa66bd0885
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700010005
+  tx 203400
+  rx 123701070005
+  tx 203401
+  rx 123702000005
+  tx 203402
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=3 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_without_ackreq
+  ref 5.4 steps 2 and 4: W = 0: an ITEM without ACKREQ is PROTOCOL (step 2 first), not UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_sb6316ad63_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 103400010055
+  tx -
+  count PROTOCOL=1
+  count REFUSED_UNSUPPORTED=0
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case window0_not_open_first
+  ref 5.4 steps 3 and 4: W = 0, not receive-ready: NOT_OPEN (step 3 first), not UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run estab_sb6316ad63_second
+  rx 123400010055
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
   state ESTABLISHED
   count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
   count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0

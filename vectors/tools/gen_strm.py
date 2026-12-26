@@ -20,6 +20,7 @@ import gen_strm_lib  # noqa: E402
 import gen_strm_long  # noqa: E402
 import gen_strm_shape  # noqa: E402
 import gen_strm_walk  # noqa: E402
+import gen_strm_win  # noqa: E402
 import gen_strm_x8  # noqa: E402
 from gen_strm_lib import SVec  # noqa: E402
 
@@ -34,7 +35,8 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_adm.callee_states, gen_strm_adm.caller_states, gen_strm_adm.issued_and_waiting,
           gen_strm_adm2.end_cases, gen_strm_adm2.with_payload, gen_strm_adm2.short_headers, gen_strm_adm2.ackreq_missing,
           gen_strm_adm2.other_channel, gen_strm_adm3.fragmented, gen_strm_adm3.fragmented_refused, gen_strm_adm3.too_large,
-          gen_strm_adm3.handler_results, gen_strm_adm3.reserved_kinds, gen_strm_adm3.not_open]
+          gen_strm_adm3.handler_results, gen_strm_adm3.reserved_kinds, gen_strm_adm3.not_open,
+          gen_strm_win.hello_byte, gen_strm_win.peer_limit, gen_strm_win.local_zero, gen_strm_win.incoming_zero]
 
 
 def build():
