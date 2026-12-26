@@ -850,6 +850,40 @@ macro open_sb71927059_second
   state OPEN
 end
 
+macro open_nsa1900df7d
+  up 5566AA01
+  tx 001101AA665500000000F400000408110300
+  state HELLO
+  rx 0011D4C3B2A101AA6655F400000104210300
+  state ESTABLISHED
+  tx 011101AA6655D4C3B2A1F400000408110300
+  rx 0111D4C3B2A101AA6655F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_nsb451c0446_second
+  up 5566AA01
+  rx 00114433221100000000F400000408210300
+  tx 001101AA665544332211F400000104110300
+  state HELLO
+  rx 01114433221101AA6655F400000408210300
+  state ESTABLISHED
+  tx 011101AA665544332211F400000104110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
 case x8_caller
   ref X8, 7.7: server stream, A W=2, B W=1: A as the link under test
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
@@ -14141,5 +14175,609 @@ case stop_cancel_grant_busy_wait_callee
   state OPEN
   count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case lost_transport_down_caller
+  ref 7.7, 8.7: caller, TRANSPORT_DOWN: the call and its stream end; the new session counts again from 0
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  rx 123600010050
+  got ritem call=1 payload=50
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123802010002
+  rx 203002
+  rx 123601010051
+  got ritem call=1 payload=51
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010003
+  rx 203003
+  rx 123702010005
+  tx 203002
+  item call=1 payload=02 -> OK
+  tx 123404010002
+  rx 123603010052
+  got ritem call=1 payload=52
+  tx 203003
+  consume side=caller call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  down
+  got result call=1 status=14 payload=-
+  got event SESSION_LOST arg=TRANSPORT_DOWN
+  state CLOSED
+  item call=1 payload=01 -> NOT_FOUND
+  end call=1 -> NOT_FOUND
+  cancel call=1 -> NOT_FOUND
+  tx -
+  run open_nsa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203002
+  item call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123600010060
+  got ritem call=1 payload=60
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010002
+  rx 203003
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=0
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_close_received_caller
+  ref 7.7, 8.7: caller, CLOSE_RECEIVED: the call and its stream end; the new session counts again from 0
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  nonce 5566AA01
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  rx 123600010050
+  got ritem call=1 payload=50
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123802010002
+  rx 203002
+  rx 123601010051
+  got ritem call=1 payload=51
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010003
+  rx 203003
+  rx 123702010005
+  tx 203002
+  item call=1 payload=02 -> OK
+  tx 123404010002
+  rx 123603010052
+  got ritem call=1 payload=52
+  tx 203003
+  consume side=caller call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  now 100
+  rx 10020000
+  got result call=1 status=14 payload=-
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 001101AA665500000000F400000408110300
+  tx -
+  rx 0111D4C3B2A101AA6655F400000104210300
+  state ESTABLISHED
+  tx 011101AA6655D4C3B2A1F400000408110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  item call=1 payload=01 -> NOT_FOUND
+  end call=1 -> NOT_FOUND
+  cancel call=1 -> NOT_FOUND
+  tx -
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203002
+  item call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123600010060
+  got ritem call=1 payload=60
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010002
+  rx 203003
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=3
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_retries_caller
+  ref 7.7, 8.7: caller, RETRIES: the call and its stream end; the new session counts again from 0
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  nonce 5566AA01
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=100000 payload=- -> OK call=1
+  tx 123100220100A08D06
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  rx 123600010050
+  got ritem call=1 payload=50
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123802010002
+  rx 203002
+  rx 123601010051
+  got ritem call=1 payload=51
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010003
+  rx 203003
+  rx 123702010005
+  tx 203002
+  item call=1 payload=02 -> OK
+  tx 123404010002
+  rx 123603010052
+  got ritem call=1 payload=52
+  tx 203003
+  consume side=caller call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  now 2000
+  tx 123404010002
+  now 6000
+  tx 123404010002
+  now 14000
+  got result call=1 status=14 payload=-
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  tx 001101AA665500000000F400000408110300
+  tx -
+  rx 0111D4C3B2A101AA6655F400000104210300
+  state ESTABLISHED
+  tx 011101AA6655D4C3B2A1F400000408110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  item call=1 payload=01 -> NOT_FOUND
+  end call=1 -> NOT_FOUND
+  cancel call=1 -> NOT_FOUND
+  tx -
+  call ch=3 id=34 deadline=100000 payload=- -> OK call=1
+  tx 123100220100A08D06
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203002
+  item call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123600010060
+  got ritem call=1 payload=60
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010002
+  rx 203003
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=20 PACKETS_OUT=24 RETRANSMITS=5
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_peer_restart_caller
+  ref 7.7, 8.7: caller, PEER_RESTART: the call and its stream end; the new session counts again from 0
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  nonce 5566AA01
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  rx 123600010050
+  got ritem call=1 payload=50
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123802010002
+  rx 203002
+  rx 123601010051
+  got ritem call=1 payload=51
+  tx 203001
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010003
+  rx 203003
+  rx 123702010005
+  tx 203002
+  item call=1 payload=02 -> OK
+  tx 123404010002
+  rx 123603010052
+  got ritem call=1 payload=52
+  tx 203003
+  consume side=caller call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  rx 00110DF0AD0B44332211F400000104210300
+  got result call=1 status=14 payload=-
+  got event SESSION_LOST arg=PEER_RESTART
+  state HELLO
+  tx 001101AA66550DF0AD0BF400000408110300
+  tx -
+  rx 01110DF0AD0B01AA6655F400000104210300
+  state ESTABLISHED
+  tx 011101AA66550DF0AD0BF400000408110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  item call=1 payload=01 -> NOT_FOUND
+  end call=1 -> NOT_FOUND
+  cancel call=1 -> NOT_FOUND
+  tx -
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203002
+  item call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123600010060
+  got ritem call=1 payload=60
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123803010002
+  rx 203003
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=0
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_transport_down_callee
+  ref 7.7, 8.7: callee, TRANSPORT_DOWN: the call and its stream end; the new session counts again from 0
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  rx 123401010050
+  got item call=1 payload=50
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123701010002
+  rx 203001
+  rx 123402010051
+  got item call=1 payload=51
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010003
+  rx 203002
+  rx 123803010005
+  tx 203003
+  ritem call=1 payload=02 -> OK
+  tx 123603010002
+  rx 123404010052
+  got item call=1 payload=52
+  tx 203004
+  consume side=callee call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  down
+  got event SESSION_LOST arg=TRANSPORT_DOWN
+  state CLOSED
+  ritem call=1 payload=01 -> NOT_FOUND
+  reply call=1 status=0 payload=- -> NOT_FOUND
+  tx -
+  run open_nsb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203001
+  ritem call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123401010060
+  got item call=1 payload=60
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010002
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=0
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_close_received_callee
+  ref 7.7, 8.7: callee, CLOSE_RECEIVED: the call and its stream end; the new session counts again from 0
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  nonce 5566AA01
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  rx 123401010050
+  got item call=1 payload=50
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123701010002
+  rx 203001
+  rx 123402010051
+  got item call=1 payload=51
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010003
+  rx 203002
+  rx 123803010005
+  tx 203003
+  ritem call=1 payload=02 -> OK
+  tx 123603010002
+  rx 123404010052
+  got item call=1 payload=52
+  tx 203004
+  consume side=callee call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  now 100
+  rx 10020000
+  got event SESSION_LOST arg=CLOSE_RECEIVED
+  state HELLO
+  tx 001101AA665500000000F400000104110300
+  tx -
+  rx 01114433221101AA6655F400000408210300
+  state ESTABLISHED
+  tx 011101AA665544332211F400000104110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  ritem call=1 payload=01 -> NOT_FOUND
+  reply call=1 status=0 payload=- -> NOT_FOUND
+  tx -
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203001
+  ritem call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123401010060
+  got item call=1 payload=60
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010002
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=2
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_retries_callee
+  ref 7.7, 8.7: callee, RETRIES: the call and its stream end; the new session counts again from 0
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  nonce 5566AA01
+  run open_sb451c0446_second
+  rx 123100220100A08D06
+  got request ch=3 id=34 call=1 deadline=100000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  rx 123401010050
+  got item call=1 payload=50
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123701010002
+  rx 203001
+  rx 123402010051
+  got item call=1 payload=51
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010003
+  rx 203002
+  rx 123803010005
+  tx 203003
+  ritem call=1 payload=02 -> OK
+  tx 123603010002
+  rx 123404010052
+  got item call=1 payload=52
+  tx 203004
+  consume side=callee call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  now 2000
+  tx 123603010002
+  now 6000
+  tx 123603010002
+  now 14000
+  got event SESSION_LOST arg=RETRIES
+  state HELLO
+  tx 001101AA665500000000F400000104110300
+  tx -
+  rx 01114433221101AA6655F400000408210300
+  state ESTABLISHED
+  tx 011101AA665544332211F400000104110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  ritem call=1 payload=01 -> NOT_FOUND
+  reply call=1 status=0 payload=- -> NOT_FOUND
+  tx -
+  rx 123100220100A08D06
+  got request ch=3 id=34 call=1 deadline=100000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203001
+  ritem call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123401010060
+  got item call=1 payload=60
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010002
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=20 PACKETS_OUT=24 RETRANSMITS=4
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
+end
+
+case lost_peer_restart_callee
+  ref 7.7, 8.7: callee, PEER_RESTART: the call and its stream end; the new session counts again from 0
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  nonce 5566AA01
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  rx 123401010050
+  got item call=1 payload=50
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123701010002
+  rx 203001
+  rx 123402010051
+  got item call=1 payload=51
+  tx 203002
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010003
+  rx 203002
+  rx 123803010005
+  tx 203003
+  ritem call=1 payload=02 -> OK
+  tx 123603010002
+  rx 123404010052
+  got item call=1 payload=52
+  tx 203004
+  consume side=callee call=1 n=1 -> OK
+  publish ch=3 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  tx -
+  rx 00110DF0AD0BD4C3B2A1F400000408210300
+  got event SESSION_LOST arg=PEER_RESTART
+  state HELLO
+  tx 001101AA66550DF0AD0BF400000104110300
+  tx -
+  rx 01110DF0AD0B01AA6655F400000408210300
+  state ESTABLISHED
+  tx 011101AA66550DF0AD0BF400000104110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+  tx -
+  ritem call=1 payload=01 -> NOT_FOUND
+  reply call=1 status=0 payload=- -> NOT_FOUND
+  tx -
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203001
+  ritem call=1 payload=03 -> WOULD_BLOCK
+  tx -
+  rx 123401010060
+  got item call=1 payload=60
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123702010002
+  rx 203002
+  got event CAN_SEND
+  tx -
+  state OPEN
+  count PACKETS_IN=21 PACKETS_OUT=22 RETRANSMITS=0
+  count SESSIONS_OPENED=2 SESSIONS_LOST=1 WOULD_BLOCK=2 CALLS_EXPIRED=0
 end
 
