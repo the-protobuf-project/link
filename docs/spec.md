@@ -1533,10 +1533,10 @@ Header bytes of DATA packets. Columns: header bytes; payload bytes left in a 20-
 | REQUEST, id <= 127, deadline 128..16383 ms | 8 | 12 |  |
 | REQUEST, id <= 127, deadline 16384..2097151 ms | 9 | 11 |  |
 | REPLY, whole | 6 | 14 |  |
-| CANCEL, whole (no payload) | 5 | 15 | payload must be empty |
+| CANCEL, whole (no payload) | 5 | - | payload must be empty |
 | ITEM or RITEM, whole | 5 | 15 | call_id u16, then one message of the stream (section 7.1) |
 | END, whole (no payload) | 5 | - | payload must be empty |
-| GRANT or RGRANT, whole (no payload) | 6 | 14 | call_id u16 and limit u8; payload must be empty |
+| GRANT or RGRANT, whole (no payload) | 6 | - | call_id u16 and limit u8; payload must be empty |
 | Control message on channel 0 (SETUP, PING, CLOSE) | 3 | 17 |  |
 | First fragment, id <= 127, total_len <= 127 | 6 | 14 |  |
 | First fragment, id <= 127, total_len 128..16383 | 7 | 13 |  |
