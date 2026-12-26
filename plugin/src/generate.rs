@@ -71,6 +71,18 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
     Ok((files, m.warnings))
 }
 
+/// The first edition the plugin reads: EDITION_PROTO2.
+pub const MINIMUM_EDITION: u64 = 998;
+/// The last edition the plugin reads: EDITION_2024.
+pub const MAXIMUM_EDITION: u64 = 1001;
+
+/// Writes supported_features (FEATURE_PROTO3_OPTIONAL | FEATURE_SUPPORTS_EDITIONS), minimum_edition and maximum_edition.
+fn claim_editions(out: &mut Vec<u8>) {
+    put_uint(out, 2, 3);
+    put_uint(out, 3, MINIMUM_EDITION);
+    put_uint(out, 4, MAXIMUM_EDITION);
+}
+
 /// Runs the plugin on a serialized CodeGeneratorRequest; returns a serialized CodeGeneratorResponse.
 /// The error is for an input that is not a request at all (see [`request::Error::Malformed`]): there is no response
 /// to write, so the caller reports it on stderr and exits with 1. Every other failure is in the response.
@@ -81,13 +93,16 @@ pub fn generate(input: &[u8]) -> Result<Vec<u8>, String> {
         Err(request::Error::Unsupported(e)) => Err(vec![e]),
         Ok(req) => run(&req),
     };
+    // The editions claim goes into every response, an error too: without it protoc says "has not been updated to support
+    // editions" and hides the real error.
     match result {
-        Err(errs) => put_bytes(&mut out, 1, errs.join("\n").as_bytes()),
+        Err(errs) => {
+            put_bytes(&mut out, 1, errs.join("\n").as_bytes());
+            claim_editions(&mut out);
+        }
         Ok((files, warnings)) => {
             warnings.iter().for_each(|w| eprintln!("protoc-gen-link: warning: {w}"));
-            put_uint(&mut out, 2, 3);
-            put_uint(&mut out, 3, 998);
-            put_uint(&mut out, 4, 1001);
+            claim_editions(&mut out);
             for (name, content) in files {
                 let mut f = vec![];
                 put_bytes(&mut f, 1, name.as_bytes());
