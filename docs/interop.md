@@ -4,7 +4,7 @@ Two Link runtimes (one in C, one in Kotlin, or any mix) run in two processes. An
 traffic; each peer holds one link and does only what a command line tells it. Everything is text on the peer's stdin and stdout, so a
 peer can be written from this page alone. There are two profiles: lockstep (sections 1 to 5: the orchestrator owns the clock) and real time over
 UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin (api.md sections 2 and 7 give the
-API a peer wraps; spec.md section 7.6 gives the checks).
+API a peer wraps; spec.md section 7.6 gives the checks; section 8 adds streaming calls).
 
 ## 1. Lines
 
@@ -18,7 +18,7 @@ API a peer wraps; spec.md section 7.6 gives the checks).
 
 ## 2. Commands
 
-    init ROLE UNIT FLAGS CHANNELS MAX_MESSAGE RX_SLOTS TX_SLOTS MAX_CALLS IDS SEED    (ROLE is A or B)
+    init ROLE UNIT FLAGS CHANNELS MAX_MESSAGE RX_SLOTS TX_SLOTS MAX_CALLS IDS SEED [STREAM_WINDOW]    (ROLE is A or B; the last word is section 8.1)
     up T | down T | close T | restart T | tick T | poll T | deadline | counters | quit
     set_mtu T N                          rx T HEX
     publish T CHANNEL ID ack|be TAG HEX  call T CHANNEL ID DEADLINE_MS TAG HEX
@@ -65,7 +65,7 @@ Every command is answered by lines in this order, the last of them ending the an
 | request CALL CHANNEL ID DEADLINE_MS HEX | on_request ran with call id CALL. The handler returns OK and does not reply: the orchestrator does, later |
 | done TAG STATUS | the end of an acknowledged publish or a ping (on_result; STATUS 0..16 as in api.md section 6.1) |
 | result TAG STATUS HEX | the end of a call; HEX is the response (or the error detail, or '-') |
-| event NAME ARG | on_event: NAME is OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN, CALL_CANCELLED or CALL_EXPIRED (codes 1..10); ARG is the signed number |
+| event NAME ARG | on_event: NAME is OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN, CALL_CANCELLED, CALL_EXPIRED, REQUEST_END or STREAM_FAILED (codes 1..12; the last two are in section 8.3); ARG is the signed number |
 | unit HEX / none | answer of poll: the next unit, or none (none also when poll_send fails: the rc line then holds its negative code) |
 | deadline MS / none | answer of deadline |
 | counters V1 .. V10 | packets_in packets_out retransmits sessions_opened sessions_lost would_block calls_expired handler_bad_result refused_busy drop_no_slot |
@@ -236,3 +236,48 @@ Real-time profile (section 6), in addition to items 1 and 4 (the tag table also 
    and offer it again (per channel, in order); never block the reader of stdin on the link; drop waiting replies when the session is lost; after close end every command at once (6.2).
 11. quit (or the end of stdin): print counters (ten zeros before init) and bye, exit 0. Keep no state between processes: a restart is a kill and a fresh start.
 12. Try it: "interop --udp --a 'java -jar peer.jar' --b peer --profile none --seeds 3 --messages 500"; then --restarts 1, then --mtu 24; then --profile mild once your peer implements --bad.
+
+## 8. Streaming calls (lockstep profile)
+
+Streaming calls (spec.md section 7.7, C ABI 1.1) add one optional word to init, four commands, two answer lines and two events to the lockstep profile. They change nothing
+else: an init of ten words, as in section 2, builds a link with stream window 0 (no streaming, the HELLO byte 15 of before), and the runs of sections 4 to 6 never send the new
+commands. A peer that does not implement them answers "err" to them, which fails a streaming run (8.5) and no other. The real-time profile (section 6) has none of the new commands;
+its init accepts the optional word and passes it on. As everywhere in this page, the peer does nothing by itself: it sends no item, consumes nothing and replies to nothing; the
+handlers return OK; every step is a command of the orchestrator.
+
+### 8.1 The stream window
+
+    init ROLE UNIT FLAGS CHANNELS MAX_MESSAGE RX_SLOTS TX_SLOTS MAX_CALLS IDS SEED [STREAM_WINDOW]
+
+STREAM_WINDOW is the stream_window W of the link (spec.md section 3.4), a number as in section 1; absent means 0. 0 is no streaming; 1 to 15 sets bits 7-4 of byte 15 of the HELLO,
+and the peer registers its item handlers. A W that the runtime refuses (above 15) is not err but "rc -2" and ok, like any refused init (section 2). The other words are unchanged.
+
+### 8.2 Commands
+
+    item T TAG HEX            end T TAG
+    ritem T CALL HEX          consume T SIDE REF N        (SIDE is caller or callee)
+
+| command | effect (C function; a Kotlin peer calls its equivalent) |
+|---|---|
+| item | tpp_link_send_item: an ITEM of the request stream of the call that TAG started with call (the caller's table); HEX is the item. A TAG that names no open call (unknown, finished, of a publish or ping): rc -10, ok, as for cancel |
+| end | tpp_link_end: the END of that request stream |
+| ritem | tpp_link_send_ritem: an RITEM of the reply stream of the served call CALL (the id of a request line, the callee's table) |
+| consume | tpp_link_consume: the application takes N items of the incoming stream. SIDE caller: the RITEMs of the call that TAG started (REF is the TAG; an unknown TAG is rc -10); SIDE callee: the ITEMs of the served call REF (a CALL) |
+
+A call with a stream is started with the call command of section 2 (a request stream has no payload there, as spec.md section 7.7 says: HEX is "-"; the method's shape is the orchestrator's
+business, the core does not know it) and ended as any call is: by reply at the callee, or cancel, the deadline or the loss of the session. The rc line is the C result (api.md section 2):
+0; -1 WOULD_BLOCK (no credit, the channel's position is held, or no slot: CAN_SEND follows when it is free); -2 INVALID_ARGUMENT (an item after the END, a second END, consume with N 0 or with N
+more than the items delivered and not yet consumed); -6 NOT_OPEN; -10 NOT_FOUND (the call is not open at that side); -13 UNSUPPORTED (the stream window of either side is 0: nothing is
+sent, locally); -8 TOO_LARGE; -9 NO_CODEC.
+
+### 8.3 Lines
+
+| line | meaning |
+|---|---|
+| item CALL HEX | on_item ran at the callee of the served call CALL: an ITEM arrived. The handler returns OK and does not consume: the orchestrator does, later |
+| ritem TAG HEX | on_ritem ran at the caller of the call that TAG started: an RITEM arrived. The handler returns OK and does not consume. An RITEM of a call that no tag names (it ended already) is answered NO_HANDLER and gets no line |
+| event REQUEST_END CALL | on_event, code 11: the END of the request stream of the served call CALL arrived |
+| event STREAM_FAILED CALL STATUS | on_event, code 12: an RITEM or a GRANT of the served call CALL ended with a final status other than OK; STATUS is the call status of spec.md section 7.5 (0..16). The call stays open at the callee: the orchestrator decides, normally with reply |
+
+STREAM_FAILED is the one event line with four words ("event NAME ARG ARG2"); the other events keep their three. Like message and request, the lines come in the order the callbacks ran, before the
+rc line of the command that caused them.
