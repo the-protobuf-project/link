@@ -80,9 +80,9 @@ when integrity or ordered is 0; COBS framing is on when boundaries is 0.
   the handler first calls reply for that call (it must be accepted), then returns RESULT.
 
 RESULT is one of OK, WOULD_BLOCK, NOT_OPEN, TOO_LARGE, UNKNOWN_ID, NO_CODEC, INVALID_ARGUMENT, NOT_FOUND, BUSY, NO_HANDLER,
-UNSUPPORTED (the local results of 6.7, 7.3 and 7.4). A handler may give OK, BUSY, NO_HANDLER, UNKNOWN_ID and UNSUPPORTED here;
-any other result of this list is a result Link cannot use (answered MALFORMED, counted HANDLER_BAD_RESULT, 7.3). MALFORMED
-itself is not in the list, so a handler that returns it cannot be written (section 7).
+UNSUPPORTED (the local results of 6.7, 7.3 and 7.4); for `on_message` and `on_request` also MALFORMED (7.3). A handler may give
+OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED here; any other result of this list is a result Link cannot use
+(answered MALFORMED, counted HANDLER_BAD_RESULT, 7.3). MALFORMED is not a result of any other step.
 
 ### Steps that check
 
@@ -205,6 +205,5 @@ No case checks them; each is listed with its place in spec.md (section, line).
   completions is "no specified order": every case has one item in flight.
 - 9.3 line 580 and 16 (X4, X6): digests are "opaque u32 numbers", but the 4-entry table of X4 and X6 needs d(4), which no example
   gives (section 4 above).
-- Format limits (not the spec): the list of RESULT has no MALFORMED, so a handler that returns MALFORMED, and a `reply()` result
-  other than those listed, cannot be written; the format has no step that reads the codec of a direction (tx_codec, rx_codec of
+- Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the codec of a direction (tx_codec, rx_codec of
   9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.

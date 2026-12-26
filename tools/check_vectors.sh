@@ -46,7 +46,7 @@ function kvs(from, spec, opt,   i, k, v, p, m, a, b, seen, last) {
 }
 function arrow(from, withcall,   p) {   # tokens from "from": -> RESULT, or for call -> OK call=N
   if (T[from] != "->") { err("expected ->"); return }
-  if (!(T[from + 1] in RES)) err("unknown result " T[from + 1])
+  if (!(T[from + 1] in RES) && !((kw == "on_message" || kw == "on_request") && T[from + 1] == "MALFORMED")) err("unknown result " T[from + 1])
   if (n == from + 1) return
   if (withcall && n == from + 2 && T[from + 1] == "OK" && T[from + 2] ~ /^call=[0-9]+$/) return
   err("junk after the result")
