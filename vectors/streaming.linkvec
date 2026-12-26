@@ -12525,3 +12525,966 @@ case order_would_block_last_callee
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
 end
 
+case fail_item_too_large_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 2: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203201
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_unknown_id_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 3: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203301
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_unsupported_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 4: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203401
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_not_open_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 5: the call completes 9, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203501
+  got result call=1 status=9 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_no_handler_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 6: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203601
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_malformed_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 7: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203701
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_auth_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 8: the call completes 16, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203801
+  got result call=1 status=16 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_reserved9_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 9: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203901
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_item_reserved15_caller
+  ref 7.7, 7.5: ITEM refused with ACK status 15: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203F01
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_too_large_caller
+  ref 7.7, 7.5: END refused with ACK status 2: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203201
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_unknown_id_caller
+  ref 7.7, 7.5: END refused with ACK status 3: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203301
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_unsupported_caller
+  ref 7.7, 7.5: END refused with ACK status 4: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203401
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_not_open_caller
+  ref 7.7, 7.5: END refused with ACK status 5: the call completes 9, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203501
+  got result call=1 status=9 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_no_handler_caller
+  ref 7.7, 7.5: END refused with ACK status 6: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203601
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_malformed_caller
+  ref 7.7, 7.5: END refused with ACK status 7: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203701
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_auth_caller
+  ref 7.7, 7.5: END refused with ACK status 8: the call completes 16, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203801
+  got result call=1 status=16 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_reserved9_caller
+  ref 7.7, 7.5: END refused with ACK status 9: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203901
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_end_reserved15_caller
+  ref 7.7, 7.5: END refused with ACK status 15: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  end call=1 -> OK
+  tx 1235010100
+  rx 203F01
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_too_large_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 2: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203201
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_unknown_id_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 3: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203301
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_unsupported_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 4: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203401
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_not_open_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 5: the call completes 9, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203501
+  got result call=1 status=9 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_no_handler_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 6: the call completes 12, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203601
+  got result call=1 status=12 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_malformed_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 7: the call completes 3, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203701
+  got result call=1 status=3 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_auth_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 8: the call completes 16, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203801
+  got result call=1 status=16 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_reserved9_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 9: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203901
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_rgrant_reserved15_caller
+  ref 7.7, 7.5: RGRANT refused with ACK status 15: the call completes 13, then the CANCEL
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010002
+  rx 203F01
+  got result call=1 status=13 payload=-
+  tx 1233020100
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_too_large_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 2: STREAM_FAILED 3, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203200
+  got event STREAM_FAILED arg=1 status=3
+  tx -
+  reply call=1 status=3 payload=- -> OK
+  tx 123201010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_unknown_id_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 3: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203300
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_unsupported_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 4: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203400
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_not_open_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 5: STREAM_FAILED 9, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203500
+  got event STREAM_FAILED arg=1 status=9
+  tx -
+  reply call=1 status=9 payload=- -> OK
+  tx 123201010009
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_no_handler_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 6: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203600
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_malformed_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 7: STREAM_FAILED 3, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203700
+  got event STREAM_FAILED arg=1 status=3
+  tx -
+  reply call=1 status=3 payload=- -> OK
+  tx 123201010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_auth_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 8: STREAM_FAILED 16, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203800
+  got event STREAM_FAILED arg=1 status=16
+  tx -
+  reply call=1 status=16 payload=- -> OK
+  tx 123201010010
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_reserved9_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 9: STREAM_FAILED 13, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203900
+  got event STREAM_FAILED arg=1 status=13
+  tx -
+  reply call=1 status=13 payload=- -> OK
+  tx 12320101000D
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_ritem_reserved15_callee
+  ref 7.7, 7.5: RITEM refused with ACK status 15: STREAM_FAILED 13, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203F00
+  got event STREAM_FAILED arg=1 status=13
+  tx -
+  reply call=1 status=13 payload=- -> OK
+  tx 12320101000D
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_too_large_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 2: STREAM_FAILED 3, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203200
+  got event STREAM_FAILED arg=1 status=3
+  tx -
+  reply call=1 status=3 payload=- -> OK
+  tx 123201010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_unknown_id_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 3: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203300
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_unsupported_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 4: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203400
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_not_open_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 5: STREAM_FAILED 9, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203500
+  got event STREAM_FAILED arg=1 status=9
+  tx -
+  reply call=1 status=9 payload=- -> OK
+  tx 123201010009
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_no_handler_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 6: STREAM_FAILED 12, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203600
+  got event STREAM_FAILED arg=1 status=12
+  tx -
+  reply call=1 status=12 payload=- -> OK
+  tx 12320101000C
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_malformed_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 7: STREAM_FAILED 3, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203700
+  got event STREAM_FAILED arg=1 status=3
+  tx -
+  reply call=1 status=3 payload=- -> OK
+  tx 123201010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_auth_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 8: STREAM_FAILED 16, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203800
+  got event STREAM_FAILED arg=1 status=16
+  tx -
+  reply call=1 status=16 payload=- -> OK
+  tx 123201010010
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_reserved9_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 9: STREAM_FAILED 13, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203900
+  got event STREAM_FAILED arg=1 status=13
+  tx -
+  reply call=1 status=13 payload=- -> OK
+  tx 12320101000D
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case fail_grant_reserved15_callee
+  ref 7.7, 7.5: GRANT refused with ACK status 15: STREAM_FAILED 13, then reply()
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010002
+  rx 203F00
+  got event STREAM_FAILED arg=1 status=13
+  tx -
+  reply call=1 status=13 payload=- -> OK
+  tx 12320101000D
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
