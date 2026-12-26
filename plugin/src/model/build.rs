@@ -1,6 +1,6 @@
 //! Builds the Model from the request, the config and the old lock.
 
-use super::sizes::Sizer;
+use super::sizes::{Sizer, big_errors, note_big};
 use super::{Item, MessageRef, Model, Service, schema};
 use crate::config::{Config, Kind};
 use crate::facts::Facts;
@@ -128,14 +128,16 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         Err(e) => return Err(vec![e]),
     };
     let mut sz = Sizer::new(&req.messages, &req.enums);
+    let mut big = vec![];
     for c in &mut cands {
         let (i, o) = (c.item.input.full_name.clone(), c.item.output.full_name.clone());
         c.item.input = mref(req, &mut sz, &i);
         c.item.output = if c.item.kind == "topic" { MessageRef { max_size: 0, ..mref(req, &mut sz, &o) } } else { mref(req, &mut sz, &o) };
         for r in [&c.item.input, &c.item.output].iter().filter(|r| r.max_size > cfg.max_message) {
-            errs.push(format!("{}: needs at most {} bytes, max_message is {}", r.full_name, r.max_size, cfg.max_message));
+            note_big(&mut big, &r.full_name, r.max_size, &c.item.full_name);
         }
     }
+    errs.extend(big_errors(&big, cfg.max_message));
     errs.extend(sz.errors.iter().cloned());
     let mut names = std::collections::BTreeMap::<String, String>::new();
     for c in &cands {
@@ -154,13 +156,10 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
             renamed_from: c.rule.and_then(|r| cfg.methods[r].renamed_from.clone().map(|o| (o, cfg.methods[r].line))),
         })
         .collect();
-    let (entries, w) = match assign(&prev, &live) {
-        Ok(x) => x,
-        Err(e) => {
-            errs.push(e);
-            return Err(errs);
-        }
-    };
+    let (entries, w) = assign(&prev, &live).map_err(|e| {
+        errs.push(e);
+        errs.clone()
+    })?;
     warnings.extend(w);
     let roots: Vec<String> = live.iter().flat_map(|l| [l.input.clone(), l.output.clone()]).collect();
     let schema_text = schema::text(req, &roots).map_err(|e| {
@@ -175,7 +174,9 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         return Err(errs);
     }
     for c in &mut cands {
-        let e = entries.iter().find(|e| !e.removed && e.name == c.item.full_name).expect("assigned");
+        let Some(e) = entries.iter().find(|e| !e.removed && e.name == c.item.full_name) else {
+            return Err(vec![format!("{}: internal error: the lock assignment has no live entry for this method", c.item.full_name)]);
+        };
         (c.item.id, c.item.position) = (e.id, e.id - lock::FIRST_ID + 1);
     }
     let channels_needed = cands.iter().map(|c| c.item.channel + 1).max().unwrap_or(1);

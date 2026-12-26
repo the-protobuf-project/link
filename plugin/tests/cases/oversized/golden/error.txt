@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Blob: needs at most 303 bytes, max_message is 256; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put

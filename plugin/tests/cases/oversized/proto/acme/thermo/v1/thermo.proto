@@ -1,0 +1,14 @@
+syntax = "proto3";
+package acme.thermo.v1;
+import "buf/validate/validate.proto";
+
+service Thermometer {
+  rpc Get(Blob) returns (Ack);
+  rpc Put(Blob) returns (Ack);
+}
+
+message Ack {}
+
+message Blob {
+  bytes raw = 1 [(buf.validate.field).bytes.max_len = 300];
+}

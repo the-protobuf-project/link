@@ -87,4 +87,4 @@ macro_rules! cases {
     ($($name:ident),*) => { $( #[test] fn $name() { check(stringify!($name)); } )* };
 }
 
-cases!(thermometer, thermometer_facts, facts_bad, facts_partial, removed, rename, bounds, unbounded, lock_edited, lock_stale);
+cases!(thermometer, thermometer_facts, facts_bad, facts_partial, removed, rename, bounds, unbounded, oversized, lock_edited, lock_stale);

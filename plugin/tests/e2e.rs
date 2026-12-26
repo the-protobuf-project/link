@@ -54,8 +54,13 @@ fn generated_c_and_cpp_run_against_the_runtime() {
         env::var("LINK_RUNTIME_CPP").unwrap_or("/Users/srikanthkandarp/Projects/personal/the-protobuf-project/embedded/runtime-cpp".into()),
     );
     if !runtime.join(".git").exists() {
-        eprintln!("skipped: {} is not a git checkout (set LINK_RUNTIME_CPP)", runtime.display());
-        return;
+        let why =
+            format!("the runtime checkout {} is not a git checkout; set LINK_RUNTIME_CPP to the runtime-cpp checkout", runtime.display());
+        if env::var("LINK_E2E_SKIP").is_ok_and(|v| v == "1") {
+            eprintln!("e2e SKIPPED: {why}");
+            return;
+        }
+        panic!("e2e did not run: {why} (or set LINK_E2E_SKIP=1 to skip this test)");
     }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // The snapshot has BUILD files, so it lives outside the workspace and is removed afterwards, also on a failure.

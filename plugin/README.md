@@ -62,7 +62,8 @@ kiln plugin test                             # testdata/thermometer under kiln a
 ```
 
 The golden cases need `protoc` (`PROTOC`, default /opt/homebrew/bin/protoc). The end-to-end test needs clang and a
-git checkout of the runtime (`LINK_RUNTIME_CPP`, default ../../runtime-cpp): it takes `git archive HEAD src`, builds
+git checkout of the runtime (`LINK_RUNTIME_CPP`, default ../../runtime-cpp); when the checkout is missing the test fails
+with the path it looked at, unless `LINK_E2E_SKIP=1`, which prints "e2e SKIPPED: ..." and passes: it takes `git archive HEAD src`, builds
 the C and C++ of the thermometer against it in a temporary directory, runs two programs over an in-memory pair of links,
 and removes the directory. nanopb is replaced by a stand-in header in `tests/e2e/include`.
 `tests/cases/thermometer_facts/facts.json` is the output of kiln 0.3.0 for that proto, except the aip.resource of the

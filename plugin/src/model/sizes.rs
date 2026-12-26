@@ -161,3 +161,20 @@ impl<'a> Sizer<'a> {
         self.msgs.get(full).is_some_and(|m| m.fields.is_empty())
     }
 }
+
+/// A message that is too large: full name, largest size, and the methods that use it.
+pub type Big = (String, u64, Vec<String>);
+
+/// Records that a method uses a message that is too large; each message is kept once, with its methods.
+pub fn note_big(big: &mut Vec<Big>, message: &str, size: u64, method: &str) {
+    match big.iter_mut().find(|b| b.0 == message) {
+        Some(b) if b.2.iter().any(|m| m == method) => {}
+        Some(b) => b.2.push(method.into()),
+        None => big.push((message.into(), size, vec![method.into()])),
+    }
+}
+
+/// One error per message that is too large, naming its methods.
+pub fn big_errors(big: &[Big], max: u64) -> Vec<String> {
+    big.iter().map(|(n, s, u)| format!("{n}: needs at most {s} bytes, max_message is {max}; used by {}", u.join(", "))).collect()
+}
