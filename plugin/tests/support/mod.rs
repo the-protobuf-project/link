@@ -1,4 +1,7 @@
+#![allow(dead_code)]
 //! Helpers shared by the tests that need clang and a snapshot of the runtime (e2e.rs and compile.rs).
+
+pub mod compilers;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
