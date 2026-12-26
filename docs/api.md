@@ -1355,10 +1355,14 @@ typedef union tpp_link_handover { uint64_t align_; void *align_ptr_; uint8_t byt
 uint32_t tpp_link_handover_memory_size(uint32_t slots, uint32_t record_bytes);   /* 0 for bad arguments; slots: a power of two, 2..1024; record_bytes 1..65535 */
 int32_t  tpp_link_handover_init(tpp_link_handover *q, void *memory, uint32_t memory_len, uint32_t slots, uint32_t record_bytes);   /* memory aligned to 8 */
 int32_t  tpp_link_handover_put(tpp_link_handover *q, const void *record, uint32_t len);   /* OK; WOULD_BLOCK when full */
+int32_t  tpp_link_handover_put2(tpp_link_handover *q, const void *head, uint32_t head_len, const void *body, uint32_t body_len);   /* one record in two parts; as put */
 int32_t  tpp_link_handover_get(tpp_link_handover *q, void *record, uint32_t cap, uint32_t *len);  /* OK; *len = 0 when empty */
 ~~~
 put is for any task and any interrupt, several at once, and never blocks or waits for another producer; get is for one task.
-A full queue answers
+put2 takes a record that the caller holds in two parts, a head of at least 1 byte and then a body of 0 or more (NULL with a length of 0
+is allowed), and copies them one after the other into the slot, so that no buffer for the whole record is on the caller's stack;
+the two lengths together are at most record_bytes, the results are those of put (INVALID_ARGUMENT also for a body that is NULL
+with a length), and put is put2 with no body. A full queue answers
 WOULD_BLOCK and loses or overwrites nothing; a record that is too long is INVALID_ARGUMENT; a queue never made is BAD_STATE;
 get answers BUFFER_TOO_SMALL (the record stays queued, *len is its length) when cap is too small, and records of one producer
 arrive in the order that producer put them. A slot that a preempted producer has claimed and not yet published reads as
@@ -1487,16 +1491,17 @@ typedef struct tpp_bt_sink tpp_bt_sink;     /* the queue and the signal of one b
 int32_t tpp_bt_post(tpp_bt_sink *sink, uint8_t kind, uint8_t generation, int32_t value, const uint8_t *bytes, uint16_t len);  /* any task */
 uint32_t tpp_bt_sink_max_unit(const tpp_bt_sink *sink);   /* the largest unit the binding wants; valid after bind; 0 for a NULL */
 ~~~
-tpp_bt_post builds the record in a buffer of 8 + TPP_BT_PORT_MAX_UNIT bytes on the caller's stack and puts it with
-tpp_link_handover_put. It answers OK, WOULD_BLOCK when the queue was full, or INVALID_ARGUMENT (a NULL sink, an unknown
-kind, NULL bytes with a len). A record of another generation than the latest CONNECTED is dropped, with the answer OK (a
+tpp_bt_post puts the record into the queue in two parts, the 8-byte header and then the bytes, with tpp_link_handover_put2, so
+that it needs no buffer on the stack of the stack's own task (its frame on a Cortex-M4 at -Os went from 552 to 40 bytes, where
+the buffer of 8 + TPP_BT_PORT_MAX_UNIT bytes had been). It answers OK, WOULD_BLOCK when the queue was full, or
+INVALID_ARGUMENT (a NULL sink, an unknown kind, NULL bytes with a len). A record of another generation than the latest CONNECTED is dropped, with the answer OK (a
 late NOTIFIED of an old connection). A write longer than the binding keeps is posted with its true len and the first
 bytes only. A full queue never drops silently (spec.md 4.1): post sets a sticky flag, refuses every further record and
 still wakes; when the binding has read what was queued before, it reports DOWN. Connect then asks the port to end the
 connection and ignores records until the next CONNECTED or DISCONNECTED. Use never ends the connection: when the queue
-is read and the subscription still stands it reports UP again, as a new session with a new nonce, which the central's
-Link follows. A write, or a unit at send, longer than the unit size, and a failed notification, end the connection the
-same way; Use then stays down until the central subscribes again.
+is read and the subscription still stands it reports UP again (spec.md 4.6: a binding that keeps the connection may report
+transport up again while the subscription stands), as a new session with a new nonce, which the central's Link follows. A write,
+or a unit at send, longer than the unit size, and a failed notification, end the connection the same way; Use then stays down until the central subscribes again.
 
 The port interface (link/drivers/bluetooth/port.h): one stacks/bluetooth/<stack>/ source per build, else a stub (UNSUPPORTED).
 ~~~c
@@ -1537,6 +1542,25 @@ that the central received it, which is what spec.md 4.6 asks. The records come f
 and the caller; BTstack: the async context; Zephyr: the RX thread and the thread of func), which is why the queue takes many
 producers. A port whose callbacks run in an interrupt defines TPP_BT_PORT_IN_ISR, and post then uses wake_from_isr; none of
 the three does.
+The bytes and the arithmetic that the three ports share are plain functions of link/drivers/bluetooth/layout.h: no state, no
+allocation, no call into a stack, so that a computer tests them against hand-written bytes (test/layout_test.cc). A port keeps in
+its own layout files only what its stack decides, and gives tpp_bt_notified a table of its own codes for "no buffer now" (errno
+values for Zephyr).
+~~~c
+#define TPP_BT_UUID_BYTES 16u
+#define TPP_BT_ADV_MAX 31u    /* legacy advertising data, and a legacy scan response */
+#define TPP_BT_NAME_MAX 29u   /* the name in the scan response: 31 less its two bytes of header */
+/* TPP_BT_UUID_SERVICE_LE, TPP_BT_UUID_TO_DEVICE_LE and TPP_BT_UUID_FROM_DEVICE_LE: the 16 bytes as initialisers */
+extern const uint8_t tpp_bt_uuid_service[TPP_BT_UUID_BYTES], tpp_bt_uuid_to_device[TPP_BT_UUID_BYTES], tpp_bt_uuid_from_device[TPP_BT_UUID_BYTES];  /* least significant byte first: the air, NimBLE */
+extern const uint8_t tpp_bt_uuid_service_be[TPP_BT_UUID_BYTES], tpp_bt_uuid_to_device_be[TPP_BT_UUID_BYTES], tpp_bt_uuid_from_device_be[TPP_BT_UUID_BYTES];  /* most significant first: BTstack's *_with_uuid128 */
+uint32_t tpp_bt_adv_data(uint8_t out[TPP_BT_ADV_MAX]);                 /* Flags (0x06) and the service UUID, 21 bytes; returns the bytes written */
+uint32_t tpp_bt_scan_response(const char *name, uint32_t len, uint8_t out[TPP_BT_ADV_MAX]);  /* the Complete Local Name; len + 2, or 0 for a NULL or a len of 0 or above TPP_BT_NAME_MAX */
+uint16_t tpp_bt_preferred_mtu(uint32_t max_unit);                      /* max_unit + 3, at least 23, at most 517 */
+uint32_t tpp_bt_unit(uint32_t att_mtu, uint32_t max_unit);             /* att_mtu - 3, at most max_unit, at least 20 (spec.md 4.6) */
+uint32_t tpp_bt_notifications_on(const uint8_t *value, uint32_t size); /* a write to a CCC: 1 when bit 0 (notifications) is set, else 0 */
+uint16_t tpp_bt_write_split(uint32_t pktlen, uint32_t cap, uint32_t *copy);  /* the true len of the record (never cut); *copy = the bytes to copy, at most cap */
+int32_t  tpp_bt_notified(int32_t rc, const int32_t *busy, uint32_t count);   /* a NOTIFIED value: 0 for 0; WOULD_BLOCK for a code of busy[count]; else IO */
+~~~
 - Pairing: one option, encrypted (off by default: Link v1 needs none). On, both characteristics and the CCCD require an
   encrypted link, so the subscription, and transport up with it, come only after encryption (spec.md 4.6). Passkey, IO
   capability and secure-connections-only mode are not chosen: they stay the application's stack configuration (BTstack's
@@ -1584,14 +1608,14 @@ template <Limits L, class M> Result<Connection> Use(Storage<L>&, M& memory, tpp_
 Folders and the build. Under link/platforms: os/os.h, os/posix/, os/freertos/ (flavour.h, idf.cmake, qemu/), os/zephyr/
 (qemu/); stacks/sockets/ (posix.h, lwip.h); stacks/bluetooth/nimble/, stacks/bluetooth/btstack/,
 stacks/bluetooth/zephyr/; stacks/uart/uart.h, stacks/uart/termios/, stacks/uart/esp-idf/, stacks/uart/pico/,
-stacks/uart/zephyr/; boards/host/, boards/esp32s3/, boards/pico2w/, boards/nrf52840dk/; and zephyr/, the Zephyr module.
+stacks/uart/zephyr/; boards/host/, boards/esp32s3/, boards/pico2w/, boards/nrf52840dk/ (each with a build.sh), boards/build_common.sh (what the three scripts share); and zephyr/, the Zephyr module.
 The drivers are link/drivers/udp, link/drivers/serial and link/drivers/bluetooth. The boards esp32s3, pico2w and
 nrf52840dk each have an examples/ folder.
 
 | Build | How the board is chosen |
 |---|---|
 | Bazel | --//link/platforms:board=host (the default) picks the posix OS port, the sockets and UART ports and the host board; any other value builds only what needs no OS (core, conn, hand-over queue) |
-| CMake | -DTPP_LINK_BOARD=host (the default) includes boards/host/board.cmake, which names the OS port, the stack ports and the tests; a value with no board.cmake builds only what needs no OS |
+| CMake | -DTPP_LINK_BOARD=host (the default) includes boards/host/board.cmake, which names the OS port, the stack ports and the tests; a value with no board.cmake builds only what needs no OS. The tests that need googletest (the Bluetooth driver, the pump, the transports) are built when googletest is installed or -DTPP_GOOGLETEST_DIR names a googletest source tree, which is then built with them; with neither, ctest runs fewer tests than Bazel |
 | ESP-IDF | the component boards/esp32s3/tpp_link, added with EXTRA_COMPONENT_DIRS before project(); options in menuconfig, "Link" |
 | Pico SDK | boards/pico2w/tpp_link.cmake, included after pico_sdk_init() and FreeRTOS_Kernel_import.cmake: the library tpp_link, and the optional targets tpp_link_udp, tpp_link_btstack and tpp_link_bluetooth_stub (the project owns FreeRTOSConfig.h, and lwipopts.h and btstack_config.h for the optional ones; boards/pico2w/examples/config has ones that fit) |
 | Zephyr | the module link/platforms/zephyr (its Kconfig, its CMakeLists.txt and link/platforms/zephyr/zephyr/module.yml), named with ZEPHYR_EXTRA_MODULES and switched on with CONFIG_TPP_LINK=y; the Zephyr board nrf52840dk picks the Link board (CONFIG_TPP_LINK_BOARD_NRF52840DK), and boards/nrf52840dk/serial.conf and bluetooth.conf switch on the drivers; any other Zephyr board builds the core, conn, hand-over queue and OS port |
@@ -1602,7 +1626,15 @@ The programs. link/examples/thermometer.cc runs the device of link/examples/ther
 computer and for the ESP32-S3) over UDP or a memory wire. link/examples/esp32s3 is that device on the ESP32-S3 over Bluetooth
 (the default) or UDP over Wi-Fi, in C++ or C, chosen by Kconfig. boards/esp32s3/examples/{c,cpp} run UDP and serial,
 boards/pico2w/examples/{serial,udp,bluetooth} and boards/nrf52840dk/examples/{serial,bluetooth} one transport each. Each
-of them compiles and links for its board; none has run on a device. The QEMU tests are os/freertos/qemu/run.sh (the upstream
+of them compiles and links for its board; none has run on a device. Each board has a script, link/platforms/boards/<board>/build.sh
+OUTPUT_DIRECTORY, that builds all of its examples and build-test projects with the board's SDK, one folder and one log per step, and
+ends with a table of text, data and static RAM of each image and of the bytes that are Link's (counted from the map file). The
+directory must be outside the repository (status 2); nothing is downloaded or written elsewhere; a build that failed is a FAILED
+row and status 1, and a missing tool is status 3 naming it. No path of a machine is in a script: esp32s3 reads TPP_IDF_PATH and
+TPP_XTENSA_BIN (and, optional, TPP_ESPTOOL_DIR and TPP_ESP_ROM_ELFS), pico2w TPP_PICO_SDK, TPP_FREERTOS_KERNEL and
+TPP_ARM_GCC_BIN, nrf52840dk TPP_ZEPHYR_BASE, TPP_ZEPHYR_SDK and TPP_ZEPHYR_MODULES (a ;-separated list), and all of them
+TPP_CMAKE, TPP_NINJA and a python (TPP_IDF_PYTHON or TPP_PYTHON) and, for nrf52840dk, TPP_DTC, each of which is taken from PATH when
+unset. A script compiles and links; the support table below still says "compiles only". The QEMU tests are os/freertos/qemu/run.sh (the upstream
 FreeRTOS kernel for a Cortex-M3, machine mps2-an385, with the tick counter started just below 2^32 and below 2^31) and
 os/zephyr/qemu/run.sh (qemu_cortex_m3, at 1000 Hz and 32768 Hz ticks); both test the clock, the signal and the hand-over queue,
 need the kernel or the Zephyr tree, the toolchain and qemu-system-arm named in their environment, and download nothing.
@@ -1629,8 +1661,13 @@ Departures from the design that this section was before the code, and why:
 - library.json lists the framework espidf only and pio_extra.py does not read custom_tpp_board, because only the ESP32-S3 has a
   component that PlatformIO could build.
 - UDP and Bluetooth of the Pico are optional targets, because of the licences of the radio driver and of BTstack.
-- Use reports UP again after a full queue, where the design left it down, because Use does not own the connection and the
-  central's Link follows a new session.
+- Use reports UP again after a full queue, where the design left it down, because Use does not own the connection, spec.md 4.6
+  lets a binding that keeps the connection report transport up again while the subscription stands, and the central's Link
+  follows a new session.
+- tpp_link_handover_put2 was added, because tpp_bt_post copied each record into a buffer of 8 + TPP_BT_PORT_MAX_UNIT bytes on the
+  stack of the stack's own task (the Bluetooth RX thread of Zephyr, the task of BTstack).
+- The bytes and the arithmetic of the three Bluetooth ports are functions of link/drivers/bluetooth/layout.h, because NimBLE had
+  written them and BTstack copied them, and Zephyr had the UUID and the name length a third time.
 - The Zephyr port does not use tpp_bt_sink_max_unit, because the host has no call that sets the MTU at run time.
 - The Zephyr port starts a notification on the system work queue, not on the application's task, because there it never waits
   for a buffer.
