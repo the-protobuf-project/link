@@ -27,6 +27,7 @@ name, and a case checks it.
 | `vectors/calls.linkvec` | 133 | Calls as caller and callee, CANCEL, deadlines, BUSY, reply before OPEN (7.1 to 7.6, 14.4, 14.5). |
 | `vectors/crc_binding.linkvec` | 39 | Section 4.3 and 15 on a datagram binding with the CRC trailer. |
 | `vectors/stream.linkvec` | 41 | The stream binding of 4.4: the extra 00, chunks, resynchronisation, Fmax, the frame 01. |
+| `vectors/streaming.linkvec` | 354 | Streaming calls (7.7, 5.4, 6.7, 14.4, 14.5, 15, X8): ITEM, END, RITEM, GRANT, RGRANT, credit, BUSY, admission, failure, cancel, loss. |
 
 ### What each file holds
 
@@ -55,6 +56,8 @@ name, and a case checks it.
 **`crc_binding.linkvec`** (39 cases). Section 4.3 and 15 on a datagram binding with the CRC trailer.
 
 **`stream.linkvec`** (41 cases). Section 4.4: the stream binding, the extra 00, chunks, resynchronisation, Fmax, the frame 01, PACKETS_IN (a frame that fails COBS or is too long is not counted); section 13: the extra 00 in front of the first frame after a silence of 2^31 ms or more.
+
+**`streaming.linkvec`** (354 cases, written by `gen_strm.py` and the modules `gen_strm_*.py`). Section 7.7 and the rows of 14.4, 14.5 for streams; section 15 and X8 as link cases, each side as the link under test (every byte string of X8 and of section 15 is asserted by `lk_strm_check.py` before the file is written): the two walk-throughs of 15 (a slow consumer, a CANCEL while an ITEM is in flight; also with a deadline and with a BUSY), the four method shapes of the convention table, credit rules 1 to 6 (WOULD_BLOCK at the limit and CAN_SEND on a grant, the grant threshold for W = 1, 2, 3, 4 and 15 for both roles, a newer limit that replaces a grant not yet taken, a grant value that is ignored, an item outside the window: MALFORMED and nothing stored, counters past 255 in two streams of 300 items with W = 4, consume() after the call ended and its arguments), the messages built from the call entry (an END behind an ITEM in flight, the order CANCEL, grants, END on one channel, WOULD_BLOCK for the application meanwhile, CAN_SEND as a hint), BUSY (the resend of an ITEM, RITEM, END and of a grant with the limit of that moment, the 9th BUSY of each kind), admission 5.4 step 8 for the five kinds in every state of 14.4 and 14.5 (OK and nothing delivered), ITEM after END, a second END, payload in END, GRANT and RGRANT, a header cut short, call_id 0, a missing ACKREQ (PROTOCOL), a fragmented item (and a fragmented one that is refused at its first fragment), an item above max_message, every result of the item handler, the kinds 9 to 15, NOT_OPEN; `stream_window` 0 on either side (the local sends and the incoming kinds 4 to 8: UNSUPPORTED) and the HELLO byte 15 for W = 0 to 15; the local rejection order of 6.7 for item, end and ritem; the failure of a stream message at its sender (every final status; caller: the completion of 7.5 and the CANCEL; callee: STREAM_FAILED and a reply()); cancel(), a deadline and a REPLY while stream messages are queued, in flight or waiting for a BUSY resend (the seq given back, Replied, no resend); a session lost during a stream by every cause, and the new session that counts again from 0.
 
 The case counts (1108 cases in all) are those of the files after the step `clock` was added; `tools/check_vectors.sh` prints the current ones.
 
@@ -190,6 +193,26 @@ nothing and records nothing, so the rule applies to the step after it. The `got`
   timer of 6.5 runs (the HELLO repeat in state HELLO). The time is a u64, and "no deadline" is the `-` written here, whatever value the
   runtime uses for "no timer" (see `now`).
 
+### Streaming calls
+
+These additions to "linkvec 1" are used only by `streaming.linkvec`; a harness that does not stream skips that file.
+
+- Link key `stream_window` [0]: the own W of the HELLO (byte 15, bits 7-4, spec 3.4). The peer's W is in the HELLO of the `open_*` macros.
+- `item call=N payload=BYTES -&gt; RESULT` (the caller's send of an ITEM), `end call=N -&gt; RESULT` (the caller's END) and `ritem call=N
+  payload=BYTES -&gt; RESULT` (the callee's RITEM). RESULT is one of the local results of 6.7 and 7.7: OK, WOULD_BLOCK, NOT_OPEN, TOO_LARGE,
+  NO_CODEC, INVALID_ARGUMENT, NOT_FOUND, UNSUPPORTED. WOULD_BLOCK of these steps is counted in WOULD_BLOCK like that of `publish`.
+- `consume side=caller|callee call=N n=N -&gt; RESULT`: the application takes n items of the incoming stream (the RITEMs at the caller, the ITEMs
+  at the callee; 7.7 rule 2). RESULT is OK, INVALID_ARGUMENT or NOT_FOUND. **Delivery never consumes: only `consume` does.** Rule 2 lets
+  a runtime count an item as consumed when its delivery returns OK; a runtime that does so must switch it off to run this file.
+- `on_item -&gt; RESULT`: what the item callback returns from now on [OK], for the ITEMs at the callee and the RITEMs at the caller. Like `on_message`: OK, BUSY,
+  NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED (the API value INVALID_ARGUMENT) are used; the results Link cannot use are written as
+  WOULD_BLOCK, NOT_OPEN, TOO_LARGE, NO_CODEC and NOT_FOUND (answered MALFORMED, counted HANDLER_BAD_RESULT and REFUSED_MALFORMED, 7.3).
+- Checks: `got item call=N payload=BYTES` (an ITEM delivered at the callee), `got ritem call=N payload=BYTES` (an RITEM at the caller),
+  `got event REQUEST_END arg=CALL` and `got event STREAM_FAILED arg=CALL status=N` (N: the status of the table of 7.5).
+
+The helpers are `lk_strm` (the packets, the credit counters and the Pair with a stream_window), `lk_strm_check` (X8 and section 15 asserted)
+and `gen_strm_sc`, `gen_strm_sc2` (the script of one call), `gen_strm_lib`; `gen_strm_*` hold the cases.
+
 ### Function cases (no link, for the frame layer)
 
 A function case is a `case` block with its `ref` and one line:
@@ -234,7 +257,7 @@ A function case is a `case` block with its `ref` and one line:
 python3 -I vectors/tools/gen_all.py            # rewrites every vector file (all 13 generators)
 python3 -I vectors/tools/gen_all.py --check    # exit 1 if a checked-in file differs
 python3 -I vectors/tools/gen_NAME.py [--check] # one file: gen_frame, gen_examples, gen_bad, gen_hs_hello, gen_hs_setup,
-                                               # gen_hs_session, gen_rel_*, gen_call, gen_call_crc, gen_stream
+                                               # gen_hs_session, gen_rel_*, gen_call, gen_call_crc, gen_stream, gen_strm
 tools/check_vectors.sh [FILE...]               # syntax of the .linkvec files against this format (now/clock never go back; a link key twice is accepted)
 bazelisk test //tools:check_vectors_test       # the same under Bazel
 ```
@@ -255,6 +278,8 @@ library only; every file is at most 200 lines and every function has a docstring
 | `lk_out` | `Vec(title, strict=False)` (strict: no case ignores an event) with `.run(pair, state)`, `.case(name, ref, pair, steps, ignore=None, io=False)` (io: end with PACKETS_IN and PACKETS_OUT counted from the steps), `.fn(name, ref, line)`, `.text()`; step builders `count`, `got_msg`, `got_res`, `publish`, `call`, `clock(ms)` (the step `clock MS`) |
 | `lk_units` | `stream_units(chunks, max_packet, crc=True)`: the units a 4.4 stream receiver hands to 3.5 (empty frames, COBS errors and FRAME_TOO_LONG left out); `rx_count(steps, pair)`: PACKETS_IN of a list of steps (datagram: non-empty `rx`; stream: framed units) |
 | `lk_jumps` | `JUMPS`: the clock jumps of spec 13 (2^31 ms, 25 days, 2^32 + 50 ms) as (name, ms, text) |
+| `lk_strm`, `lk_strm_check` | the packets of the five stream kinds, `Sender` and `Receiver` (the credit rules of 7.7), `SPair` (a Pair with a stream_window); `lk_strm_check.run()` asserts X8, section 15 and the HELLO byte 15 (called by `lk_selfcheck`) |
+| `gen_strm_sc`, `gen_strm_sc2`, `gen_strm_lib` | `Sc` and `Sx`, the script of one streaming call (seq, credit, CAN_SEND flag), `SVec`, `caller`, `callee`, `pay` |
 | `gen_bad_lib` | `A` (default link), `Raw`, `pub`, `drop(...)`, `probe_ack`, `probe_be`, `probe_ping` |
 
 ## 6. Where this package departs from format.md or fills a silence
@@ -270,6 +295,12 @@ library only; every file is at most 200 lines and every function has a docstring
 - **Zero for a default.** The cases `dflt_*` write `rx_slots`, `tx_slots`, `max_calls`, `frag_window`, `ack_timeout`, `retries`, `reassembly_timeout` or `setup_timeout` as 0, which api.md section 2 replaces by the default of spec 6.5 and 13 (every one of these keys has "0 = default" there), so that a harness passes 0 and the core's own default is what the case shows.
 - **Hand-written digests.** `digests` lists every d(k); the format cannot say "one constant digest for the whole table" (9.3).
 - **`link` wrapping.** `link` lines are repeated to stay inside 120 columns; `ref` texts are kept inside 120 columns too.
+- **Streaming (`streaming.linkvec`).** Where spec 7.7 was silent the spec was changed first and a case checks the new rule (the result of
+  consume(), a second END, the answer to an END, when a grant raises the limit, a message that waits for a BUSY resend); where the
+  walk-through 2 of section 15 gives no W for A, 2 is used (B's is 2); the vectors `grant_equal_and_lower_*` follow the literal text of
+  rule 5 (a value between sent and the limit is taken and lowers it; the same value as the limit is a repeat). A WOULD_BLOCK for the application is
+  returned while an END or a grant waits for the channel; CAN_SEND follows the flag of 6.7 and is reported when the ITEM's slot
+  is freed even when the END or CANCEL takes the position at once. `item` at a callee and `ritem` at a caller name a call of the other table: NOT_FOUND.
 - **Counters PACKETS_IN and PACKETS_OUT** are written at the end of a case from its own `rx` and `tx` steps (generator
   option `io`), so they follow from the steps and the definition in 3.6; they are not a second reading of the spec.
 
@@ -321,5 +352,7 @@ Not covered by any vector:
   spec either), so a case can only leave them out, and a harness that fills in the default of section 2 shows nothing of the core's
   default. The format would need "a key not given is not passed to the core", or a 0 for these keys.
 - An mtu above 65535 (4.2): INVALID_ARGUMENT in both APIs; no vector gives one (see `set_mtu`).
+- Streaming: a runtime that counts an item as consumed when its delivery returns OK (7.7 rule 2, MAY) cannot run `streaming.linkvec` as it is
+  (see "Streaming calls"); no vector has a window above 15 (W is 4 bits).
 - Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the
   codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.
