@@ -31,10 +31,21 @@ class Sx(Sc):
         self.seq[who] = (self.seq[who] + 1) % 256
         return (self.seq[who] - 1) % 256
 
-    def blocked(self, step):
-        """A send step whose result is WOULD_BLOCK (in the text of the step): the CAN_SEND flag is set (6.7); nothing is sent."""
-        self.o(step, "tx -")
+    def blocked(self, step, idle=True):
+        """A send step whose result is WOULD_BLOCK (in the text of the step): the CAN_SEND flag is set (6.7).
+
+        The step is followed by "tx -" (nothing to send) only with idle. When an END or a grant waits for a free
+        position, the next call for bytes returns it (7.7), so the caller passes idle=False and writes that tx itself.
+        """
+        self.o(step, "tx -" if idle else [])
         self.flag = True
+
+    def publish_acked(self, seq):
+        """The final ACK OK of an acknowledged publish with this seq arrives: the publish completes (call=0), CAN_SEND after it if flagged."""
+        self.rx(P.ack_final(CH, 0, seq))
+        self.o("got result call=0 status=0 payload=-")
+        if self.flag:
+            self.can_send()
 
     def take_now(self):
         """The limit of a grant built now (7.7 rule 4): the current limit; granted becomes that value."""

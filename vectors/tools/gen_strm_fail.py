@@ -4,9 +4,10 @@ from gen_strm_lib import callee, caller, pay
 from gen_strm_sc2 import Sx
 from lk_strm import END
 
-# the final ACK status of the refusal -> the status of section 7.5; 1 (BUSY) is only final after the 9th send
-STATUS = {2: 3, 3: 12, 4: 12, 5: 9, 6: 12, 7: 3, 8: 16, 9: 13, 15: 13}
-NAME = {2: "too_large", 3: "unknown_id", 4: "unsupported", 5: "not_open", 6: "no_handler", 7: "malformed", 8: "auth", 9: "reserved9",
+# the final ACK status of the refusal -> the status of section 7.5; 1 (BUSY) is only final after the 9th send;
+# 8 is AUTH only for a SECURE message (3.3): for an item or a grant it is reserved, like 9 and 15, and gives INTERNAL (13)
+STATUS = {2: 3, 3: 12, 4: 12, 5: 9, 6: 12, 7: 3, 8: 13, 9: 13, 15: 13}
+NAME = {2: "too_large", 3: "unknown_id", 4: "unsupported", 5: "not_open", 6: "no_handler", 7: "malformed", 8: "status8", 9: "reserved9",
         15: "reserved15"}
 
 

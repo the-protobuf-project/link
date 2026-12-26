@@ -35,7 +35,7 @@ def queued_item(v):
         if how == "reply":
             s.o("item call=1 payload=02 -> NOT_FOUND", PUBLISH)
             s.tx(P.data(3, P.PUBLISH, 1, P.h_publish(32) + b"\x01", True))
-            s.rx(P.ack_final(3, 0, 1))
+            s.publish_acked(1)
         else:
             c = s.tx(s.m(3))
             s.o("item call=1 payload=02 -> NOT_FOUND", "end call=1 -> NOT_FOUND", "tx -")

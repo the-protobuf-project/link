@@ -32,12 +32,12 @@ def end_behind(v):
     s = Sx(v, caller(2, 2))
     s.open()
     s.o("end call=1 -> OK")
-    s.blocked(PUB)
+    s.blocked(PUB, False)
     s.o("item call=1 payload=01 -> INVALID_ARGUMENT", "end call=1 -> INVALID_ARGUMENT")
-    s.blocked("call ch=3 id=34 deadline=5000 payload=- -> WOULD_BLOCK")
+    s.blocked("call ch=3 id=34 deadline=5000 payload=- -> WOULD_BLOCK", False)
     s.acked(s.tx(s.m(END)))
     s.o("tx -", "state OPEN")
-    s.case("end_takes_free_position", "6.7, 7.7: an END that waits holds the position: WOULD_BLOCK; ITEM or second END: INVALID_ARGUMENT")
+    s.case("end_takes_free_position", "6.7, 7.7: an END at a free position holds it (WOULD_BLOCK, ITEM and END INVALID_ARGUMENT) and is the next tx")
 
 
 def can_send_hint(v):
@@ -48,12 +48,12 @@ def can_send_hint(v):
     s.o("end call=1 -> OK")
     s.blocked(PUB)
     s.acked(m)
-    s.blocked(PUB)
+    s.blocked(PUB, False)
     s.acked(s.tx(s.m(END)))
     s.o("publish ch=3 id=32 ack=1 payload=01 -> OK")
     s.tx(P.data(3, P.PUBLISH, 3, P.h_publish(32) + b"\x01", True))
     s.o("tx -", "state OPEN")
-    s.case("end_can_send_is_a_hint", "6.7, 7.7: CAN_SEND at the ITEM's ACK, the END holds the position: WOULD_BLOCK again; CAN_SEND at the END's")
+    s.case("end_can_send_is_a_hint", "6.7, 7.7: CAN_SEND at the ITEM's ACK, the END takes the position and is the next tx; CAN_SEND again at its ACK")
 
 
 def grant_before_end(v):
