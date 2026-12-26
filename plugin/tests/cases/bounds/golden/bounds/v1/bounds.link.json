@@ -1,0 +1,114 @@
+{
+  "channels_needed": 4,
+  "digests": [
+      "00000000",
+      "e9b4975d",
+      "a2a66be4",
+      "83a20c33"
+  ],
+  "entries": [
+    {
+      "digest": "e9b4975d",
+      "hash": "e7a5ab7a",
+      "id": 32,
+      "input": "bounds.v1.Packet",
+      "kind": "call",
+      "name": "bounds.v1.Sizes.Ask",
+      "output": "bounds.v1.Packet",
+      "removed": false
+    },
+    {
+      "digest": "a2a66be4",
+      "hash": "c118e37f",
+      "id": 33,
+      "input": "google.protobuf.Empty",
+      "kind": "call",
+      "name": "bounds.v1.Sizes.Fetch",
+      "output": "bounds.v1.Packet",
+      "removed": false
+    },
+    {
+      "digest": "83a20c33",
+      "hash": "aba5669d",
+      "id": 34,
+      "input": "bounds.v1.Packet",
+      "kind": "topic",
+      "name": "bounds.v1.Sizes.Push",
+      "output": "google.protobuf.Empty",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 512,
+  "schema_digest": {"hex": "c571225f", "u32": 1596092869},
+  "services": [
+    {
+      "c_prefix": "sizes_link",
+      "cpp_namespace": "bounds::v1::link",
+      "doc": "",
+      "file": "bounds/v1/bounds.proto",
+      "full_name": "bounds.v1.Sizes",
+      "items": [
+        {
+          "channel": 3,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "",
+          "full_name": "bounds.v1.Sizes.Push",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "bounds/v1/bounds.proto", "fixed": false, "full_name": "bounds.v1.Packet", "max_size": 286},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "push",
+          "output": {"file": "google/protobuf/empty.proto", "fixed": true, "full_name": "google.protobuf.Empty", "max_size": 0},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "",
+          "full_name": "bounds.v1.Sizes.Ask",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "bounds/v1/bounds.proto", "fixed": false, "full_name": "bounds.v1.Packet", "max_size": 286},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "ask",
+          "output": {"file": "bounds/v1/bounds.proto", "fixed": false, "full_name": "bounds.v1.Packet", "max_size": 286},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "",
+          "full_name": "bounds.v1.Sizes.Fetch",
+          "id": 33,
+          "idempotent": true,
+          "input": {"file": "google/protobuf/empty.proto", "fixed": true, "full_name": "google.protobuf.Empty", "max_size": 0},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "fetch",
+          "output": {"file": "bounds/v1/bounds.proto", "fixed": false, "full_name": "bounds.v1.Packet", "max_size": 286},
+          "position": 2,
+          "read_only": true,
+          "resource": null
+        }
+      ],
+      "name": "sizes",
+      "package": "bounds.v1"
+    }
+  ]
+}

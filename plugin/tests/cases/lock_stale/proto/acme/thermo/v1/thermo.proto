@@ -1,0 +1,26 @@
+syntax = "proto3";
+package acme.thermo.v1;
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+
+// A thermometer on a device.
+service Thermometer {
+  // Publishes a temperature reading. The device sends it.
+  rpc Reading(.acme.thermo.v1.Reading) returns (google.protobuf.Empty);
+  rpc Calibrate(SetIntervalRequest) returns (SetIntervalResponse);
+  // Sets the reporting interval.
+  rpc SetInterval(SetIntervalRequest) returns (SetIntervalResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message Reading {
+  sint32 centi_c = 1 [(buf.validate.field).sint32 = {gte: -5000, lte: 15000}];
+  uint32 uptime_s = 2;
+}
+message SetIntervalRequest {
+  uint32 ms = 1 [(buf.validate.field).uint32 = {gte: 100, lte: 60000}];
+}
+message SetIntervalResponse {
+  uint32 ms = 1 [(buf.validate.field).uint32 = {gte: 100, lte: 60000}];
+}

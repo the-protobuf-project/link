@@ -1,0 +1,24 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: bounds.v1.Sizes.Ask
+    input: bounds.v1.Packet
+    output: bounds.v1.Packet
+    hash: e7a5ab7a
+    digest: e9b4975d
+  - id: 33
+    kind: call
+    name: bounds.v1.Sizes.Fetch
+    input: google.protobuf.Empty
+    output: bounds.v1.Packet
+    hash: c118e37f
+    digest: a2a66be4
+  - id: 34
+    kind: topic
+    name: bounds.v1.Sizes.Push
+    input: bounds.v1.Packet
+    output: google.protobuf.Empty
+    hash: aba5669d
+    digest: 83a20c33

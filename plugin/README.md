@@ -1,0 +1,82 @@
+# protoc-gen-link
+
+The protoc plugin of Link. It reads a CodeGeneratorRequest, resolves the Link table (ids, channels, deadlines, payload
+sizes), keeps `link.lock`, and writes typed C and C++ wrappers and a JSON contract. The design and every rule it
+implements are in `../docs/generator.md`. It has no dependencies; the crate builds with cargo alone.
+
+## Build
+
+```sh
+export CARGO_TARGET_DIR=$PWD/target     # or any directory outside the sources
+cargo build --release                   # target/release/protoc-gen-link
+```
+
+## Run it with protoc
+
+```sh
+protoc --plugin=protoc-gen-link=target/release/protoc-gen-link \
+       -I proto -I third_party \
+       --link_out=gen --link_opt=target=c+cpp+contract,config=link.yaml,lock=link.lock \
+       proto/acme/thermo/v1/thermo.proto
+```
+
+The output directory gets `acme/thermo/v1/thermo.link.{h,c,hpp,json}` and `link.lock`. Copy `link.lock` to its place
+and commit it. Under buf, put the same string in the `opt:` of a plugin entry.
+
+## Run it with kiln
+
+```sh
+PATH=$PWD/target/release:$PATH kiln --emit=link=gen -I proto -I third_party \
+    -C link.target=c+cpp+contract -C link.config=link.yaml -C link.facts=context proto
+```
+
+kiln 0.3.0 joins the `-C` values with commas. `facts=context` takes the facts that kiln attaches to the request;
+`facts=PATH` takes a file made with `kiln --emit=facts`; without it the contract says in `derived` which fields are
+guesses. kiln must be installed for facts=context, not for the rest. `kiln plugin test` runs the case in
+`testdata/thermometer` (it has no parameter that is a path: kiln 0.3.0 did not find a relative one).
+
+## Parameters
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| target | c, cpp, contract, joined with + (a comma is read only before a token without =) | required |
+| config | path of link.yaml | none |
+| lock | path of link.lock | link.lock next to config, else none |
+| lock_mode | update, check | update |
+| role | device, host, both | both |
+| facts | path of a kiln facts file, or context | none |
+| c_include | proto=header, per proto file | foo/bar.proto becomes foo/bar.pb.h |
+
+Relative paths are opened from the working directory of the process that runs the plugin. An input that is not a
+CodeGeneratorRequest is an error on stderr and exit code 1; every other error is in the response.
+
+## Tests
+
+```sh
+cargo test                                   # unit, golden, wire, request, facts, lock, end to end
+LINK_UPDATE=1 cargo test --test golden       # rewrite tests/cases/*/golden; read the diff
+cargo clippy --all-targets -- -D warnings && cargo fmt --check
+RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
+./check_line_count.sh                        # no source or test file above 200 lines
+kiln plugin test                             # testdata/thermometer under kiln and protoc
+```
+
+The golden cases need `protoc` (`PROTOC`, default /opt/homebrew/bin/protoc). The end-to-end test needs clang and a
+git checkout of the runtime (`LINK_RUNTIME_CPP`, default ../../runtime-cpp): it takes `git archive HEAD src`, builds
+the C and C++ of the thermometer against it in a temporary directory, runs two programs over an in-memory pair of links,
+and removes the directory. nanopb is replaced by a stand-in header in `tests/e2e/include`.
+`tests/cases/thermometer_facts/facts.json` is the output of kiln 0.3.0 for that proto, except the aip.resource of the
+Reading method, which was written by hand to cover a resource.
+
+## What a later Bazel rule needs
+
+- The workspace ignores `plugin/target` (`../.bazelignore`): cargo copies nothing with BUILD files into the tree.
+- A `rust_binary` named protoc-gen-link over `src/main.rs` with a `rust_library` over `src/**`; no crate_universe,
+  since there are no dependencies. Edition 2024 needs rules_rust with Rust 1.85 or newer.
+- A `link_generate` rule: inputs are the protos, link.yaml, link.lock and, if used, the facts file, all as declared
+  files (the plugin opens them by path, from the execution root). The output names depend on the services in the
+  protos (generator.md section 7), so declare a directory output, or let the user list the services.
+- `link.lock` comes out as a file of the run and cannot be written back to the source tree: a rule runs lock_mode=check
+  and fails when the lock is stale; a separate runnable target runs update.
+- The tests need `protoc` (`PROTOC`), the goldens under `tests/cases` as `data`, `CARGO_BIN_EXE_protoc-gen-link`
+  replaced by the location of the binary, and, for the end-to-end test, clang and the runtime snapshot.

@@ -1,0 +1,16 @@
+version: v1
+max_message: 256
+defaults:
+  call: {channel: 2, direction: host_to_device, deadline_ms: 5000}
+  topic: {channel: 1, direction: device_to_host, delivery: best_effort}
+services:
+  - match: "acme.thermo.v1.Thermometer"
+    c_prefix: thermo_link
+methods:
+  - match: "acme.thermo.v1.Thermometer.Reading"
+    kind: topic
+  - match: "acme.thermo.v1.Thermometer.Debug*"
+    kind: skip
+  - match: "acme.thermo.v1.Thermometer.SetPeriod"
+    deadline_ms: 2000
+    renamed_from: "acme.thermo.v1.Thermometer.SetInterval"

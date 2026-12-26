@@ -1,0 +1,468 @@
+{
+  "version": "kiln.facts.v1",
+  "nodes": [
+    {
+      "kind": "file",
+      "name": "acme/thermo/v1/thermo.proto",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        }
+      }
+    },
+    {
+      "kind": "message",
+      "name": "acme.thermo.v1.Reading",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.holds_sensitive": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/holds-sensitive-from-fields"
+        },
+        "aip.primary_key": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.soft_delete": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/soft-delete-from-delete-time"
+        },
+        "aip.stored": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/stored-from-resource"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.timestamps": {
+          "value": [],
+          "source": "derived",
+          "rule": "aip/timestamps-from-fields"
+        }
+      }
+    },
+    {
+      "kind": "message",
+      "name": "acme.thermo.v1.SetIntervalRequest",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.holds_sensitive": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/holds-sensitive-from-fields"
+        },
+        "aip.primary_key": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.soft_delete": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/soft-delete-from-delete-time"
+        },
+        "aip.stored": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/stored-from-resource"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.timestamps": {
+          "value": [],
+          "source": "derived",
+          "rule": "aip/timestamps-from-fields"
+        }
+      }
+    },
+    {
+      "kind": "message",
+      "name": "acme.thermo.v1.SetIntervalResponse",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.holds_sensitive": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/holds-sensitive-from-fields"
+        },
+        "aip.primary_key": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.soft_delete": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/soft-delete-from-delete-time"
+        },
+        "aip.stored": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/stored-from-resource"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.timestamps": {
+          "value": [],
+          "source": "derived",
+          "rule": "aip/timestamps-from-fields"
+        }
+      }
+    },
+    {
+      "kind": "field",
+      "name": "acme.thermo.v1.Reading.centi_c",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.bounds": {
+          "value": {
+            "value": {
+              "max": "15000",
+              "min": "-5000"
+            }
+          },
+          "source": "annotation",
+          "at": {
+            "file": "acme/thermo/v1/thermo.proto",
+            "line": 17,
+            "column": 23
+          }
+        },
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.immutable": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/immutable-from-behavior"
+        },
+        "aip.output_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/output-only-from-behavior"
+        },
+        "aip.references": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.required": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/required-from-behavior"
+        },
+        "aip.sensitive": {
+          "value": false,
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        }
+      }
+    },
+    {
+      "kind": "field",
+      "name": "acme.thermo.v1.Reading.uptime_s",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.bounds": {
+          "value": {},
+          "source": "default"
+        },
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.immutable": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/immutable-from-behavior"
+        },
+        "aip.output_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/output-only-from-behavior"
+        },
+        "aip.references": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.required": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/required-from-behavior"
+        },
+        "aip.sensitive": {
+          "value": false,
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        }
+      }
+    },
+    {
+      "kind": "field",
+      "name": "acme.thermo.v1.SetIntervalRequest.ms",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.bounds": {
+          "value": {
+            "value": {
+              "max": "60000",
+              "min": "100"
+            }
+          },
+          "source": "annotation",
+          "at": {
+            "file": "acme/thermo/v1/thermo.proto",
+            "line": 21,
+            "column": 18
+          }
+        },
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.immutable": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/immutable-from-behavior"
+        },
+        "aip.output_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/output-only-from-behavior"
+        },
+        "aip.references": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.required": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/required-from-behavior"
+        },
+        "aip.sensitive": {
+          "value": false,
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        }
+      }
+    },
+    {
+      "kind": "field",
+      "name": "acme.thermo.v1.SetIntervalResponse.ms",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.bounds": {
+          "value": {
+            "value": {
+              "max": "60000",
+              "min": "100"
+            }
+          },
+          "source": "annotation",
+          "at": {
+            "file": "acme/thermo/v1/thermo.proto",
+            "line": 24,
+            "column": 18
+          }
+        },
+        "aip.description": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.immutable": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/immutable-from-behavior"
+        },
+        "aip.output_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/output-only-from-behavior"
+        },
+        "aip.references": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.required": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/required-from-behavior"
+        },
+        "aip.sensitive": {
+          "value": false,
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "",
+          "source": "default"
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "name": "acme.thermo.v1.Thermometer",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.description": {
+          "value": "A thermometer on a device.",
+          "source": "derived",
+          "rule": "aip/description-from-comment"
+        },
+        "aip.error_domain": {
+          "value": "",
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "A thermometer on a device.",
+          "source": "derived",
+          "rule": "aip/summary-from-description"
+        }
+      }
+    },
+    {
+      "kind": "method",
+      "name": "acme.thermo.v1.Thermometer.Reading",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.classification": {
+          "value": {
+            "class": "custom",
+            "verb": "reading"
+          },
+          "source": "derived",
+          "rule": "aip/classify-method"
+        },
+        "aip.custom_verb": {
+          "value": "reading",
+          "source": "derived",
+          "rule": "aip/custom-verb-from-path"
+        },
+        "aip.description": {
+          "value": "Publishes a temperature reading. The device sends it.",
+          "source": "derived",
+          "rule": "aip/description-from-comment"
+        },
+        "aip.destructive": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/destructive-from-class"
+        },
+        "aip.idempotent": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/idempotent-from-verb"
+        },
+        "aip.method_class": {
+          "value": "custom",
+          "source": "derived",
+          "rule": "aip/class-from-shape"
+        },
+        "aip.read_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/read-only-from-class"
+        },
+        "aip.resource": {
+          "value": {
+            "kind": "resource",
+            "name": "acme.thermo.v1/Thermometer",
+            "file": "acme/thermo/v1/thermo.proto"
+          },
+          "source": "annotation"
+        },
+        "aip.summary": {
+          "value": "Publishes a temperature reading.",
+          "source": "derived",
+          "rule": "aip/summary-from-description"
+        }
+      }
+    },
+    {
+      "kind": "method",
+      "name": "acme.thermo.v1.Thermometer.SetInterval",
+      "file": "acme/thermo/v1/thermo.proto",
+      "facts": {
+        "aip.classification": {
+          "value": {
+            "class": "custom",
+            "verb": "set"
+          },
+          "source": "derived",
+          "rule": "aip/classify-method"
+        },
+        "aip.custom_verb": {
+          "value": "set",
+          "source": "derived",
+          "rule": "aip/custom-verb-from-path"
+        },
+        "aip.description": {
+          "value": "Sets the reporting interval.",
+          "source": "derived",
+          "rule": "aip/description-from-comment"
+        },
+        "aip.destructive": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/destructive-from-class"
+        },
+        "aip.idempotent": {
+          "value": true,
+          "source": "derived",
+          "rule": "aip/idempotent-from-verb"
+        },
+        "aip.method_class": {
+          "value": "custom",
+          "source": "derived",
+          "rule": "aip/class-from-shape"
+        },
+        "aip.read_only": {
+          "value": false,
+          "source": "derived",
+          "rule": "aip/read-only-from-class"
+        },
+        "aip.resource": {
+          "value": null,
+          "source": "default"
+        },
+        "aip.summary": {
+          "value": "Sets the reporting interval.",
+          "source": "derived",
+          "rule": "aip/summary-from-description"
+        }
+      }
+    }
+  ]
+}

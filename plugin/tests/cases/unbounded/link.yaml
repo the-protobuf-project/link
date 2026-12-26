@@ -1,0 +1,4 @@
+version: v1
+methods:
+  - match: "acme.thermo.v1.Thermometer.Reading"
+    kind: topic

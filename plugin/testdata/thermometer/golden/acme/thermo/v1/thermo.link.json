@@ -1,0 +1,84 @@
+{
+  "channels_needed": 3,
+  "digests": [
+      "00000000",
+      "040044b6",
+      "9fe48d81"
+  ],
+  "entries": [
+    {
+      "digest": "040044b6",
+      "hash": "3b4bf552",
+      "id": 32,
+      "input": "acme.thermo.v1.Reading",
+      "kind": "call",
+      "name": "acme.thermo.v1.Thermometer.Reading",
+      "output": "google.protobuf.Empty",
+      "removed": false
+    },
+    {
+      "digest": "9fe48d81",
+      "hash": "c680ba55",
+      "id": 33,
+      "input": "acme.thermo.v1.SetIntervalRequest",
+      "kind": "call",
+      "name": "acme.thermo.v1.Thermometer.SetInterval",
+      "output": "acme.thermo.v1.SetIntervalResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 1024,
+  "schema_digest": {"hex": "e5afa9bc", "u32": 3165237221},
+  "services": [
+    {
+      "c_prefix": "thermometer_link",
+      "cpp_namespace": "acme::thermo::v1::link",
+      "doc": "A thermometer on a device.",
+      "file": "acme/thermo/v1/thermo.proto",
+      "full_name": "acme.thermo.v1.Thermometer",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Publishes a temperature reading.",
+          "full_name": "acme.thermo.v1.Thermometer.Reading",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.Reading", "max_size": 10},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "reading",
+          "output": {"file": "google/protobuf/empty.proto", "fixed": true, "full_name": "google.protobuf.Empty", "max_size": 0},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sets the reporting interval.",
+          "full_name": "acme.thermo.v1.Thermometer.SetInterval",
+          "id": 33,
+          "idempotent": true,
+          "input": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.SetIntervalRequest", "max_size": 4},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "set_interval",
+          "output": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.SetIntervalResponse", "max_size": 4},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "thermometer",
+      "package": "acme.thermo.v1"
+    }
+  ]
+}

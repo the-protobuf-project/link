@@ -1,6 +1,6 @@
 # protoc-gen-link: generator design
 
-Status: design, nothing built. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests.
+Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests.
 
 ## 1. Scope and non-goals
 protoc-gen-link reads one or more proto services and writes typed Link code: an id table, typed publish and call functions, handler types, buffer sizes, and digests of the table and of the payload schemas. It also owns link.lock, the file that fixes ids.
@@ -15,7 +15,7 @@ protoc-gen-link reads one or more proto services and writes typed Link code: an 
 
 Independence rule: every runtime stays usable by hand. A table of ids, written by hand, with one constant digest, must work. The generator removes typing and mistakes; it adds no feature the runtime needs.
 
-Implementation: Rust, edition 2024, stable, on the kiln-abi crate, in link/plugin. Builds with Bazel (rules_rust) and cargo. No source file is longer than 200 lines.
+Implementation: Rust, edition 2024, stable, in link/plugin, with no dependencies at all (a wire reader, a JSON reader, a YAML subset and SHA-256 are written by hand, so the plugin runs under protoc, buf and kiln on the request alone; the kiln-abi crate is not used). Builds with Bazel (rules_rust) and cargo. No source file is longer than 200 lines.
 
 ## 2. Input
 ### 2.1 From the request
@@ -25,32 +25,53 @@ Implementation: Rust, edition 2024, stable, on the kiln-abi crate, in link/plugi
 | Method input and output names | payload types; both must resolve to messages |
 | Method client_streaming and server_streaming | any true value is an error (section 3) |
 | Messages, fields, enums (IR) | the schema digest (5.4) and the size computation (section 8) |
-| Field type, type_name, cardinality, map_key, number, expanded, delimited, required | canonical descriptor (5.4); these are already resolved by kiln for editions, so the plugin does not read feature sets itself |
+| Field type, type_name, cardinality, map_key, number, expanded, delimited, required | canonical descriptor (5.4). The plugin resolves the edition features itself from the descriptors (the defaults of the syntax or edition, then file, message and field features), so protoc and kiln give the same digest |
 | Resource patterns (IR Resource.patterns), reached through the aip.resource fact | the topic subject for the gateway, written to the contract target only; it is never on the wire |
 | Parameters on the command line | 2.3 |
 
-Imported-only files give types, no services, no comments in the output.
+Imported-only files give types, no services, no comments in the output. In v1 the plugin reads the descriptors of the request, not the IR; the IR would be needed only for resource patterns (2.2), which are not produced yet.
 
 ### 2.2 From kiln facts
 | Fact key | Scope | What it gives | Use |
 | --- | --- | --- | --- |
-| aip.method_class | method | get, list, create, update, delete, ..., custom | default hint only: reported in the contract target; it never changes a kind |
-| aip.resource | method | the resource the method works on, or null | resource name for the subject; with IR patterns gives the subject pattern |
-| aip.idempotent, aip.read_only | method | calling twice equals once; changes nothing | contract target field idempotent; a call that is not idempotent gets a comment "do not retry above Link" in C and C++ |
-| aip.bounds | field | {length, bytes, items, value, each}; numbers as decimal text for value | buffer sizes (section 8). Absent member = no bound |
-| aip.summary | any | first sentence of the comment | doc comment on the generated function |
+| aip.method_class | method | get, list, create, update, delete, ..., custom | reported in the contract target (item field method_class); it never changes a kind |
+| aip.resource | method | the resource the method works on, or null | contract item field resource (the name, or null). The subject pattern needs IR patterns and is not produced yet |
+| aip.idempotent, aip.read_only | method | calling twice equals once; changes nothing | contract item fields idempotent and read_only; a call that is not idempotent gets the comment "Not idempotent: do not retry above Link." in the C header (the C++ header has none) |
+| aip.bounds | field | {length, bytes, items, value, each}; numbers as decimal text for value | not read in v1: the sizes of section 8 come from the buf.validate options in the descriptors of the request, which hold the same bounds, so a protoc run gives the same sizes as a kiln run |
+| aip.summary | any | first sentence of the comment | doc comment on the generated C function and the item field doc of the contract |
 
-Facts are read with the per-file helper (facts_file, ir_file) for the files being generated, not the whole graph. A fact that is missing is treated as "no information": a missing aip.bounds on a string or bytes field is an error (section 3), a missing aip.idempotent is false. Link has no kiln fact for "topic": the intent comes from link.yaml.
+Where the facts come from. The plugin is a protoc plugin on its own, so it takes facts only when asked, and the output is then the same under kiln, protoc and buf:
+
+| Parameter | Source |
+| --- | --- |
+| facts=PATH | a file in the shape of "kiln --emit=facts" (format "kiln.facts.v1"; only the nodes of kind method are used, the other nodes are ignored). Another format is an error |
+| facts=context | the same JSON from the member facts of the Context that kiln attaches to the request (field 536870911). Under protoc there is no Context and this is an error |
+| none | the plugin guesses (below) and does not look at the Context |
+
+(The kiln-abi helpers facts_file and ir_file are not used: the plugin has no dependencies and reads the whole facts text.) A fact that is missing, for one method or for the whole run, is "no information": the item keeps the plugin's own guess for that field, and the contract names the field in the item's derived list (sorted). A fact that is present always wins over the guess, also when they differ (a method with idempotency_level IDEMPOTENT and aip.idempotent false is not idempotent). The guesses:
+
+| Item field | Guess without the fact |
+| --- | --- |
+| doc | the first sentence of the leading comment |
+| idempotent | idempotency_level is IDEMPOTENT or NO_SIDE_EFFECTS |
+| method_class | get, list, create, update or delete when the method name starts with Get, List, Create, Update or Delete; else custom |
+| read_only | idempotency_level is NO_SIDE_EFFECTS |
+| resource | null |
+
+The contract's top-level member facts is "kiln.facts.v1" when facts were given and "none" otherwise. A missing aip.bounds on a string or bytes field is an error (section 3) whatever the facts say, because the bounds come from the options. Link has no kiln fact for "topic": the intent comes from link.yaml.
 
 ### 2.3 Parameters
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract (a comma list is allowed) | required |
+| target | c, cpp, contract; several targets are joined with + (target=c+cpp+contract) | required |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
+| facts | path of a kiln facts file, or context (2.2) | none |
 | role | device, host, both | both |
 | c_include | include line for the nanopb or Buffers header of the payload types, per file, as proto=header pairs | derived: foo/bar.proto becomes foo/bar.pb.h |
+
+Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
 
 Unknown parameters are errors. Under kiln they are passed with -C link.KEY=VALUE (9.1); under protoc as --link_opt or the part before the colon in --link_out.
 
@@ -75,7 +96,7 @@ Strict: an unknown key anywhere is an error naming the key and line. Rules match
 | methods[].kind | topic, call, skip | call | skip = no id, no code |
 | methods[].direction | as above | per kind default | |
 | methods[].channel | int 1..15 | per kind default | |
-| methods[].delivery | best_effort, acknowledged | per kind default | a call must be acknowledged; best_effort on a call is an error |
+| methods[].delivery | best_effort, acknowledged | per kind default | a call must be acknowledged; best_effort on a call is an error. A topic may be acknowledged: the C publish function then passes TPP_LINK_PUB_ACK, the C++ constant gets .acknowledged = true, and the comment line of the topic says acknowledged. A best-effort topic passes flags 0 |
 | methods[].deadline_ms | int | default | calls only |
 | methods[].renamed_from | full name | none | keeps the id of an entry renamed from this name (4.2) |
 
@@ -106,11 +127,12 @@ Built once in model/. Targets only spell names. Every default and every check is
 
 | Level | Field | Content |
 | --- | --- | --- |
-| Model | services | sorted by full name |
+| Model | services | in the order of the files to generate sorted by path, the services of a file in file order |
 | | entries | all lock entries in position order, live and removed |
 | | digests | d(0..n), schema digest, as u32 and hex |
 | | warnings | never in output |
 | | channels_needed | highest channel used + 1 |
+| | facts | kiln.facts.v1 when facts were given, else none |
 | Service | full_name, name (snake_case), package, file, doc | |
 | | c_prefix, cpp_namespace | defaults of 2.4 |
 | Item (one per live method) | position, id | from the lock |
@@ -118,7 +140,7 @@ Built once in model/. Targets only spell names. Every default and every check is
 | | full_name, name (snake_case), doc (aip.summary) | |
 | | direction, channel, delivery, deadline_ms | defaults applied |
 | | input, output | MessageRef: proto full name, file, size |
-| | idempotent, read_only, method_class, subject | from facts and IR patterns; subject only for topics with a resource |
+| | idempotent, read_only, method_class, resource, derived | from facts (2.2); derived lists the fields that are the plugin's guess. The subject of a topic (IR patterns) is not produced yet |
 | MessageRef | full_name, file, max_size, fixed | max encoded bytes (section 8); fixed if the size cannot vary |
 | Entry (lock) | position, id, kind, name, input, output, hash, digest, removed, created_as | 4.1 |
 
@@ -128,9 +150,9 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | --- | --- |
 | Streaming method | acme.thermo.v1.Thermometer.Watch: streaming methods are not supported by Link v1 (server_streaming); use a topic with a unary method or mark it kind: skip |
 | Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty, found acme.thermo.v1.Ack |
-| Unbounded string, bytes, repeated or map | acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
+| Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
 | Payload too large | acme.thermo.v1.Snapshot: needs at most 1100 bytes, max_message is 1024 |
-| Recursive message | acme.thermo.v1.Node: message contains itself through field child; a bound cannot be computed |
+| Recursive message | acme/thermo/v1/thermo.proto: acme.thermo.v1.Node: message contains itself through field child; a bound cannot be computed |
 | Best effort call | acme.thermo.v1.Thermometer.SetInterval: a call must be acknowledged (link.yaml line 14) |
 | Channel out of range | acme.thermo.v1.Thermometer.Reading: channel 16 is not in 1..15 (channel 0 is Link's control channel) |
 | Deadline out of range | acme.thermo.v1.Thermometer.SetInterval: deadline_ms 0 is not in 1..2097151 |
@@ -139,7 +161,11 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | Rule needs a missing method | link.yaml line 12: renamed_from "acme.thermo.v1.Thermometer.Old": no live lock entry has this name |
 | Lock errors | see 4.2 |
 
-Warnings (stderr only): a rule that matched nothing; a renamed_from that is already applied; a channel above the default runtime channel count (4), with the constant channels_needed in the output so a build can check it; a kind change, or a change of the input or output type, of an existing name (4.2).
+Warnings (stderr only): a rule that matched nothing; a channel above the default runtime channel count (4), with the constant channels_needed in the output so a build can check it; a kind change, or a change of the input or output type, of an existing name (4.2).
+
+How the errors are reported. One run collects all its errors and stops before it writes any file. They go into the error member of the CodeGeneratorResponse, one per line, in this order: methods in file order (streaming, topic output, delivery, channel, deadline), then sizes (max_message, unbounded fields, recursion), then C name collisions, then the lock. protoc prints the text after "--link_out: "; kiln shows the plugin's text. The texts of the table are the exact texts, with two details: size errors of fields and messages begin with the proto file name and ": ", and the best-effort call error ends with " (link.yaml line N)" only when a rule matched. The max_message check reads the largest encoded size of the input message of every live item and of the output message of every call (a topic's Empty has size 0), without a length prefix, and fails when it is above max_message; a message used by several methods is reported once for each method.
+
+An input that is not a CodeGeneratorRequest (empty, bad wire data, a truncated field, a varint of more than 10 bytes, a length beyond the input, an unbalanced or too deeply nested group, invalid UTF-8 in a string, no file_to_generate, or a file_to_generate that is not among the proto_file entries) has no valid request to answer: the plugin writes "protoc-gen-link: invalid request: not a CodeGeneratorRequest: REASON" to stderr, nothing to stdout, and exits with 1.
 
 ## 4. link.lock
 ### 4.1 Format
@@ -182,7 +208,7 @@ hash and digest are 8 lowercase hex digits: the first 4 bytes of a SHA-256, in b
 | Stability | an id never changes and is never reused; an entry is never moved or deleted |
 | Removal | a live entry whose name is no longer a live method (deleted, kind: skip, or a rule change) becomes removed: true. The line stays. The runtime answers its id with UNKNOWN_ID, so its position still counts in n |
 | Re-adding | a removed name that appears again gets a new entry and a new id; it is never revived. Two entries may share a name only if all but one are removed |
-| Rename | a method with a new full name keeps the id only if the matching link.yaml rule has renamed_from naming a live entry. Then name changes, created_as is set to the old creation text if it was empty, hash and digest stay. Without renamed_from: old entry removed, new entry appended (a new id) |
+| Rename | a method with a new full name keeps the id only if the first rule that matches the new name has renamed_from OLD, and OLD is a live entry that no current method keeps and that has the same kind, input and output. Then name changes, created_as is set to the old creation text if it was empty, hash and digest stay. No live entry named OLD: error (section 3). An entry with another kind, input or output: warning, and the new name gets a new id. Once the rename is in the lock, the new name is live and the key does nothing: no error, no warning; the rule may stay or go. Without renamed_from: old entry removed, new entry appended (a new id) |
 | Kind or message type change | same name, other kind, or same name and kind but another input or output message type: removal plus a new entry with a new id, with a warning. The id never keeps another type: equal NAMES digests must mean equal type names for every id, so that two peers never decode one id as two types |
 | Collision | two live entries with one name, two entries with one id, or an id that is not position + 31: error |
 | Limit | more than 12256 entries (removed ones included): error. At 12000 a warning |
@@ -250,7 +276,7 @@ Canonical descriptor, exact. It is built from the IR, not from FileDescriptorPro
 1. every message, sorted by full name (bytewise, no leading dot), each as one line M|full name followed by its fields sorted by number, one line each: F|number|cardinality|type|type_name|map_key|flags
 2. every enum, sorted by full name: E|full name|closed or open, then one line V|number per distinct value number, ascending
 
-Field columns: cardinality is singular, optional, repeated or map (as in the IR); type is the IR type string (int32, sint32, string, message, enum, ...); type_name is the full name for message and enum types, else empty; map_key is the key type for maps, else empty; flags is a comma list in this order of the words delimited, expanded, required, or empty. Not included: field names, json names, oneof membership, default values, comments, options, reserved ranges, file names, and every aip.bounds fact (so a changed bound never changes the digest). Result: first 4 bytes of SHA-256 of the text.
+Field columns: cardinality is singular, optional, repeated or map, by these rules: repeated for a repeated field, and map for a repeated field whose element is a map entry message; singular for a field with implicit presence (proto3 without optional, an edition field with field_presence IMPLICIT) and for every required field; optional for all others: proto2 optional, proto3 optional, field_presence EXPLICIT, every singular message field, and every member of a real oneof (a proto3 optional field is not in a real oneof); type is the IR type string (int32, sint32, string, message, enum, ...); type_name is the full name for message and enum types, else empty; map_key is the key type for maps, else empty; flags is a comma list in this order of the words delimited (a group, or message_encoding DELIMITED), expanded (a repeated number, bool or enum that is not packed: the proto2 default, repeated_field_encoding EXPANDED, or [packed=false]) and required (the label required, or LEGACY_REQUIRED presence), or empty. Not included: field names, json names, oneof membership, default values, comments, options, reserved ranges, file names, and every aip.bounds fact (so a changed bound never changes the digest). Result: first 4 bytes of SHA-256 of the text.
 
 Worked example (live entries 32 and 33; Reading has fields 1 sint32 and 2 uint32; both SetInterval messages have field 1 uint32). The text is the 8 lines, each ended by LF:
 
@@ -297,13 +323,34 @@ A prefix is detected only by length, not by search: two locks that share entries
 | cpp | NAME.link.hpp | header-only: constexpr Topic and Method values with ids and channels, constexpr digests and sizes; no exceptions, no RTTI, no heap |
 | contract | NAME.link.json | the Model: sorted keys, 2-space indent, hex digests, no spans, no timestamps; for other emitters (Kotlin later) |
 
-NAME is the proto file stem for one file, else the service name. link.lock is a fourth output in update mode (9.2).
+Output names. NAME is chosen per service. When the run has one service, NAME is the path of its proto file without .proto (acme/thermo/v1/thermo). When the run has several services, in one file or in several, each service has NAME = the directory of its file plus the service name as written (acme/thermo/v1/Thermometer), so no two of them share a file. The contract target writes one file for the whole run, with every service in it: NAME.link.json of the one service, or link.link.json in the root of the output when there are several. link.lock is a further output in update mode, in the root of the output (9.2); in check mode no lock is written.
 
 ### 7.1 Thermometer: the service
+The method Reading and the message Reading have the same name; inside a service protoc looks a name up in the service first and finds the method, so the input type is written with its full name. This file compiles with protoc (the buf.validate proto is on the include path):
+
 ```proto
+syntax = "proto3";
+package acme.thermo.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+
 service Thermometer {
-  rpc Reading(Reading) returns (google.protobuf.Empty);              // topic, device to host
-  rpc SetInterval(SetIntervalRequest) returns (SetIntervalResponse); // call, host to device
+  rpc Reading(.acme.thermo.v1.Reading) returns (google.protobuf.Empty); // topic, device to host
+  rpc SetInterval(SetIntervalRequest) returns (SetIntervalResponse) {   // call, host to device
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message Reading {
+  sint32 centi_c = 1 [(buf.validate.field).sint32 = {gte: -5000, lte: 15000}];
+  uint32 uptime_s = 2;
+}
+message SetIntervalRequest {
+  uint32 ms = 1 [(buf.validate.field).uint32 = {gte: 100, lte: 60000}];
+}
+message SetIntervalResponse {
+  uint32 ms = 1 [(buf.validate.field).uint32 = {gte: 100, lte: 60000}];
 }
 ```
 
@@ -434,7 +481,7 @@ int32_t thermo_link_on_request(void *user, const tpp_link_request *r);
 
 The dispatch functions are written in NAME.link.c. Each one switches on the id, decodes the payload with the codec of that id into a local message, and calls the typed handler; a decode error returns TPP_LINK_E_INVALID_ARGUMENT. For a call the dispatch builds a thermo_link_call_ctx from the request and the codecs, and the handler answers through thermo_link_reply_set_interval, which calls tpp_link_reply_msg, before it returns OK or later. If that returns WOULD_BLOCK the handler has done nothing yet and returns TPP_LINK_E_BUSY (the caller sends it again). Callbacks carry no clock (api.md section 2: no callback struct has a time field), so the handler passes now_ms to the reply function. An id that is removed (34 here), or that is not in the table, returns TPP_LINK_E_UNKNOWN_ID; a kind that does not fit (a call id in on_message) returns TPP_LINK_E_UNSUPPORTED. The core needs no removed bitmap.
 
-With role=device the host-only parts (call_set_interval, the Reading handler) are not written. The wrappers are thin: they pass the id, channel and flags that the lock and link.yaml fixed. The scratch buffer of NAME_MAX_SIZE bytes lives on the stack of the wrapper; nothing is allocated.
+With role=device the host-only parts (call_set_interval, the Reading handler) are not written. The dispatch functions still list every live id of the table, so that the answer tells why nothing ran. An id that this role does not receive returns TPP_LINK_E_NO_HANDLER, not UNKNOWN_ID: with role=device the Reading id (a topic the device publishes) in on_message, with role=host the SetInterval id (a call the host makes) in on_request. UNKNOWN_ID is only for removed ids and ids that are not in the table; a kind that does not fit (a call id in on_message, a topic id in on_request) returns UNSUPPORTED whatever the role. With role=both every id is received. The wrappers are thin: they pass the id, channel and flags that the lock and link.yaml fixed. The scratch buffer of NAME_MAX_SIZE bytes lives on the stack of the wrapper; nothing is allocated.
 
 ### 7.3 C++: hand-written and generated
 Hand-written, against tpp::link (api.md 1.2):
@@ -449,49 +496,60 @@ constexpr tpp::link::Method<SetIntervalRequest, SetIntervalResponse> kSetInterva
 auto r = link.publish(kReading, msg, now_ms);
 ```
 
-Generated NAME.link.hpp (shortened):
+Generated NAME.link.hpp (shortened, from the golden file):
 
 ```cpp
-// GENERATED by protoc-gen-link. DO NOT EDIT.
+// GENERATED by protoc-gen-link. DO NOT EDIT. Source: acme/thermo/v1/thermo.proto
 #pragma once
 #include <array>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <tpp/link.hpp>
+#include "acme/thermo/v1/thermo.pb.h"
 namespace acme::thermo::v1::link {
 inline constexpr std::size_t kTableSize = 3;
 inline constexpr std::uint32_t kNamesDigest = 0x14bbbe7fu;
 inline constexpr std::uint32_t kSchemaDigest = 0xbca9afe5u;
 inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x09e263a3u, 0x38efee64u, 0x14bbbe7fu};
 inline constexpr std::array<std::uint32_t, 1> kRetired{34};   // removed ids: pass each to link.retire
+inline constexpr std::uint32_t kChannelsNeeded = 3;
 inline constexpr std::size_t kReadingMaxSize = 10;
 
 // Topic Reading: device to host, channel 1, best effort.
-inline constexpr tpp::link::Topic<Reading> kReading{.id = 32, .channel = 1};
+inline constexpr tpp::link::Topic<::acme::thermo::v1::Reading> kReading{.id = 32, .channel = 1};
+
 // Call SetInterval: host to device, channel 2, acknowledged.
-inline constexpr tpp::link::Method<SetIntervalRequest, SetIntervalResponse> kSetInterval{.id = 33, .channel = 2};
+inline constexpr tpp::link::Method<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> kSetInterval{.id = 33, .channel = 2};
 inline constexpr std::chrono::milliseconds kSetIntervalDeadline{5000};
 }  // namespace acme::thermo::v1::link
 ```
 
+The include and the type names. The header includes the payload header of every message it names, by the rule of the C target: the c_include pair for the declaring proto file, else foo/bar.proto becomes foo/bar.pb.h (the include of the example is derived, since no c_include is given). The payload types are written fully qualified, ::package::Name, with nested messages as ::package::Outer::Inner; so the included header must declare them in the proto namespace. Buffers will; nanopb generates C structs only (acme_thermo_v1_Reading), so a nanopb user supplies the aliases in the included header (using Reading = ::acme_thermo_v1_Reading; in namespace acme::thermo::v1, as tests/e2e/include does) or names another header with c_include. The constants are k plus the method name as written (kReading), k plus Deadline for a call, and k plus the message name and MaxSize for each payload message (nested names joined).
+
 The caller gives the numbers to the link as in api.md 1.2: `.names = {.count = kTableSize, .digest = kNamesDigest}` and `.schema_digest = kSchemaDigest`. Id 34 is removed: the generated header lists the removed ids (kRetired) and the caller passes each to link.retire (api.md section 5.1), so the link rejects a send of it and answers it UNKNOWN_ID, not NO_HANDLER (spec.md section 9.3, Names); the core keeps no table of them. The CodecFor<T> specialisations are not generated (the payload encoders are out of scope, section 1); nanopb or Buffers adapters supply them. Ids are plain constexpr values, not template arguments, so a topic or method value carries its id and channel together with its types, and the by-hand version writes the same line with the numbers typed by hand.
 
 ## 8. Buffer sizes, nanopb and Buffers
-Max encoded size per message, computed in model/sizes from aip.bounds. Tag = 1 byte for numbers up to 15, 2 up to 2047. The length prefix of a length-delimited value is a varint of its size.
+Max encoded size per message, computed in model/sizes from the buf.validate bounds (the same bounds as aip.bounds). Tag = varint of number x 8 + wire type: 1 byte for numbers up to 15, 2 up to 2047. The length prefix of a length-delimited value is a varint of its size. A bound that is given twice (len and max_len, gt and gte) counts as the tighter one; an exclusive bound counts as the inclusive one next to it (lt 10 is lte 9). Presence does not change a size: singular, optional and required fields count the same. The size of a message does not include the length prefix it gets when it is a field of another message, and does not include unknown fields.
 
-| Field type | Maximum bytes of value |
+| Field type | Maximum bytes of value (the tag is added once per field, or per element when the elements carry their own tag) |
 | --- | --- |
-| bool, enum | 1 (enum with a negative value or no bound: 10) |
-| int32, int64, uint64 | 10 unless value bounds give a shorter varint; uint32: 5 |
-| sint32, sint64 | from the zigzag of the larger magnitude of value min and max |
+| bool | 1 |
+| enum | the varint of the largest value number of the enum; 10 when any value number is negative (open and closed enums alike) |
+| int32, int64 | the varint of the max bound when min and max are both given and min >= 0; else 10 (a negative number takes 10 bytes) |
+| uint32, uint64 | the varint of the max bound when given; else 5 (uint32) or 10 (uint64) |
+| sint32, sint64 | the varint of the larger zigzag of min and max when both are given; else 5 (sint32) or 10 (sint64) |
 | fixed32, sfixed32, float | 4 |
 | fixed64, sfixed64, double | 8 |
-| string | length prefix + bounds.bytes max, else bounds.length max x 4 (UTF-8); no bound is an error |
-| bytes | length prefix + bounds.bytes max; no bound is an error |
-| repeated | items max x (element size with its tag); each applies to elements; no items bound is an error |
-| map | items max x (entry: key + value + 2 tags + length prefix) |
-| message | length prefix + its max size; recursion is an error |
+| string | length prefix + n, where n is the bytes bound (max_bytes, len_bytes) if given, else the character bound (len, max_len) x 4 (UTF-8); no bound is an error |
+| bytes | length prefix + the max_len bound; no bound is an error |
+| message | length prefix + its max size; a group (delimited) has no length prefix but the end tag, one more tag of the field; recursion is an error |
+| repeated, packed (numbers, bool, enum) | tag + varint(n x e) + n x e, with n = max_items and e = the element size by the rows above, using the each bounds; no max_items is an error |
+| repeated, expanded, string, bytes or message | n x (tag + e) |
+| map | n x (tag + varint(entry) + entry), n = max_pairs, entry = 2 + key size + value size (the entry tags are 1 byte each), with the keys and values bounds; no max_pairs is an error |
+| oneof | only the largest member of a real oneof counts, once |
 
-Sizes are upper bounds, never promises of equality. The constant NAME_MAX_SIZE is emitted per message; the generator checks every input and output of a live entry against max_message (default 1024, link.yaml may lower it).
+Sizes are upper bounds, never promises of equality. The constant NAME_MAX_SIZE is emitted per message; the generator checks every input and output of a live entry against max_message (default 1024, link.yaml may lower it), see "How the errors are reported" in section 3. A message with no fields is fixed (size 0) and is the only fixed one.
 
 Boundary: the generator computes the size to size the Link buffers. It does not write nanopb options and does not include the nanopb headers except through c_include for the type names. Nanopb needs max_size and max_count in a .options file to make its structs static. Buffers will derive that file from the same bounds (proposal 0029); until Buffers has the target, the example keeps a hand-written .options file with a header comment saying that it is hand-written and must match the proto bounds. A static assertion in the generated C (_Static_assert(acme_thermo_v1_Reading_size <= THERMO_LINK_READING_MAX_SIZE, "...")) is written when the parameter nanopb_assert=1 is set, so a wrong .options file fails at compile time. (Open decision 10.3.)
 
@@ -503,7 +561,7 @@ Boundary: the generator computes the size to size the Link buffers. It does not 
 | protoc | protoc --link_out=out --link_opt=target=c,lock=link.lock proto/thermo.proto | the kiln-abi helper runs kiln on the descriptor set from stdin and reads the Context; kiln must be on PATH |
 | buf | a buf.gen.yaml plugin entry with opt: target=c,... | same as protoc |
 
-The -C form is NAME.KEY=VALUE, repeatable, as kiln --help and the kiln README ("Generating code") give it; kiln's docs/plugins.md does not say how parameters reach a plugin (its tests only show a params file holding the parameter string), so how several -C values are joined into the request parameter is not documented and the plugin must be tested with it. Pin the kiln release in CI and the kiln-abi crate to the same version (the kiln must be new enough for stdin input and plugin-context). Set KILN_PLUGIN_CACHE=off in tests. The README says that kiln is required for protoc and buf users. Crate choices (YAML, SHA-256) under Bazel are open.
+The -C form is NAME.KEY=VALUE, repeatable, as kiln --help and the kiln README ("Generating code") give it; kiln's docs/plugins.md does not say how parameters reach a plugin (its tests only show a params file holding the parameter string), so how several -C values are joined into the request parameter is not documented; kiln 0.3.0 joins them with commas (observed), which is why targets are joined with + (2.3). Pin the kiln release in CI and the kiln-abi crate to the same version (the kiln must be new enough for stdin input and plugin-context). Set KILN_PLUGIN_CACHE=off in tests. The README says that kiln is required for protoc and buf users. Crate choices (YAML, SHA-256) under Bazel are open.
 
 ### 9.2 Lock update and check
 A plugin cannot rewrite a committed file; it can only emit files in its response. So:
@@ -518,7 +576,7 @@ CI runs check mode on every pull request. The job that generates code uses check
 ### 9.3 Build systems
 | System | Notes |
 | --- | --- |
-| cargo | plugin/Cargo.toml, edition 2024, rust-version pinned; dependencies: kiln-abi, serde and a maintained YAML crate with deny_unknown_fields, sha2 (or a 60-line hand SHA-256 to save a dependency). kiln plugin test builds and runs it |
+| cargo | plugin/Cargo.toml, edition 2024, rust-version pinned; no dependencies (see section 1). kiln plugin test builds and runs it from plugin/testdata (one case without parameters that need a path); the other cases are plugin/tests/cases, run by cargo test |
 | Bazel | rust_binary protoc-gen-link and rust_test over the same sources, crate_universe pinned lock, rules_rust 0.76.2, dependency @tpp_kiln.abi//rust:kiln_abi. kiln plugin test accepts BUILD.bazel only with a C binary, so under Bazel the golden tests run as rust_test with data = glob of testdata; kiln plugin test stays a Cargo and CI job. A genrule or macro link_generate wraps the plugin: lock as a declared input, generated files as outputs, check mode as a test |
 
 ### 9.4 Tests
@@ -553,6 +611,8 @@ plugin/
   tests/           golden.rs  determinism.rs  lock.rs  digest.rs  errors.rs
   testdata/cases/<case>/{proto/, params, link.yaml, link.lock, golden/<target>/}
 ```
+
+The layout that was built differs in the details (a flat src/ with emit/, model/ and lock/, and tests under tests/cases); plugin/README.md lists it.
 
 Targets build text with plain string writers split by section; no template engine (kiln-abi has none), so each emitter file stays small and a change shows in the golden diff.
 

@@ -42,6 +42,54 @@ jobs:
       - name: Syntax of the .linkvec files
         run: tools/check_vectors.sh
 
+  plugin:
+    name: protoc-gen-link (Rust 1.100.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: plugin-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      RUST_VERSION: "1.100.1"
+      # The e2e test reads the runtime from here (default: an absolute path of one machine).
+      LINK_RUNTIME_CPP: ${{ github.workspace }}/runtime-cpp
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    defaults:
+      run:
+        working-directory: link/plugin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: link
+      # The e2e test runs "git archive HEAD" of the runtime, laid out beside link like in runtime-cpp's host-tests.
+      # PLACEHOLDER slug, to confirm: the-protobuf-project/runtime-cpp (same convention as host-tests.yml there).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: the-protobuf-project/runtime-cpp
+          path: runtime-cpp
+      - name: The runtime is present (the e2e test skips silently without it)
+        run: |
+          if ! git -C "$LINK_RUNTIME_CPP" rev-parse HEAD >/dev/null; then
+            echo "::error::runtime checkout missing: the end-to-end test would be skipped, not run"
+            exit 1
+          fi
+      - name: Install Rust and protoc
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
+          rustup default "$RUST_VERSION"
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler clang
+          echo "PROTOC=$(command -v protoc)" >> "$GITHUB_ENV"
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - name: Test (unit, golden, end to end)
+        run: cargo test -- --nocapture
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: -D missing_docs
+        run: cargo doc --no-deps
+      - run: ./check_line_count.sh
+
   actionlint:
     runs-on: ubuntu-latest
     env:

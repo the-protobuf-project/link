@@ -1,0 +1,81 @@
+//! The emitters, one per target: c, cpp and contract. They only spell names; the Model decided everything else.
+
+pub mod c_header;
+pub mod c_source;
+pub mod contract;
+pub mod cpp;
+
+use crate::model::{Item, MessageRef, Service};
+use crate::opts::{Opts, Role};
+
+/// What an emitter needs for one service.
+pub struct Ctx<'a> {
+    /// The whole model.
+    pub model: &'a crate::model::Model,
+    /// The service being written.
+    pub svc: &'a Service,
+    /// Output path stem, e.g. acme/thermo/v1/thermo.
+    pub stem: &'a str,
+    /// The parameters.
+    pub opts: &'a Opts,
+}
+
+/// Appends a line.
+pub fn line(s: &mut String, t: impl AsRef<str>) {
+    s.push_str(t.as_ref());
+    s.push('\n');
+}
+
+/// The u32 of a digest as a C literal.
+pub fn lit(v: u32) -> String {
+    format!("0x{v:08x}u")
+}
+
+/// True when the item is sent by the device.
+pub fn from_device(i: &Item) -> bool {
+    i.direction == "device_to_host"
+}
+
+/// True when this role sends the item (publishes it or makes the call).
+pub fn sends(role: Role, i: &Item) -> bool {
+    role == Role::Both || (role == Role::Device) == from_device(i)
+}
+
+/// True when this role receives the item (handles it).
+pub fn receives(role: Role, i: &Item) -> bool {
+    role == Role::Both || (role == Role::Device) != from_device(i)
+}
+
+/// The payload messages that need a codec, once each: the input of every item and the output of every call.
+pub fn codec_msgs(svc: &Service) -> Vec<&MessageRef> {
+    let mut v: Vec<&MessageRef> = vec![];
+    for i in &svc.items {
+        for m in [Some(&i.input), (i.kind == "call").then_some(&i.output)].into_iter().flatten() {
+            if !v.iter().any(|x| x.full_name == m.full_name) {
+                v.push(m);
+            }
+        }
+    }
+    v
+}
+
+/// The header that declares the payload types of a file: c_include, else foo/bar.proto becomes foo/bar.pb.h.
+pub fn payload_header(opts: &Opts, file: &str) -> String {
+    match opts.c_include.iter().find(|(p, _)| p == file) {
+        Some((_, h)) => h.clone(),
+        None => format!("{}.pb.h", file.strip_suffix(".proto").unwrap_or(file)),
+    }
+}
+
+/// The sorted, distinct payload headers of a service.
+pub fn headers(ctx: &Ctx) -> Vec<String> {
+    let mut h: Vec<String> = codec_msgs(ctx.svc).iter().map(|m| payload_header(ctx.opts, &m.file)).collect();
+    h.sort();
+    h.dedup();
+    h
+}
+
+/// "device to host" style words of a direction.
+pub fn words(direction: &str) -> String {
+    direction.replace('_', " ")
+}

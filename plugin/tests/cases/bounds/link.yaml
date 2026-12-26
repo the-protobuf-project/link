@@ -1,0 +1,7 @@
+version: v1
+max_message: 512
+methods:
+  - match: "bounds.v1.Sizes.Push"
+    kind: topic
+    channel: 3
+    delivery: acknowledged

@@ -1,0 +1,44 @@
+//! Names: snake case, upper case and the C and C++ spelling of proto names.
+
+/// snake_case of a CamelCase name: SetInterval is set_interval, GetHTTPUrl is get_http_url.
+pub fn snake(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    for (i, &ch) in c.iter().enumerate() {
+        if ch.is_uppercase() && i > 0 {
+            let prev = c[i - 1];
+            let next_lower = c.get(i + 1).is_some_and(|n| n.is_lowercase());
+            if prev.is_lowercase() || prev.is_ascii_digit() || (prev.is_uppercase() && next_lower) {
+                out.push('_');
+            }
+        }
+        out.extend(ch.to_lowercase());
+    }
+    out
+}
+
+/// A message name in a package: the part after the package.
+pub fn rest<'a>(full: &'a str, package: &str) -> &'a str {
+    full.strip_prefix(package).and_then(|r| r.strip_prefix('.')).unwrap_or(full)
+}
+
+/// The C type name of nanopb: dots become underscores (acme_thermo_v1_Reading).
+pub fn c_type(full: &str) -> String {
+    full.replace('.', "_")
+}
+
+/// The qualified C++ type name: ::acme::thermo::v1::Reading.
+pub fn cpp_type(full: &str, package: &str) -> String {
+    let pkg = if package.is_empty() { String::new() } else { format!("::{}", package.replace('.', "::")) };
+    format!("{pkg}::{}", rest(full, package).replace('.', "::"))
+}
+
+/// The name of a message inside the generated names: the simple name, nested names joined (Foo.Bar is FooBar).
+pub fn short(full: &str, package: &str) -> String {
+    rest(full, package).replace('.', "")
+}
+
+/// A C identifier made of a prefix and a name, in upper case.
+pub fn upper(s: &str) -> String {
+    s.to_uppercase()
+}

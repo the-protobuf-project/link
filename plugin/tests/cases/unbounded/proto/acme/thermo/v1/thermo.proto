@@ -1,0 +1,17 @@
+syntax = "proto3";
+package acme.thermo.v1;
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+
+service Thermometer {
+  rpc Reading(.acme.thermo.v1.Reading) returns (google.protobuf.Empty);
+}
+
+message Reading {
+  sint32 centi_c = 1 [(buf.validate.field).sint32 = {gte: -5000, lte: 15000}];
+  string label = 2;
+  repeated uint32 history = 3;
+  bytes raw = 4;
+  map<string, uint32> tags = 5;
+  string ok = 6 [(buf.validate.field).string.max_len = 8];
+}

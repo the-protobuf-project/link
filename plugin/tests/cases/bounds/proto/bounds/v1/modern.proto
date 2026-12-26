@@ -1,0 +1,24 @@
+edition = "2023";
+package bounds.v1;
+import "buf/validate/validate.proto";
+
+enum Mode {
+  MODE_UNSPECIFIED = 0;
+  MODE_ON = 1;
+}
+enum Signed {
+  option features.enum_type = CLOSED;
+  SIGNED_ZERO = 0;
+  SIGNED_NEG = -1;
+}
+message Modern {
+  Mode mode = 1;
+  Signed signed = 2;
+  repeated int32 expanded = 3 [features.repeated_field_encoding = EXPANDED, (buf.validate.field).repeated.max_items = 3];
+  string note = 4 [(buf.validate.field).string.max_len = 10];
+  int32 level = 5 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
+  int64 big = 6;
+  fixed32 f = 7;
+  double d = 8;
+  bool flag = 9;
+}

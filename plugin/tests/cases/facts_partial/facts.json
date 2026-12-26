@@ -1,0 +1,1 @@
+{"version": "kiln.facts.v1", "nodes": [{"kind": "method", "name": "acme.thermo.v1.Thermometer.SetInterval", "facts": {"aip.method_class": {"value": "custom"}, "aip.idempotent": {"value": false}}}]}

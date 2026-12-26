@@ -1,0 +1,90 @@
+//! Golden tests: each case under tests/cases is run through protoc with this plugin and compared with its golden/ tree.
+//! A failing case has golden/error.txt (protoc's stderr) and no other file. LINK_UPDATE=1 rewrites the goldens.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::{env, fs};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests")
+}
+
+fn files(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() { files(&p, base, out) } else { out.push(p.strip_prefix(base).unwrap().to_path_buf()) }
+    }
+    out.sort();
+}
+
+/// Runs protoc on a case into a fresh directory; returns (success, stderr, output directory).
+fn run(case: &str, tag: &str) -> (bool, String, PathBuf) {
+    let dir = root().join("cases").join(case);
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{case}-{tag}"));
+    let _ = fs::remove_dir_all(&out);
+    fs::create_dir_all(&out).unwrap();
+    let params = fs::read_to_string(dir.join("params")).unwrap().trim().to_string();
+    let mut protos = vec![];
+    files(&dir.join("proto"), &dir.join("proto"), &mut protos);
+    let protoc = env::var("PROTOC").unwrap_or("/opt/homebrew/bin/protoc".into());
+    let r = Command::new(protoc)
+        .current_dir(&dir)
+        .arg(format!("--plugin=protoc-gen-link={}", env!("CARGO_BIN_EXE_protoc-gen-link")))
+        .args(["-I", "proto", "-I"])
+        .arg(root().join("common"))
+        .arg(format!("--link_out={}", out.display()))
+        .arg(format!("--link_opt={params}"))
+        .args(protos)
+        .output()
+        .expect("protoc runs");
+    let err: String = String::from_utf8_lossy(&r.stderr).lines().filter(|l| !l.contains("warning")).collect::<Vec<_>>().join("\n");
+    (r.status.success(), err, out)
+}
+
+fn check(case: &str) {
+    let golden = root().join("cases").join(case).join("golden");
+    let (ok, err, out) = run(case, "a");
+    let (ok2, err2, out2) = run(case, "b");
+    assert_eq!((ok, &err), (ok2, &err2), "{case}: two runs differ");
+    let mut got = vec![];
+    files(&out, &out, &mut got);
+    let mut got2 = vec![];
+    files(&out2, &out2, &mut got2);
+    assert_eq!(got, got2, "{case}: file lists differ between runs");
+    for f in &got {
+        assert_eq!(fs::read(out.join(f)).unwrap(), fs::read(out2.join(f)).unwrap(), "{case}: {} differs between runs", f.display());
+    }
+    if env::var("LINK_UPDATE").is_ok() {
+        let _ = fs::remove_dir_all(&golden);
+        fs::create_dir_all(&golden).unwrap();
+        if ok {
+            for f in &got {
+                fs::create_dir_all(golden.join(f).parent().unwrap()).unwrap();
+                fs::copy(out.join(f), golden.join(f)).unwrap();
+            }
+        } else {
+            fs::write(golden.join("error.txt"), format!("{err}\n")).unwrap();
+        }
+        return;
+    }
+    let mut want = vec![];
+    files(&golden, &golden, &mut want);
+    if !ok {
+        assert_eq!(want, [PathBuf::from("error.txt")], "{case}: protoc failed with: {err}");
+        assert_eq!(format!("{err}\n"), fs::read_to_string(golden.join("error.txt")).unwrap(), "{case}: error text");
+        return;
+    }
+    assert!(got.contains(&PathBuf::from("link.lock")) || case.contains("check"), "{case}: no lock written");
+    assert_eq!(got, want, "{case}: set of output files");
+    for f in &want {
+        let (a, b) = (fs::read_to_string(out.join(f)).unwrap(), fs::read_to_string(golden.join(f)).unwrap());
+        assert_eq!(a, b, "{case}: {} differs from golden", f.display());
+    }
+}
+
+macro_rules! cases {
+    ($($name:ident),*) => { $( #[test] fn $name() { check(stringify!($name)); } )* };
+}
+
+cases!(thermometer, thermometer_facts, facts_bad, facts_partial, removed, rename, bounds, unbounded, lock_edited, lock_stale);

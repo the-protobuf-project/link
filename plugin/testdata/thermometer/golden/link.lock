@@ -1,0 +1,17 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.thermo.v1.Thermometer.Reading
+    input: acme.thermo.v1.Reading
+    output: google.protobuf.Empty
+    hash: 3b4bf552
+    digest: 040044b6
+  - id: 33
+    kind: call
+    name: acme.thermo.v1.Thermometer.SetInterval
+    input: acme.thermo.v1.SetIntervalRequest
+    output: acme.thermo.v1.SetIntervalResponse
+    hash: c680ba55
+    digest: 9fe48d81

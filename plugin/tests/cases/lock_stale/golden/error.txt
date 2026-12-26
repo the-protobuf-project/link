@@ -1,0 +1,1 @@
+--link_out: link.lock is stale: entry 35 acme.thermo.v1.Thermometer.Calibrate would be added; run the generator in update mode and commit link.lock

@@ -1,0 +1,27 @@
+syntax = "proto3";
+package bounds.v1;
+import "bounds/v1/legacy.proto";
+import "bounds/v1/modern.proto";
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+
+service Sizes {
+  rpc Push(Packet) returns (google.protobuf.Empty);
+  rpc Ask(Packet) returns (Packet);
+  rpc Fetch(google.protobuf.Empty) returns (Packet) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Packet {
+  Legacy legacy = 1;
+  Modern modern = 2;
+  repeated string names = 3 [(buf.validate.field).repeated = {max_items: 2, items: {string: {max_len: 4}}}];
+  map<string, uint32> tags = 4 [(buf.validate.field).map = {max_pairs: 2, keys: {string: {max_bytes: 6}}}];
+  oneof body {
+    bytes blob = 5 [(buf.validate.field).bytes.max_len = 20];
+    uint32 small = 6;
+  }
+  optional uint64 stamp = 7;
+  repeated fixed64 raw = 20 [(buf.validate.field).repeated.max_items = 2];
+}

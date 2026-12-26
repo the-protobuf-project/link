@@ -1,0 +1,4 @@
+--link_out: acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len
+acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.history: repeated has no bound; add (buf.validate.field).repeated.max_items
+acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.raw: bytes has no bound; add (buf.validate.field).bytes.max_len
+acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.tags: map has no bound; add (buf.validate.field).map.max_pairs
