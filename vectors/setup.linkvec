@@ -1162,6 +1162,66 @@ case setup_ninth_busy_reports_nothing
   count SESSIONS_LOST=1 RETRANSMITS=0 SESSIONS_OPENED=0
 end
 
+case setup_after_refused_malformed_next_setup_unsupported
+  ref 8.5, 8.6: SETUP refused (MALFORMED), then another: UNSUPPORTED, not processed, no OPEN, no timeout
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run estab_a
+  rx 120000010603007FBEBB140204E5AFA9BC
+  got event ESTABLISHED_NOT_OPEN arg=MALFORMED
+  tx 200700
+  rx 200000
+  state ESTABLISHED
+  rx 120001010603007FBEBB140204E5AFA9BC030101
+  tx 200401
+  tx -
+  count REFUSED_MALFORMED=1 REFUSED_UNSUPPORTED=1
+  now 10000
+  tx -
+  now 100000
+  tx -
+  state ESTABLISHED
+end
+
+case setup_after_refused_unsupported_next_setup_unsupported
+  ref 8.5, 8.6: SETUP refused (UNSUPPORTED), then another: UNSUPPORTED, not processed, no OPEN, no timeout
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run estab_a
+  rx 120000010603007FBEBB140204E5AFA9BC0301018600
+  got event ESTABLISHED_NOT_OPEN arg=UNSUPPORTED
+  tx 200400
+  rx 200000
+  state ESTABLISHED
+  rx 120001010603007FBEBB140204E5AFA9BC030101
+  tx 200401
+  tx -
+  count REFUSED_UNSUPPORTED=2
+  now 10000
+  tx -
+  now 100000
+  tx -
+  state ESTABLISHED
+end
+
+case setup_after_refused_too_large_next_setup_unsupported
+  ref 8.5, 8.6: SETUP refused (TOO_LARGE), then another: UNSUPPORTED, not processed, no OPEN, no timeout
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run estab_a
+  rx 1200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+  got event ESTABLISHED_NOT_OPEN arg=TOO_LARGE
+  tx 200200
+  rx 200000
+  state ESTABLISHED
+  rx 120001010603007FBEBB140204E5AFA9BC030101
+  tx 200401
+  tx -
+  count REFUSED_TOO_LARGE=1 REFUSED_UNSUPPORTED=1
+  now 10000
+  tx -
+  now 100000
+  tx -
+  state ESTABLISHED
+end
+
 case dflt_setup_timeout_0_at_10000
   ref 13, 6.5, 8.6: setup_timeout 0 is the default 10000: SETUP_TIMEOUT at 10000 ms
   link setup_timeout=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

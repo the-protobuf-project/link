@@ -7,8 +7,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from gen_rel_frag_rx import frags  # noqa: E402
-from gen_rel_lib import P, count, got_msg, pair, pl  # noqa: E402
+from gen_rel_frag_rx import HDR, frags  # noqa: E402
+from gen_rel_lib import P, count, delivered, got_msg, pair, pl  # noqa: E402
 
 
 def kind_of(pkt, kind):
@@ -41,3 +41,16 @@ def no_restart(v):
                [v.run(a, "open"), a.rx(pk[0]), "tx -", "deadline 3000", "now 2000", a.rx(bad), count(BAD_FRAGMENT=1), "tx -",
                 "deadline 3000", "now 3000", "tx -", "deadline -", a.rx(pk[1]), a.tx(P.ack_final(3, 1, 0)),
                 count(REFUSED_BUSY=1), "tx -"])
+
+
+def complete_over_open_slot(v):
+    """A FRAG complete in itself with the seq of an open slot is the current message: delivered, slot freed (5.2, 6.2)."""
+    a = pair("A")
+    first = P.frag(3, P.PUBLISH, 0, 0, pl(10), True, total=100, header=HDR)
+    whole = P.frag(3, P.PUBLISH, 0, 0, pl(5), True, total=5, header=HDR)
+    old = P.frag(3, P.PUBLISH, 0, 10, pl(10, 10), True)
+    v.case("frag_complete_over_open_slot_delivered", "6.2 row 1: offset 0, length = total_len (5), same seq as the open slot "
+           "(total_len 100): delivered, slot freed", a,
+           [v.run(a, "open"), a.rx(first), "tx -", a.rx(whole), got_msg(3, 32, 1, pl(5)), a.tx(P.ack_final(3, 0, 0)), "tx -",
+            count(STALE_SEQ=0, REFUSED_BUSY=0), a.rx(old), a.tx(P.ack_final(3, 0, 0)), "tx -", count(STALE_SEQ=1),
+            delivered(a, 1, ch=3), count(NO_SLOT=0)])

@@ -1167,6 +1167,30 @@ case frag_reasm_bad_fragment_no_restart_empty
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
+case frag_complete_over_open_slot_delivered
+  ref 6.2 row 1: offset 0, length = total_len (5), same seq as the open slot (total_len 100): delivered, slot freed
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  rx 13300000642000010203040506070809
+  tx -
+  rx 1330000005200001020304
+  got message ch=3 id=32 ack=1 payload=0001020304
+  tx 203000
+  tx -
+  count STALE_SEQ=0 REFUSED_BUSY=0
+  rx 1330000A0A0B0C0D0E0F10111213
+  tx 203000
+  tx -
+  count STALE_SEQ=1
+  rx 1230012001
+  got message ch=3 id=32 ack=1 payload=01
+  tx 203001
+  tx -
+  count NO_SLOT=0
+  count PACKETS_IN=8 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
 case dflt_rx_slots_0_pool_of_two
   ref 13, 6.2: rx_slots 0 is the default 2: two slots held, a third message is BUSY
   link rx_slots=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

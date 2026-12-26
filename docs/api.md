@@ -486,7 +486,7 @@ The six rules:
    reply and ping, which run no timers; the other entry points (receive, tick, poll_send, set_mtu, deinit, transport_up, transport_down,
    close) return BAD_STATE. When the completions and
    SESSION_LOST are reported, the state has already changed (HELLO or CLOSED): a publish, call or ping made from such a callback is refused
-   with NOT_OPEN. The order at every entry point: (1) the handle checks and TPP_LINK_E_BAD_STATE (dead handle, or inside a callback for the entry points that are not allowed there); (2) the due timers run; (3) the arguments are checked, and an INVALID_ARGUMENT leaves everything else unchanged. For tpp_link_get_peer_info and tpp_link_get_counters, which run no timers, the dead-handle check (BAD_STATE) also comes before the check of the out pointer (INVALID_ARGUMENT). The order of local rejections of publish and call in spec.md section 6.7 is kept: it is what step (3) and the later steps do. One link has one owner thread; no locking.
+   with NOT_OPEN, and reply with NOT_FOUND (the tables are cleared first, spec.md section 8.7). The order at every entry point: (1) the handle checks and TPP_LINK_E_BAD_STATE (dead handle, or inside a callback for the entry points that are not allowed there); (2) the due timers run; (3) the arguments are checked, and an INVALID_ARGUMENT leaves everything else unchanged. For tpp_link_get_peer_info and tpp_link_get_counters, which run no timers, the dead-handle check (BAD_STATE) also comes before the check of the out pointer (INVALID_ARGUMENT). The order of local rejections of publish and call in spec.md section 6.7 is kept: it is what step (3) and the later steps do. One link has one owner thread; no locking.
 6. Every length read from the wire is checked before use (list below). A bad value drops the packet or answers it with a
    status, and raises a counter. It never causes a write outside a buffer, an allocation, or a loop longer than the packet.
 
@@ -547,12 +547,13 @@ no native crash, no native packaging. Two layers:
 - LinkCore: the same three entry points on ByteArray (receive, tick and nextDeadline, pollSend) with a Long clock. No
   coroutines, no I/O. The vectors run against it.
 - LinkConfig (of LinkCore) takes the list d(0)..d(n) of the name digests; HELLO carries its last entry, 0 for an empty list.
-- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT. transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does.
+- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT; it also refuses an mtu above 65535 + 4, and it copies the lists it is given (namesDigests, codecs). transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does; it does not compare the first nonce with earlier ones: that is the caller's duty (spec.md section 8.1).
 - peerInfo follows tpp_link_peer_info (section 2).
 - A call that returns a result that is not OK returns the id 0.
-- nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds.
+- nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds, and times within 2^62 of Long.MAX_VALUE are outside the supported range.
 - LinkCore has one listener; a completion carries the call id (0 for a publish and a ping) and the channel (0 for a ping), which is enough
   because one acknowledged message is in flight per channel; the channel of a call is the channel of its REQUEST, for every end of the call (a REPLY may come on another channel, and a call that ends without a REPLY has none).
+- A listener must not throw. If one does, the core goes on as if it had returned (a throwing onMessage or onRequest is a handler result outside the list: the answer is MALFORMED and handler_bad_result counts it), completes the entry point, and then throws the first exception to the caller of the entry point; later ones are attached to it as suppressed.
 - Link: coroutines over LinkCore and a Transport. One internal coroutine owns the core (so "one owner per link" holds
   for every caller), reads the transport, runs timers at nextDeadline and sends what pollSend returns.
 

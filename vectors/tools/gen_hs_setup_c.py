@@ -6,6 +6,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_hs_lib as L  # noqa: E402
+import gen_hs_setup_b as B  # noqa: E402
 from gen_hs_lib import P, count  # noqa: E402
 from lk_pair import Pair  # noqa: E402
 
@@ -66,3 +67,17 @@ def not_a_refusal(v):
            steps + [s.rx(P.ack_final(0, 1, 8)), "tx -", "now 19999", "tx -", "state ESTABLISHED", "now 20000",
                     L.lost("SETUP_TIMEOUT"), "state HELLO", r.tx(r.hello_me(0, 0)), "deadline 20500",
                     count(SESSIONS_LOST=1, RETRANSMITS=0, SESSIONS_OPENED=0)])
+
+
+def after_refusal(v):
+    """The peer's SETUP was refused: a later SETUP is answered UNSUPPORTED and not processed (8.5, 8.6)."""
+    p = L.pa("a")
+    again = P.data(0, P.SETUP, 1, p.setup_payload("pr"), True)
+    for status, payload in B.BAD:
+        n = {"REFUSED_" + status: 1}
+        n["REFUSED_UNSUPPORTED"] = n.get("REFUSED_UNSUPPORTED", 0) + 1
+        v.case("setup_after_refused_%s_next_setup_unsupported" % status.lower(), "8.5, 8.6: SETUP refused (%s), then "
+               "another: UNSUPPORTED, not processed, no OPEN, no timeout" % status, p,
+               [v.run(p, "estab"), p.rx(P.data(0, P.SETUP, 0, payload, True)), L.ev("ESTABLISHED_NOT_OPEN", status),
+                p.tx(P.ack_final(0, B.CODE[status], 0)), p.rx(L.ACK), "state ESTABLISHED", p.rx(again),
+                p.tx(P.ack_final(0, 4, 1)), "tx -", count(**n), B.quiet(p)])
