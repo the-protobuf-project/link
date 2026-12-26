@@ -34,6 +34,7 @@ function okval(t, v) {
   if (t == "e") return v in EVT
   if (t == "d") return v == "-" || ish8(v) || v ~ /^[0-9A-F]+(,[0-9A-F]+)*$/
   if (t == "c") return v ~ /^[0-9]+(,[0-9]+)*$/
+  if (t == "s") return v == "caller" || v == "callee"   # streaming calls: the side of consume
   return 0
 }
 # kvs(from, "key:type ...", allowmissing, allowtwice): tokens from index "from" must be key=value of the listed keys.
@@ -54,7 +55,7 @@ function kvs(from, spec, opt, twice,   i, k, v, p, m, a, b, seen, last) {
 }
 function arrow(from, withcall,   p) {   # tokens from "from": -> RESULT, or for call -> OK call=N
   if (T[from] != "->") { err("expected ->"); return }
-  if (!(T[from + 1] in RES) && !((kw == "on_message" || kw == "on_request") && T[from + 1] == "MALFORMED")) err("unknown result " T[from + 1])
+  if (!(T[from + 1] in RES) && !((kw == "on_message" || kw == "on_request" || kw == "on_item") && T[from + 1] == "MALFORMED")) err("unknown result " T[from + 1])
   if (n == from + 1) return
   if (withcall && n == from + 2 && T[from + 1] == "OK" && T[from + 2] ~ /^call=[0-9]+$/) return
   err("junk after the result")
@@ -71,7 +72,7 @@ function header(  k) {
   if (kw == "ignore") { if (n != 3 || T[2] != "event" || !(T[3] in EVT)) err("ignore event NAME"); return }
   if (kw == "link") {
     if (fn) err("a function case has no link")
-    kvs(2, "max_packet:n mtu:n channels:n max_message:n rx_slots:n tx_slots:n max_calls:n frag_window:n ack_timeout:n retries:n reassembly_timeout:n setup_timeout:n boundaries:b integrity:b ordered:b reliable:b names:n digests:d schema:h codecs:c", 1, 1)
+    kvs(2, "max_packet:n mtu:n channels:n max_message:n rx_slots:n tx_slots:n max_calls:n frag_window:n ack_timeout:n retries:n reassembly_timeout:n setup_timeout:n boundaries:b integrity:b ordered:b reliable:b names:n digests:d schema:h codecs:c stream_window:n", 1, 1)
   }
 }
 function got(  k) {
@@ -79,6 +80,8 @@ function got(  k) {
   if (k == "message") kvs(3, "ch:n id:n ack:b payload:x", 1)
   else if (k == "request") kvs(3, "ch:n id:n call:n deadline:n payload:x", 1)
   else if (k == "result") kvs(3, "call:n status:n payload:x", 1)
+  else if (k == "item" || k == "ritem") kvs(3, "call:n payload:x", 0)   # streaming calls (docs/vectors.md "Streaming calls")
+  else if (k == "event" && T[3] == "STREAM_FAILED") { if (n != 5 || T[4] !~ /^arg=[0-9]+$/ || T[5] !~ /^status=[0-9]+$/) err("STREAM_FAILED takes arg=CALL status=N") }
   else if (k == "event") { if (!(T[3] in EVT)) err("unknown event " T[3]); else if (n > 4 || (n == 4 && T[4] !~ /^arg=[A-Za-z0-9_]+$/)) err("event takes arg=VALUE") }
   else err("got message|request|result|event")
 }
@@ -95,6 +98,10 @@ function step(   i, p, v) {
   else if (kw == "close") { kvs(2, "reason:n", 0); arrow(3, 0) }
   else if (kw == "ping" || kw == "on_message") arrow(2, 0)
   else if (kw == "on_request") { if (T[2] == "reply") { kvs(3, "status:n payload:x", 0); arrow(5, 0) } else arrow(2, 0) }
+  else if (kw == "item" || kw == "ritem") { kvs(2, "call:n payload:x", 0); arrow(4, 0) }   # streaming calls
+  else if (kw == "end") { kvs(2, "call:n", 0); arrow(3, 0) }
+  else if (kw == "consume") { kvs(2, "side:s call:n n:n", 0); arrow(5, 0) }
+  else if (kw == "on_item") arrow(2, 0)
   else if (kw == "got") got()
   else if (kw == "state") { if (n != 2 || T[2] !~ /^(CLOSED|HELLO|ESTABLISHED|OPEN)$/) err("state CLOSED|HELLO|ESTABLISHED|OPEN") }
   else if (kw == "count") { if (n < 2) err("count NAME=N"); for (i = 2; i <= n; i++) if (T[i] !~ /^[A-Z][A-Z_]*=[0-9]+$/) err("count NAME=N: " T[i]) }
@@ -107,7 +114,7 @@ function step(   i, p, v) {
 }
 BEGIN {
   split("OK WOULD_BLOCK NOT_OPEN TOO_LARGE UNKNOWN_ID NO_CODEC INVALID_ARGUMENT NOT_FOUND BUSY NO_HANDLER UNSUPPORTED", a, " "); for (i in a) RES[a[i]] = 1
-  split("OPEN ESTABLISHED_NOT_OPEN INCOMPATIBLE_VERSION SESSION_LOST NAMES_DIFFER SCHEMAS_DIFFER NO_COMMON_CODEC CAN_SEND CALL_CANCELLED CALL_EXPIRED", a, " "); for (i in a) EVT[a[i]] = 1
+  split("OPEN ESTABLISHED_NOT_OPEN INCOMPATIBLE_VERSION SESSION_LOST NAMES_DIFFER SCHEMAS_DIFFER NO_COMMON_CODEC CAN_SEND CALL_CANCELLED CALL_EXPIRED REQUEST_END STREAM_FAILED", a, " "); for (i in a) EVT[a[i]] = 1
 }
 FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
 {
@@ -124,7 +131,7 @@ FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
     else if (T[2] in NAMES) err("name used twice: " T[2])
     blk = kw; name = T[2]; NAMES[name] = 1; started = 0; fn = 0; tm = "0"
     if (kw == "case") ncase++; else { nmac++; MAC[name] = 1 }
-  } else if (kw == "end") { if (blk == "" || n != 1) err("misplaced end"); blk = "" }
+  } else if (kw == "end" && (n == 1 || blk == "")) { if (blk == "" || n != 1) err("misplaced end"); blk = "" }   # "end call=N" is a step (streaming)
   else if (blk == "") err("outside a block: " kw)
   else if (kw == "ref" || kw == "link" || kw == "ignore") {
     if (blk == "macro") err(kw " is not allowed in a macro"); else if (started) err(kw " must come before any step")
