@@ -1,7 +1,7 @@
 //! The protos of the editions cases pass "kiln -D warnings" with no rule turned off, as far as kiln can: an edition 2024 file
 //! always gets core::0191::proto-version (the rule asks for proto3, and kiln 0.4.5 does not compile the extension of
 //! google.protobuf.FeatureSet in a 2024 file, which is what exempts a 2023 file). The older cases test names, types and
-//! Empty replies that the AIP rules refuse (see docs/generator.md, section 13); they are not listed here.
+//! Empty replies that the AIP rules refuse (see docs/generator.md, section 11.4); they are not listed here.
 //! A missing kiln skips the test with a message (LINK_COMPARE_REQUIRE=1 makes it a failure).
 
 mod support;

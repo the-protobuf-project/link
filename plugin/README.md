@@ -36,6 +36,10 @@ kiln 0.3.0 joins the `-C` values with commas. `facts=context` takes the facts th
 guesses. kiln must be installed for facts=context, not for the rest. `kiln plugin test` runs the case in
 `testdata/thermometer` (it has no parameter that is a path: kiln 0.3.0 did not find a relative one).
 
+## Editions and compilers
+
+Proto2, proto3, edition 2023 and edition 2024 files are read, and every response, an error too, claims them. The plugin resolves the edition features itself, so protoc and kiln give the same output byte for byte; `../docs/generator.md` section 11 says what each feature does, which kiln is the lowest (v0.1.0; `kiln plugin test` needs v0.2.0) and why the edition 2024 cases do not pass `kiln -D warnings`. `tests/compilers.rs` runs both compilers (PROTOC and LINK_KILN name them; without them it prints SKIPPED, and LINK_COMPARE_REQUIRE=1 makes that a failure).
+
 ## Methods that return google.protobuf.Empty
 
 Without a rule in link.yaml such a method becomes an acknowledged call from host to device. That is the wrong direction for a sensor reading, so the plugin keeps the default and prints one warning per method on stderr: it names the method, says what it became, and shows the YAML that makes it a topic from device to host:
