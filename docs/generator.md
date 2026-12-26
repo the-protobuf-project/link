@@ -1,6 +1,6 @@
 # protoc-gen-link: generator design
 
-Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests.
+Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests. Sections 12 to 14 are design only: not implemented yet (2026-12-27).
 
 ## 1. Scope and non-goals
 protoc-gen-link reads one or more proto services and writes typed Link code: an id table, typed publish and call functions, handler types, buffer sizes, and digests of the table and of the payload schemas. It also owns link.lock, the file that fixes ids.
@@ -10,7 +10,7 @@ protoc-gen-link reads one or more proto services and writes typed Link code: an 
 | Id table with names, kinds, directions, channels | Message encoders and decoders. Buffers or nanopb make them; generated code calls them through the Codec interface |
 | Typed C and C++ wrappers over the runtime API | Any runtime logic: the runtimes never import generated code |
 | link.lock assignment and check | The nanopb .options file (Buffers will own it, proposal 0029) |
-| Prefix digests and schema digest | Streaming methods (an error in v1) |
+| Prefix digests and schema digest | Streaming methods (an error today; section 12.3 replaces the error, not implemented yet) |
 | contract target: the resolved Model as JSON | Kotlin message classes and codecs: the Kotlin target takes the codecs from the caller (section 7.4) |
 
 Independence rule: every runtime stays usable by hand. A table of ids, written by hand, with one constant digest, must work. The generator removes typing and mistakes; it adds no feature the runtime needs.
@@ -23,7 +23,7 @@ Implementation: Rust, edition 2024, stable, in link/plugin, with no dependencies
 | --- | --- |
 | Services and methods (IR service.methods, in file order) | one candidate per method; full name = package.Service.Method |
 | Method input and output names | payload types; both must resolve to messages |
-| Method client_streaming and server_streaming | any true value is an error (section 3) |
+| Method client_streaming and server_streaming | any true value is an error today (section 3); section 12.3 maps the two flags to the kinds client_stream, server_stream and bidi_stream (not implemented yet) |
 | Messages, fields, enums (IR) | the schema digest (5.4) and the size computation (section 8) |
 | Field type, type_name, cardinality, map_key, number, expanded, delimited, required | canonical descriptor (5.4). The plugin resolves the edition features itself from the descriptors (the defaults of the syntax or edition, then file, message and field features), so protoc and kiln give the same digest |
 | Resource patterns (IR Resource.patterns), reached through the aip.resource fact | the topic subject for the gateway, written to the contract target only; it is never on the wire |
@@ -63,7 +63,8 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 ### 2.3 Parameters
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin) | required |
+| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet | required |
+| api | service, flat: the C layer (section 12.7, not implemented yet); flat is the output of 7.2 | service |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -163,7 +164,7 @@ Errors decided in the Model (all stop generation, all name the proto element):
 
 | Case | Example message |
 | --- | --- |
-| Streaming method | acme.thermo.v1.Thermometer.Watch: streaming methods are not supported by Link v1 (server_streaming); use a topic with a unary method or mark it kind: skip |
+| Streaming method (today; section 12.3 replaces this row) | acme.thermo.v1.Thermometer.Watch: streaming methods are not supported by Link v1 (server_streaming); use a topic with a unary method or mark it kind: skip |
 | Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty, found acme.thermo.v1.Ack |
 | Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
 | Payload too large | acme.thermo.v1.Snapshot: needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put |
@@ -337,6 +338,7 @@ A prefix is detected only by length, not by search: two locks that share entries
 | c | NAME.link.h, NAME.link.c | macros for ids and sizes; the prefix digest table; a fill function for the tpp_link_config fields of the table; typed publish, call and reply functions as static inline over tpp/link_typed.h; one dispatch function per service for on_message and on_request; handler typedefs; codec bind struct. No malloc, no mutable globals, C11, no -std set |
 | cpp | NAME.link.hpp | header-only: constexpr Topic and Method values with ids and channels, constexpr digests and sizes; no exceptions, no RTTI, no heap |
 | contract | NAME.link.json | the Model: sorted keys, 2-space indent, hex digests, no spans, no timestamps; for other emitters |
+| docs | PACKAGE_DIRS/SERVICE.md per service | one Markdown page: the table, the members, the roles, the comments of the proto, the messages (section 14, not implemented yet) |
 | kotlin | PACKAGE/NAME.kt per service | an object with ids, channels, digests, sizes and a LinkConfig function, and a generic class with the Topic and Method values over caller-given codecs (7.4) |
 
 Output names. NAME is chosen per service. When the run has one service, NAME is the path of its proto file without .proto (acme/thermo/v1/thermo). When the run has several services, in one file or in several, each service has NAME = the directory of its file plus the service name as written (acme/thermo/v1/Thermometer), so no two of them share a file. The contract target writes one file for the whole run, with every service in it: NAME.link.json of the one service, or link.link.json in the root of the output when there are several. link.lock is a further output in update mode, in the root of the output (9.2); in check mode no lock is written.
@@ -417,7 +419,7 @@ Generated NAME.link.h (shortened; the golden file holds the whole text):
 #define THERMO_LINK_READING_MAX_SIZE 10u
 #define THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE 4u
 #define THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE 4u
-#define THERMO_LINK_SET_INTERVAL_DEFAULT_DEADLINE_MS 5000u
+#define THERMO_LINK_SET_INTERVAL_DEFAULT_DEADLINE_MS 2000u
 #define THERMO_LINK_NAMES_DIGEST 0x14bbbe7fu   /* d(3) */
 #define THERMO_LINK_SCHEMA_DIGEST 0xbca9afe5u
 extern const uint32_t thermo_link_prefix_digests[THERMO_LINK_N + 1u];  /* d(0)..d(3) */
@@ -430,12 +432,12 @@ static inline void thermo_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = THERMO_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros use designated initialisers and set max_size. */
+/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct thermo_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec reading;                      /* acme.thermo.v1.Reading */
-    tpp_link_codec set_interval_request;
-    tpp_link_codec set_interval_response;
+    tpp_link_codec reading; /* acme.thermo.v1.Reading */
+    tpp_link_codec set_interval_request; /* acme.thermo.v1.SetIntervalRequest */
+    tpp_link_codec set_interval_response; /* acme.thermo.v1.SetIntervalResponse */
 } thermo_link_codecs;
 #define THERMO_LINK_READING_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = THERMO_LINK_READING_MAX_SIZE }
@@ -445,6 +447,7 @@ typedef struct thermo_link_codecs {
     { .encode = (enc), .decode = (dec), .max_size = THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE }
 
 /* Topic Reading: device to host, channel 1, best effort. */
+/* Publishes a temperature reading. */
 static inline int32_t thermo_link_publish_reading(
         tpp_link *l, const thermo_link_codecs *c, const acme_thermo_v1_Reading *m, uint64_t now_ms) {
     uint8_t scratch[THERMO_LINK_READING_MAX_SIZE];
@@ -452,8 +455,9 @@ static inline int32_t thermo_link_publish_reading(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Call SetInterval: host to device, channel 2, acknowledged. The result payload is decoded by the caller
-   with c->set_interval_response.decode. */
+/* Call SetInterval: host to device, channel 2, acknowledged. */
+/* Sets the reporting interval. */
+/* The result payload is decoded by the caller with c->set_interval_response.decode. */
 static inline int32_t thermo_link_call_set_interval(
         tpp_link *l, const thermo_link_codecs *c, const acme_thermo_v1_SetIntervalRequest *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -478,15 +482,13 @@ static inline int32_t thermo_link_reply_set_interval(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER).
-   A call handler answers with thermo_link_reply_set_interval (tpp_link_reply_msg), now or later. */
+/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct thermo_link_handlers {
     uint32_t struct_size;
     const thermo_link_codecs *codecs;
     void *user;                                  /* passed to the handlers */
     int32_t (*reading)(void *user, const acme_thermo_v1_Reading *m);
-    int32_t (*set_interval)(void *user, const thermo_link_call_ctx *cx,
-                            const acme_thermo_v1_SetIntervalRequest *req);
+    int32_t (*set_interval)(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_SetIntervalRequest *req);
 } thermo_link_handlers;
 
 /* Set cfg->user to a thermo_link_handlers and cfg->on_message, cfg->on_request to these. */
@@ -531,13 +533,15 @@ inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x09e2
 inline constexpr std::array<std::uint32_t, 1> kRetired{34};   // removed ids: pass each to link.retire
 inline constexpr std::uint32_t kChannelsNeeded = 3;
 inline constexpr std::size_t kReadingMaxSize = 10;
+inline constexpr std::size_t kSetIntervalRequestMaxSize = 4;
+inline constexpr std::size_t kSetIntervalResponseMaxSize = 4;
 
 // Topic Reading: device to host, channel 1, best effort.
 inline constexpr tpp::link::Topic<::acme::thermo::v1::Reading> kReading{.id = 32, .channel = 1};
 
 // Call SetInterval: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> kSetInterval{.id = 33, .channel = 2};
-inline constexpr std::chrono::milliseconds kSetIntervalDeadline{5000};
+inline constexpr std::chrono::milliseconds kSetIntervalDeadline{2000};
 }  // namespace acme::thermo::v1::link
 ```
 
@@ -616,13 +620,13 @@ val echoed = link.call(codecs.setInterval, Interval(2000), ThermometerLink.SET_I
 
 Size of a file. A service gets its own file, and a file grows by about 13 lines for each call, so a service of more than about 10 methods gives a file above 200 lines (the thermometer: 99 lines for two). The limit of 200 lines is for hand-written files; the generator does not split one service over several files. A list of digests that does not fit in 110 characters is written one number per line.
 
-Roles. The parameter role changes nothing: a Topic or a Method serves the side that publishes, calls, subscribes or serves; the Kotlin runtime decides by which function it is given to.
+Roles. The parameter role changes nothing in this flat object: a Topic or a Method serves the side that publishes, calls, subscribes or serves; the Kotlin runtime decides by which function it is given to. The service class of section 12.5 does use it.
 
 Not emitted, and why:
 | Not emitted | Why |
 | --- | --- |
 | Message classes and codecs | out of scope for every target (section 1). The file names no payload class and imports none, so it compiles without protobuf-kotlin; the caller passes a Codec for each type, and the generated class infers the types from them. This also means the Kotlin file has no kotlin_include: nothing to import |
-| A subscribe, serve or call wrapper per method | the extensions of dev.tpp.link already take the Topic and Method values; a second layer would copy them |
+| A subscribe, serve or call wrapper per method | not in this file: the extensions of dev.tpp.link already take the Topic and Method values. The service object of 12.5 is that wrapper, made of generic classes of the runtime and not copied into each file (not implemented yet) |
 | Per-message size constants | the C and C++ files carry them for buffers; the Kotlin runtime allocates by itself, and the two directions are enough to size the link |
 | A call to retire the removed ids | the Kotlin Link has none; RETIRED waits for it |
 | A package or name that is a Kotlin keyword | an error naming the service (the proto package acme.object.v1 needs kotlin_package, because backticks fail ktlint package-name and detekt VariableNaming) |
@@ -728,7 +732,7 @@ Targets build text with plain string writers split by section; no template engin
 ## 10. Open decisions
 | No | Decision | Proposal |
 | --- | --- | --- |
-| 10.1 | Streaming methods: allow server streaming as a topic marker? | error in v1; revisit with ITEM and END |
+| 10.1 | Streaming methods: allow server streaming as a topic marker? | no: the three shapes are calls with kinds of their own (12.3, not implemented yet); the plugin still refuses them today (section 3) |
 | 10.2 | Schema digest in link.lock? | no: a field change would force a lock change on every proto edit; the digest is visible in the generated header diff |
 | 10.3 | Who writes nanopb options | Buffers (0029); until then hand-written, with the assertion of section 8 |
 | 10.4 | Longest common prefix search in the handshake | not in v1; costs a second SETUP round |
@@ -772,3 +776,900 @@ Under protoc nothing is attached, so facts=context is an error there; facts=PATH
 
 ### 11.4 Lint of the test protos
 The cases ed2023_* and proto3_equal pass kiln -D warnings with no rule turned off (tests/lint.rs). core::0191::proto-version asks every file for proto3; kiln leaves it out for a file that extends google.protobuf.FeatureSet, so each edition 2023 payload file defines a feature of its own (LampFeatures, unused) and the service sits in a proto3 file. kiln v0.4.5 does not compile such an extension in an edition 2024 file ("mismatched types", "unexpected message extension name"; protoc does), so ed2024_visibility and ed2024_features report that one rule, and tests/lint.rs names it. A service in an edition file cannot pass at all, so tests/compilers.rs writes those files at run time. The older cases test what the AIP rules refuse: Empty replies for topics, uint32 and fixed types (bounds), RPC names such as Set or Object (kotlin_names, kotlin_keyword), names kept in link.lock; making them pass would change what they test, and they are not linted.
+
+## 12. Service API
+Status: not implemented yet (2026-12-27). This section is a design. Nothing in it exists in plugin/ or in the runtimes; what is built is the flat output of section 7. Where this section says "the runtime" it means a small addition to runtime-cpp or runtime-kotlin that is also not implemented yet; each addition is named in 12.5 to 12.7.
+
+The flat output of section 7 is a set of constants and functions: the application passes the link, the codecs, the ids and the channel to each call. This section designs one object per service on top of it. The application writes `thermometer.reading.publish(r)` and no id appears in its code.
+
+### 12.1 Rules
+1. One factory per service, named Use (Kotlin `use`, C++ `Use`, C `thermo_link_use`). It borrows the link, as Use does in api.md 1.4: the service never owns the link, never closes it, never opens a transport, and never sends a byte by itself. There is no Connect on a service: Connect opens and owns, and that is what the drivers do.
+2. The service object is made from the flat constants of section 7 (ids, channels, deadlines, sizes) and from the typed layer of the runtime (Topic, Method, the three streaming descriptors, Incoming, Reply, StreamReply, the Kotlin flows). The generated code holds no protocol logic. The by-hand version is the same member written with the runtime's own Topic and Method: the independence rule of section 1 holds.
+3. A member exists for each live method, named from the proto method (12.4). Which operations a member has depends on its kind and on the parameter role (12.4): the operations of the other side do not exist, so a wrong call does not compile.
+4. Lifetime. A service object must not outlive its link. Dropping it does nothing to the link (in C++ a closed Connection ends it too). What it installed on the link (handlers, a subscription) stays until the link ends; C++ and C have no call that removes a handler, and Kotlin returns the Job of `serve` to cancel.
+5. Memory. Kotlin uses the heap of the JVM as the runtime does. C and C++ allocate nothing: 12.6 and 12.7 say where each handler and each open call is stored and who supplies that storage.
+6. Roles do not change the wire. Both sides of a link may be generated with different roles, in different languages, from the same proto and the same link.lock.
+
+### 12.2 The example service
+The thermometer of 7.1 and of tests/cases/thermometer, with one streaming method added: the host asks for the last stored readings and the device streams them. The method History is a server stream (one request, a reply stream). Comments are as in the golden proto.
+
+```proto
+// A thermometer on a device.
+service Thermometer {
+  // Publishes a temperature reading. The device sends it.
+  rpc Reading(.acme.thermo.v1.Reading) returns (google.protobuf.Empty);
+  // Sets the reporting interval.
+  rpc SetInterval(SetIntervalRequest) returns (SetIntervalResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Sends the last stored readings, oldest first.
+  rpc History(HistoryRequest) returns (stream Reading);
+}
+message HistoryRequest {
+  uint32 count = 1 [(buf.validate.field).uint32 = {gte: 1, lte: 60}];
+}
+```
+
+link.yaml: the rules of section 2.4 for Reading and SetInterval (kind topic; deadline_ms 2000) and one more for History. A streaming method is a call: its default is the call default, and a stream should have a channel of its own (spec.md 7.7), so:
+
+```yaml
+  - match: "acme.thermo.v1.Thermometer.History"
+    channel: 3
+    deadline_ms: 10000      # covers the whole call, the stream included (spec.md 7.7)
+```
+
+The lock of 4.1 gets one appended entry. The hash and the digest are computed as in section 5 with the creation text 35|server_stream|acme.thermo.v1.Thermometer.History|acme.thermo.v1.HistoryRequest|acme.thermo.v1.Reading (computed with the commands that reproduce the numbers of 5.3 and the schema digest of 5.4):
+
+```yaml
+  - id: 35
+    kind: server_stream
+    name: acme.thermo.v1.Thermometer.History
+    input: acme.thermo.v1.HistoryRequest
+    output: acme.thermo.v1.Reading
+    hash: da2dd659
+    digest: e8838b2b
+```
+
+| id | Member | Kind | Channel | Direction | Request | Reply |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32 | Reading | topic | 1 | device to host | Reading | none |
+| 33 | SetInterval | call | 2 | host to device | SetIntervalRequest | SetIntervalResponse |
+| 34 | (removed: Reset) | | | | | |
+| 35 | History | server_stream | 3 | host to device | HistoryRequest | a stream of Reading |
+
+The numbers that change in the generated files: n = 4, d(4) = 0x2b8b83e8 (bytes e8838b2b), the schema digest 0xdadb94ae (bytes ae94dbda, from the canonical text of 5.4 with the added message HistoryRequest), channels needed 4. HistoryRequest is at most 2 bytes. Every other number is that of 7.2 to 7.4.
+
+### 12.3 Method shapes in the model
+Today the plugin refuses a streaming method (section 3). This section replaces that error. The model gets three more kinds; the shape is decided by the two flags of the method and by nothing else:
+
+| client_streaming | server_streaming | Kind (model, lock, contract) | REQUEST payload | Kotlin descriptor | C++ descriptor |
+| --- | --- | --- | --- | --- | --- |
+| false | false | topic or call, as in section 2.4 | the request | Topic, Method | Topic, Method |
+| true | false | client_stream | none; ITEMs then END | ClientStreamMethod | RequestStreamMethod |
+| false | true | server_stream | the request; RITEMs, no END | ServerStreamMethod | ReplyStreamMethod |
+| true | true | bidi_stream | none; ITEMs then END, RITEMs | BidiStreamMethod | BothStreamsMethod |
+
+The column REQUEST payload comes from the MUST table of spec.md 7.7 (which also says what the REPLY holds). The generator writes no bytes: it picks the descriptor, and the runtime follows the table. C has no descriptor type; the generated C code follows the table itself (12.7).
+
+Rules:
+1. The kind word is part of the creation text of the entry (5.1), so a method that changes shape (unary to streaming, or one stream shape to another) is a kind change: the old entry is removed, a new entry with a new id is appended, and a warning is printed (4.2). This is the point of the new words: the shape is not on the wire, so only the names digest can make two peers that disagree on it refuse each other. Existing entries, and so every existing digest, do not change.
+2. A streaming method is always an acknowledged call (spec.md 5.4, step 2: ITEM and the other stream kinds need ACKREQ). `kind: topic` on it is an error, and `delivery: best_effort` on it is an error as for any call. `kind: skip` works. `deadline_ms` is the deadline of the whole call, streams included.
+3. The input and the output message of the entry are the type of the request (or of each request item) and the type of the reply (or of each reply item). Both are checked against max_message as in section 3, as the size of one item.
+4. The Model item gets the field shape (unary, client_stream, server_stream, bidi_stream), the contract (`NAME.link.json`) writes the kind word in its member kind, and the model has stream_window_needed = 1 when any live item streams, else 0; it is written to the contract and to the constants of each language (12.5 to 12.7).
+5. A warning, stderr only: a streaming method on a channel that another live method also uses (spec.md 7.7: a stream holds the in-flight position of its channel while an item is in flight, so other acknowledged messages of that channel get WOULD_BLOCK).
+6. The error that exists only with streams takes the place of the streaming error in the order of section 3 (first): "acme.thermo.v1.Thermometer.History: a streaming method cannot be a topic".
+
+### 12.4 Members and roles
+The direction of an item (section 2.4) says who publishes, or who calls. The parameter role (device, host, both; default both) says which side this file is for. A member has the operations of its side, and with role=both of both sides:
+
+| Kind | Direction | role=device | role=host | role=both |
+| --- | --- | --- | --- | --- |
+| topic | device_to_host | publish | subscribe | publish and subscribe |
+| topic | host_to_device | subscribe | publish | publish and subscribe |
+| call, client_stream, server_stream, bidi_stream | host_to_device | serve | call | call and serve |
+| call, client_stream, server_stream, bidi_stream | device_to_host | call | serve | call and serve |
+
+A member that a role has no operation for is not emitted at all for that role (no accessor, no property). The constants of section 7, the digests and the table are always complete: every role has the whole table, because the names digest covers all of it. The role also decides the limits that the service needs on the link (12.6, 12.7): a side that serves needs handler entries, and a side that calls or serves a stream needs a window.
+
+Names of a member, for the method `SetInterval` (name as written) of the service Thermometer:
+
+| Language | Member | Operations |
+| --- | --- | --- |
+| Kotlin | property `setInterval` of the service object (a keyword gets Method or Topic after it, as in 7.4) | `invoke` (so `setInterval(request)`), `serve`, `publish`, `subscribe` |
+| C++ | accessor `SetInterval()` of the service object | `Call`, `Serve`, `Publish`, `Subscribe` |
+| C | functions `thermo_link_call_set_interval`, `thermo_link_serve_set_interval`, `thermo_link_publish_reading`, `thermo_link_subscribe_reading` | one function each |
+
+### 12.5 Kotlin
+Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports in runtime-kotlin, one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own.
+
+| Class (both sides: the same name ending in Port) | Operation |
+| --- | --- |
+| `TopicPublisher<T>` | `suspend fun publish(value: T)` (acknowledged when the table says so) |
+| `TopicSubscriber<T>` | `fun subscribe(): Flow<T>` |
+| `UnaryCaller<Q, R>`, `UnaryCallee<Q, R>` | `suspend operator fun invoke(request: Q, timeout: Duration = default): R`; `fun serve(handler: suspend (Q) -> R): Job` |
+| `ClientStreamCaller<Q, R>`, `ClientStreamCallee<Q, R>` | `suspend operator fun invoke(requests: Flow<Q>, timeout = default): R`; `fun serve(handler: suspend (Flow<Q>) -> R): Job` |
+| `ServerStreamCaller<Q, R>`, `ServerStreamCallee<Q, R>` | `operator fun invoke(request: Q, timeout = default): Flow<R>`; `fun serve(handler: suspend (Q) -> Flow<R>): Job` |
+| `BidiStreamCaller<Q, R>`, `BidiStreamCallee<Q, R>` | `operator fun invoke(requests: Flow<Q>, timeout = default): Flow<R>`; `fun serve(handler: suspend (Flow<Q>) -> Flow<R>): Job` |
+
+The default timeout is the deadline of the item (`NAME_DEADLINE_MS` of 7.4). A class with Port at the end (`UnaryPort`, `TopicPort`, ...) is the class of both sides and has the operations of both. The generated file gets, for the example, with role=both (shortened; each public name has its KDoc, as now):
+
+```kotlin
+public object ThermometerLink {
+    // the constants of 7.4, and for the new method:
+    public const val HISTORY_ID: Int = 35
+    public const val HISTORY_CHANNEL: Int = 3
+    public const val HISTORY_DEADLINE_MS: Int = 10000
+    public const val STREAM_WINDOW_NEEDED: Int = 1          // 0 when no live method streams
+
+    // config(base) as in 7.4, and streamWindow = maxOf(base.streamWindow, STREAM_WINDOW_NEEDED) when it is 1
+
+    public fun <TReading : Any, TSetIntervalRequest : Any, TSetIntervalResponse : Any, THistoryRequest : Any> use(
+        link: Link,
+        codecs: ThermometerLinkCodecs<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest>,
+    ): ThermometerService<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest> =
+        ThermometerService(link, codecs)
+}
+
+// ThermometerLinkCodecs gains the val history: ServerStreamMethod<THistoryRequest, TReading>, built with the reading codec for the items.
+
+public class ThermometerService<TReading : Any, TSetIntervalRequest : Any, TSetIntervalResponse : Any, THistoryRequest : Any>(
+    link: Link,
+    codecs: ThermometerLinkCodecs<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest>,
+) {
+    public val reading: TopicPort<TReading> = TopicPort(link, codecs.reading)
+    public val setInterval: UnaryPort<TSetIntervalRequest, TSetIntervalResponse> =
+        UnaryPort(link, codecs.setInterval, ThermometerLink.SET_INTERVAL_DEADLINE_MS.milliseconds)
+    public val history: ServerStreamPort<THistoryRequest, TReading> =
+        ServerStreamPort(link, codecs.history, ThermometerLink.HISTORY_DEADLINE_MS.milliseconds)
+}
+```
+
+With role=device the three properties have the types `TopicPublisher<TReading>`, `UnaryCallee<..>` and `ServerStreamCallee<..>`; with role=host `TopicSubscriber<TReading>`, `UnaryCaller<..>` and `ServerStreamCaller<..>`. `use` does nothing with the link but remember it; it does not call `serve`. An acknowledged topic passes its flag to the publisher (`NAME_ACKNOWLEDGED` of 7.4).
+
+Credit and consume: the runtime layer, and nothing in the generated code. A flow of the caller is cold; a send suspends while the peer has no room; an item counts as consumed when its collector has taken it, so a slow collector holds the sender back (TypedStreams.kt). The generated file never calls `consume` and never sets a window; it raises `streamWindow` of the config to 1 only so that the link can stream.
+
+### 12.6 C++
+Not implemented yet (2026-12-27). Runtime addition: `tpp/link/cpp/ports.hpp` in runtime-cpp, with the templates `TopicPublisher<T>`, `TopicSubscriber<T>`, `TopicPort<T>`, `UnaryCaller<Req, Rep>`, `UnaryCallee<Req, Rep>`, `ClientStreamCaller<Item, Rep>`, `ServerStreamCaller<Req, Item>`, `BidiStreamCaller<ReqItem, RepItem>` and the same four ending in Callee, and the Port forms of both sides. Each is a value of two words (the link and a descriptor of the flat layer: `kReading`, `kSetInterval`, ...). It calls the member functions of LinkBase that exist: `publish`, `on`, `call`, `serve` and the streaming overloads of 5.1 of api.md.
+
+The generated header gets, for the example and role=both (shortened; each name has its doc comment):
+
+```cpp
+namespace acme::thermo::v1::link {
+// the constants of 7.3, and for the new method:
+inline constexpr tpp::link::ReplyStreamMethod<::acme::thermo::v1::HistoryRequest, ::acme::thermo::v1::Reading> kHistory{.id = 35, .channel = 3};
+inline constexpr std::chrono::milliseconds kHistoryDeadline{10000};
+inline constexpr std::uint32_t kStreamWindowNeeded = 1;
+
+/// The payload codecs of Thermometer: a witness, no data (13.1).
+struct ThermometerCodecs { static constexpr tpp::link::Codec kId = tpp::link::Codec::Protobuf; };
+
+/// The service Thermometer on a link that the caller owns.
+class Thermometer {
+ public:
+  using Codecs = ThermometerCodecs;
+  /// Handler table entries this service takes on the link: the handlers it installs and the ids it retires.
+  static constexpr std::uint32_t kHandlersNeeded = 4;     // role=both: 1 subscribe + 2 serve + 1 retired
+  /// True when limits are enough: channels, max_message, handlers, stream_window.
+  static constexpr bool Fits(const tpp::link::Limits& limits);
+  static Thermometer Use(tpp::link::LinkBase& link, const Codecs& codecs);                                   // a Link<Limits>, or *connection
+  template <class Handle> static Thermometer Use(const Handle& link, const Codecs& codecs);                 // a Connection: takes its operator->
+  tpp::link::Status status() const;            // Ok, or why Use failed; every member then answers it
+  tpp::link::TopicPort<::acme::thermo::v1::Reading> Reading() const;
+  tpp::link::UnaryPort<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> SetInterval() const;
+  tpp::link::ServerStreamPort<::acme::thermo::v1::HistoryRequest, ::acme::thermo::v1::Reading> History() const;
+};
+}  // namespace acme::thermo::v1::link
+```
+
+The payload types are written fully qualified, as in 7.3, because a member may have the name of its message (Reading). The operations of the ports, for a callable `f` stored as in api.md 5.1 (trivially copyable, at most four pointers, checked at compile time) and `now` in milliseconds; the optional last argument of each `Call` is the deadline, `std::chrono::milliseconds`, default the `kXDeadline` of the member:
+
+| Shape | Caller | Callee |
+| --- | --- | --- |
+| topic | `Status Publish(const T&, now)`; `Status Publish(const T&, now, done)` for an acknowledged topic | `Status Subscribe(f)` with f(const T&) |
+| unary | `Result<Call> Call(const Req&, done, now)` with done(const Outcome<Rep>&) | `Status Serve(f)` with f(const Req&, Reply<Rep>) |
+| client_stream | `Result<RequestStreamCall<Item>> Call(done, now)`; the handle has `send` and `end` | `Status Serve(f)` with f(Incoming<Item>&, Reply<Rep>) |
+| server_stream | `Result<Call> Call(const Req&, items, done, now)` with items(Incoming<Item>&) and done(Rpc) | `Status Serve(f)` with f(Incoming<Req>&, StreamReply<Item>) |
+| bidi_stream | `Result<RequestStreamCall<ReqItem>> Call(items, done, now)` | `Status Serve(f)` with f(Incoming<ReqItem>&, StreamReply<RepItem>) |
+
+Each is the call of LinkBase of the same name with the descriptor filled in; the callable types and the Step, keep and Busy rules are those of api.md 5.1, Streaming calls in C++.
+
+Where the storage is, and who supplies it. The service object holds only a pointer to the LinkBase (taken from the Connection, when one was given): one word, no handler, no call. The Connection is in link/drivers/conn, not in tpp/link.hpp, so the generated header does not include it; a closed Connection ends the service, as a destroyed link does. Everything else is in the link, whose size the application fixed in its Limits:
+- A handler (`Subscribe`, `Serve`) is one entry of the handler table, `Limits::handlers`. The service needs `Thermometer::kHandlersNeeded` of them: one for each topic it subscribes, one for each method it serves, and one for each retired id. `Use` retires the ids of `kRetired` (api.md 5.1, retire), so it takes those entries at once and `status()` says when the table is too small; `Subscribe` and `Serve` return the status of the claim.
+- A call in flight is an entry of the table of results awaited: `Limits::max_calls` and, for an acknowledged publish, `Limits::tx_slots` (the formula of link_bytes in link.hpp). A stream in flight takes one of the two slots for each max_calls entry (stream_table.hpp).
+- `Fits(limits)` is constexpr, so `static_assert(Thermometer::Fits(kLimits))` checks at compile time that `channels` ≥ `kChannelsNeeded`, `max_message` ≥ the largest payload of the role, `handlers` ≥ `kHandlersNeeded` and `stream_window` ≥ `kStreamWindowNeeded`.
+- The Config of the link is the application's, as in api.md 1.2: the generated constants (`kTableSize`, `kNamesDigest`, `kPrefixDigests`, `kSchemaDigest`) go into it. The service does not build it.
+
+
+Credit and consume: the runtime layer (api.md 5.1). A handler that returns Ok for an item has taken it, and `LinkBase::receive` consumes it as soon as the core has counted it; `in.keep()` defers it; the generated header does not call `consume`.
+
+### 12.7 C
+Not implemented yet (2026-12-27). No heap. A new parameter `api` (`service` or `flat`, default `service`) chooses the C layer; `api=flat` writes exactly the output of 7.2, so existing code and the golden files of the flat layer stay valid. Under `api=service` the C names that the new shape needs replace the flat ones that have the same name:
+
+| Flat name (7.2) | Under api=service |
+| --- | --- |
+| `thermo_link_publish_reading(tpp_link*, codecs*, msg, now)` | same name, first argument the service: `thermo_link_publish_reading(&thermometer, &reading, now)` |
+| `thermo_link_call_set_interval(tpp_link*, codecs*, req, deadline, on_result, user, &call_id, now)` | same name: `thermo_link_call_set_interval(&thermometer, &request, on_reply, user, now)` |
+| `thermo_link_handlers`, `thermo_link_on_message`, `thermo_link_on_request` | replaced by the service object and `thermo_link_attach`; the dispatch functions keep their names and take the service as `user` |
+| `thermo_link_reply_set_interval(cx, status, rep, now)`, `thermo_link_call_ctx` | unchanged: a served call's context already names the link and the codecs |
+| macros, digests, `thermo_link_prefix_digests`, `thermo_link_fill_config`, `thermo_link_codecs` and its CODEC macros | unchanged (the codecs struct gets one field, `codec_id`, 13.2) |
+
+Why replace and not keep both: C has no overloading, and the required shape uses the flat names. The lower layer is not lost: `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h do what the old wrappers did in one line, and the new functions are thin calls to them.
+
+The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: the link, the codecs, one handler pointer and one user pointer for each member that the role receives, the hook for events (below), and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side: for a call issued, its call id, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session.
+
+Setup takes two steps, because tpp_link_config holds the callbacks and the core copies it at init:
+
+```c
+/* GENERATED (api=service, role=both) */
+int32_t thermo_link_attach(tpp_link_config *cfg, thermo_link *svc);   /* before connect: the numbers of fill_config, codecs = {PROTOBUF}, the callbacks
+                                                                         (on_message, on_request, and for streams on_item, on_ritem, on_event), cfg->user = svc,
+                                                                         stream_window raised to 1 when the service streams */
+int32_t thermo_link_use(thermo_link *svc, tpp_link *link, const thermo_link_codecs *codecs);   /* after connect: remembers both; INVALID_ARGUMENT for a NULL
+                                                                         or a codec_id other than TPP_LINK_CODEC_PROTOBUF; nothing is sent */
+void    thermo_link_poll(thermo_link *svc, uint64_t now_ms);          /* streams only: after every tpp_link_conn_step (below) */
+```
+
+The members, with role=both. Types are those of the payload header; `done` functions get the status of the call (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, which is valid until the function returns and is NULL unless the status is 0:
+
+| Member | Function |
+| --- | --- |
+| topic | `int32_t thermo_link_publish_reading(thermo_link*, const Reading *m, uint64_t now)`; `int32_t thermo_link_subscribe_reading(thermo_link*, int32_t (*fn)(void *user, const Reading *m), void *user)` |
+| unary, caller | `int32_t thermo_link_call_set_interval(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep), void *user, uint64_t now)` (default deadline) |
+| unary, callee | `int32_t thermo_link_serve_set_interval(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req), void *user)`; answer with `thermo_link_reply_set_interval` |
+| server_stream, caller | `thermo_link_call_history(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now)` (call_id may be NULL) |
+| server_stream, callee | `thermo_link_serve_history(thermo_link*, const thermo_link_history_steps *steps, void *user)`; the steps are `start(user, cx, req)` and `failed(user, cx, status)` (optional); then `thermo_link_send_history(cx, &item, now)` for each item and `thermo_link_finish_history(cx, status, now)` for the REPLY (status 0 sends no payload) |
+| client_stream, caller | `thermo_link_call_calibrate(thermo_link*, done(user, status, rep), user, uint32_t *call_id, now)`, then `thermo_link_send_calibrate(thermo_link*, call_id, &item, now)` and `thermo_link_end_calibrate(thermo_link*, call_id, now)` |
+| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`; the handler answers `end` with `thermo_link_reply_calibrate(cx, status, &rep, now)` |
+| bidi_stream, caller | `thermo_link_call_tune(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_send_tune`, `thermo_link_end_tune` |
+| bidi_stream, callee | steps as client_stream, and `thermo_link_send_tune(cx, ...)` for each reply item and `thermo_link_finish_tune(cx, status, now)` |
+
+(Return type int32_t where none is written. Calibrate and Tune are not in the example proto; they stand for a client_stream method and a bidi_stream method, as History stands for server_stream.) With a role, only the functions of its side are written. A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the own or the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
+
+An item handler, and the on_item of a caller, returns `TPP_LINK_OK` for an item it has taken, or `TPP_LINK_E_BUSY` to have it sent again, as on_message does. The steps and the handlers get the item decoded into a local message of the payload type (zeroed first, as the dispatch of 7.2 does), valid until they return.
+
+Credit and consume are in the generated code, not in the core and not in a typed layer, because the C typed layer (link_typed.h) has no streaming and the core never consumes by itself (spec.md 7.7, rule 2). The generated on_item and on_ritem find the slot of the call, decode and call the handler; for an item that the handler took (result OK) they raise the slot's count. They cannot call `tpp_link_consume` there: the core counts an item only after the callback returns, and consume is not among the entry points that a callback may call (section 2 of api.md). `thermo_link_poll` calls `tpp_link_consume` for the counted items of every slot, then runs again the steps (END, failed) that a handler refused with BUSY and that wait for EV_CAN_SEND, and frees the slots of calls that are over. The application calls it once after every `tpp_link_conn_step`. The generated code builds no GRANT: the core does, from consume. The application keeps its own events through `thermo_link_set_on_event(svc, fn, user)`: the service calls fn for every event after it has taken what it needs from it.
+
+### 12.8 Errors
+Where the three kinds of failure reach the application. A local rejection means nothing was sent. The final status is the status of spec.md 7.5 (google.rpc.Code), which the callee gave or the link made (deadline, loss of the session).
+
+| What happened | Kotlin | C++ | C |
+| --- | --- | --- | --- |
+| Local rejection: NOT_OPEN, UNKNOWN_ID, TOO_LARGE, NO_CODEC, the encoder failed, streaming unusable, the link is closed | the call throws a LinkException: NotOpen, UnknownId, TooLarge, CodecMismatch, the exception of the codec, StreamingUnsupported, LinkClosed. WOULD_BLOCK does not exist: the call suspends | the Status of the member (inside the Result of a Call): NotOpen, UnknownId, TooLarge, NoCodec, the Status of the codec (BufferTooSmall becomes TooLarge), Unsupported, BadState. WouldBlock is normal: the data is the caller's, try again after Ev::CanSend | the negative code returned, as in api.md 6.1 (TPP_LINK_E_NOT_OPEN, ..., TPP_LINK_E_UNSUPPORTED, TPP_LINK_E_WOULD_BLOCK) |
+| Final status other than OK | `CallFailed(status, detail)` thrown by the invoke, or by collecting the flow | `Outcome<Rep>::status` (an `Rpc`) in the done callable of a call; `done(Rpc)` of a stream with a reply stream | the `status` argument of the done function (TPP_LINK_STATUS_*) |
+| The reply cannot be decoded | `DecodeFailed` (the call is complete: no CallFailed) | the Outcome has `Rpc::Internal` | status TPP_LINK_STATUS_INTERNAL (13), reply NULL |
+| The request cannot be decoded (callee) | the handler does not run; the REPLY is INVALID_ARGUMENT | the handler does not run; ACK MALFORMED, so the caller's status is INVALID_ARGUMENT | the dispatch returns TPP_LINK_E_INVALID_ARGUMENT: the same |
+| A published payload cannot be decoded (subscriber) | the collector skips it and goes on; MALFORMED only when every collector failed | the handler does not run; ACK MALFORMED | the dispatch returns TPP_LINK_E_INVALID_ARGUMENT |
+| A stream item cannot be decoded | reply item: `DecodeFailed` from the flow and the call is cancelled; request item: the call ends INVALID_ARGUMENT | the item is answered MALFORMED; its sender's call ends INVALID_ARGUMENT, or the callee's step is Failed for a reply item (spec.md 7.7) | the same as C++ (the failed step) |
+| The handler cannot take it now | not applicable (a coroutine) | `Status::Busy`: the peer sends it again | `TPP_LINK_E_BUSY` |
+| The session is lost | `CallFailed(UNAVAILABLE)`; the flows throw it | done with `Rpc::Unavailable` | done with status UNAVAILABLE (14); the slots are freed |
+
+### 12.9 Credit and consume, in one place
+| Language | Who consumes | Who grants |
+| --- | --- | --- |
+| Kotlin | the runtime layer: collecting an item consumes it | the core, from consume |
+| C++ | the runtime layer: Ok from the handler, or `keep()` and a later `consume` | the core |
+| C | the generated code: `thermo_link_poll` calls `tpp_link_consume` for the items that handlers took | the core |
+
+In no language does generated code build a GRANT or set a limit. A stream_window of 0 on either side makes a streaming call fail before the REQUEST (12.8).
+
+### 12.10 What does not change
+| Kept | How |
+| --- | --- |
+| Wire bytes | the service layer calls the typed layer, which makes the messages of spec.md 7.7 |
+| Ids, names, the names digest, the schema digest | every existing entry keeps its hash and digest (12.3, rule 1); only a new streaming entry has a kind word of its own, and the schema digest changes only by the messages that a new method adds |
+| link.lock | the format of 4.1 and the rules of 4.2; a service without a streaming method gets a lock byte equal to today's, with or without the parameter api |
+| The flat names | C++: all of 7.3 stays, and the service is built on it, so the constants and the Topic and Method values stay public for code by hand. Kotlin: all of 7.4 stays (the object, `config`, the codecs class). C: the constants, the digests, `fill_config`, the codecs struct and its macros, `call_ctx` and `reply_*` stay; the two typed wrappers and the handlers struct are replaced under `api=service`, and `api=flat` writes all of 7.2 as it is (12.7). Reason: C has no overloading, and the required names are the flat ones |
+| What a service does not need to know | the clock, the transport, the nonce: the service takes them from the link it borrows |
+
+### 12.11 Complete examples
+One service (12.2), the three languages, the device side and the host side of each. The files that two sides share are shown once. The adapters are those of 13.3; nothing else is assumed. The addresses and the ports are those of api.md 1.1 to 1.3. None of these programs has run: they are written against the runtime APIs of 2026-12-27 and the generated names of this section.
+
+Kotlin, shared (`Codecs.kt`):
+
+```kotlin
+import acme.thermo.v1.HistoryRequest
+import acme.thermo.v1.Reading
+import acme.thermo.v1.SetIntervalRequest
+import acme.thermo.v1.SetIntervalResponse
+import acme.thermo.v1.link.ThermometerLinkCodecs
+import dev.tpp.link.adapters.protobuf.protoCodec
+
+val codecs = ThermometerLinkCodecs(          // the payload codecs: protobuf-java classes, through the adapter of 13.3
+    protoCodec(Reading.parser()),
+    protoCodec(SetIntervalRequest.parser()),
+    protoCodec(SetIntervalResponse.parser()),
+    protoCodec(HistoryRequest.parser()),
+)
+```
+
+Kotlin, device (generated with role=device):
+
+```kotlin
+import acme.thermo.v1.Reading
+import acme.thermo.v1.SetIntervalResponse
+import acme.thermo.v1.link.ThermometerLink
+import dev.tpp.link.core.LinkConfig
+import dev.tpp.link.udp.Udp
+import dev.tpp.link.udp.UdpOptions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
+import java.net.InetSocketAddress
+
+fun main(): Unit = runBlocking {
+    val link = Udp.connect("192.0.2.9:4001", ThermometerLink.config(LinkConfig(maxPacket = 244)), this,
+                           UdpOptions(local = InetSocketAddress(4000)))     // owns the socket
+    val thermometer = ThermometerLink.use(link, codecs)                      // borrows the link
+    var intervalMs = 2000
+    val stored = ArrayDeque<Reading>()
+    thermometer.setInterval.serve { request ->                               // UnaryCallee
+        intervalMs = request.ms
+        SetIntervalResponse.newBuilder().setMs(request.ms).build()
+    }
+    thermometer.history.serve { request ->                                   // ServerStreamCallee: the flow is the reply stream
+        flow { stored.takeLast(request.count).forEach { emit(it) } }         // each emit waits while the host has no room
+    }
+    try {
+        var uptime = 0
+        while (isActive) {
+            val reading = Reading.newBuilder().setCentiC(2150).setUptimeS(uptime).build()
+            stored.addLast(reading)
+            thermometer.reading.publish(reading)                              // TopicPublisher
+            delay(intervalMs.toLong())
+            uptime += intervalMs / 1000
+        }
+    } finally {
+        link.close()                                                          // the caller of connect closes the link, not the service
+    }
+}
+```
+
+Kotlin, host (role=host):
+
+```kotlin
+import acme.thermo.v1.HistoryRequest
+import acme.thermo.v1.SetIntervalRequest
+import acme.thermo.v1.link.ThermometerLink
+import dev.tpp.link.CallFailed
+import dev.tpp.link.LinkException
+import dev.tpp.link.LinkState
+import dev.tpp.link.core.LinkConfig
+import dev.tpp.link.udp.Udp
+import dev.tpp.link.udp.UdpOptions
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.net.InetSocketAddress
+
+fun main(): Unit = runBlocking {
+    val link = Udp.connect("192.0.2.7:4000", ThermometerLink.config(LinkConfig(maxPacket = 244)), this,
+                           UdpOptions(local = InetSocketAddress(4001)))
+    val thermometer = ThermometerLink.use(link, codecs)
+    try {
+        link.state.first { it is LinkState.Open }
+        val watcher = launch { thermometer.reading.subscribe().collect { println(it.centiC) } }          // TopicSubscriber
+        val echoed = thermometer.setInterval(SetIntervalRequest.newBuilder().setMs(1000).build())        // UnaryCaller
+        println("interval " + echoed.ms)
+        thermometer.history(HistoryRequest.newBuilder().setCount(5).build())                              // ServerStreamCaller: a Flow
+            .collect { println("old " + it.centiC) }                                                      // collecting consumes the item
+        watcher.cancel()
+    } catch (e: CallFailed) {
+        println("failed with status " + e.status)        // the final status of 12.8
+    } catch (e: LinkException) {
+        println("rejected: " + e)                        // a local rejection or a decode failure
+    } finally {
+        link.close()
+    }
+}
+```
+
+C++, shared (`thermo_codecs.hpp`):
+
+```cpp
+#pragma once
+#include "acme/thermo/v1/thermo.pb.h"   // nanopb structs, and the aliases in acme::thermo::v1 of 7.3
+#include "tpp/link/nanopb.hpp"          // the adapter of 13.3
+
+#define THERMO_CODEC(T) \
+    template <> struct tpp::link::CodecFor<acme::thermo::v1::T> \
+        : tpp::link::nanopb::Codec<acme::thermo::v1::T, acme_thermo_v1_##T##_fields, acme_thermo_v1_##T##_size> {}
+THERMO_CODEC(Reading);
+THERMO_CODEC(SetIntervalRequest);
+THERMO_CODEC(SetIntervalResponse);
+THERMO_CODEC(HistoryRequest);
+```
+
+C++, device (generated with role=device, so `kHandlersNeeded` is 3: SetInterval, History and the retired id 34):
+
+```cpp
+#include <algorithm>
+#include <cstdint>
+#include "acme/thermo/v1/thermo.link.hpp"
+#include "link/drivers/udp/udp.hpp"
+#include "link/platforms/os/os.h"
+#include "thermo_codecs.hpp"
+
+namespace tl = acme::thermo::v1::link;
+using namespace tpp::link;
+using acme::thermo::v1::HistoryRequest;
+using acme::thermo::v1::Reading;
+using acme::thermo::v1::SetIntervalRequest;
+using acme::thermo::v1::SetIntervalResponse;
+
+constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = tl::kChannelsNeeded, .max_message = 256, .rx_slots = 1,
+                         .tx_slots = 2, .max_calls = 2, .handlers = tl::Thermometer::kHandlersNeeded, .stream_window = 2};
+static_assert(tl::Thermometer::Fits(kLimits));                  // channels, max_message, handlers and the window are enough
+static constinit Storage<kLimits> storage;                       // all the memory: the link, its handlers, its calls
+
+int main() {
+    Config config{.names = {.count = tl::kTableSize, .digest = tl::kNamesDigest, .prefix_digests = tl::kPrefixDigests.data()},
+                  .schema_digest = tl::kSchemaDigest, .codecs = {Codec::Protobuf}};
+    auto made = udp::Connect(storage, "192.0.2.9:4001", config, {.bind_port = 4000});     // owns the socket
+    if (!made) return 1;
+    Connection conn = made.value();
+    auto thermometer = tl::Thermometer::Use(conn, tl::Thermometer::Codecs{});              // borrows the link
+    if (!thermometer.status()) return 2;                                                   // for example: the handler table is full
+
+    std::uint32_t interval_ms = 2000;
+    thermometer.SetInterval().Serve([&interval_ms](const SetIntervalRequest& req, Reply<SetIntervalResponse> reply) -> Status {
+        if (!reply.ok(SetIntervalResponse{.ms = req.ms})) return Status::Busy;            // nothing done yet: the host sends it again
+        interval_ms = req.ms;
+        return Status::Ok;
+    });
+
+    Reading store[16];                                           // the stored readings: no heap
+    std::uint32_t stored = 0;
+    struct Replay { StreamReply<Reading> out{nullptr, 0}; std::uint32_t at = 0, end = 0; bool active = false; } replay;
+    thermometer.History().Serve([&replay, &stored](Incoming<HistoryRequest>& in, StreamReply<Reading> out) -> Status {
+        if (in.step == Step::Start) {
+            if (replay.active) return Status::Busy;              // one replay at a time: the host sends the REQUEST again
+            const std::uint32_t n = std::min(in.value->count, stored);
+            replay = Replay{out, stored - n, stored, true};
+        } else if (in.step == Step::Failed) {
+            replay.active = false;                                // a reply item failed for the host: the application decides
+        }
+        return Status::Ok;
+    });
+
+    std::uint64_t next_reading = 0;
+    for (;;) {
+        const std::uint64_t now = tpp_os_now_ms();
+        if (now >= next_reading) {
+            Reading r{.centi_c = 2150, .uptime_s = static_cast<std::uint32_t>(now / 1000)};
+            if (stored < 16) store[stored++] = r;
+            next_reading = now + (thermometer.Reading().Publish(r, now) ? interval_ms : 50);   // an error (NOT_OPEN): retry soon
+        }
+        if (replay.active) {                                      // credit: a send says WouldBlock when the host has no room
+            if (replay.at < replay.end && replay.out.send(store[replay.at])) ++replay.at;
+            if (replay.at == replay.end && replay.out.finish()) replay.active = false;       // the REPLY: status Ok, no payload
+        }
+        conn.wait(std::min(conn.pump(now), next_reading));
+    }
+}
+```
+
+C++, host (role=host, `kHandlersNeeded` 2: Reading and the retired id):
+
+```cpp
+#include <cstdint>
+#include <cstdio>
+#include "acme/thermo/v1/thermo.link.hpp"
+#include "link/drivers/udp/udp.hpp"
+#include "link/platforms/os/os.h"
+#include "thermo_codecs.hpp"
+
+namespace tl = acme::thermo::v1::link;
+using namespace tpp::link;
+using acme::thermo::v1::HistoryRequest;
+using acme::thermo::v1::Reading;
+using acme::thermo::v1::SetIntervalRequest;
+using acme::thermo::v1::SetIntervalResponse;
+
+constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = tl::kChannelsNeeded, .max_message = 256, .rx_slots = 1,
+                         .tx_slots = 2, .max_calls = 2, .handlers = tl::Thermometer::kHandlersNeeded, .stream_window = 2};
+static_assert(tl::Thermometer::Fits(kLimits));
+static constinit Storage<kLimits> storage;
+
+int main() {
+    Config config{.names = {.count = tl::kTableSize, .digest = tl::kNamesDigest, .prefix_digests = tl::kPrefixDigests.data()},
+                  .schema_digest = tl::kSchemaDigest, .codecs = {Codec::Protobuf}};
+    auto made = udp::Connect(storage, "192.0.2.7:4000", config, {.bind_port = 4001});
+    if (!made) return 1;
+    Connection conn = made.value();
+    auto thermometer = tl::Thermometer::Use(conn, tl::Thermometer::Codecs{});
+    if (!thermometer.status()) return 2;
+    thermometer.Reading().Subscribe([](const Reading& r) { std::printf("%d\n", static_cast<int>(r.centi_c)); });
+
+    Call set, history;                      // a Call cancels its call when it is destroyed, without its callable: keep both until done
+    bool asked = false, set_done = false, history_done = false;
+    while (!(set_done && history_done)) {
+        const std::uint64_t now = tpp_os_now_ms();
+        if (!asked && conn->state() == State::Open) {
+            auto a = thermometer.SetInterval().Call(SetIntervalRequest{.ms = 1000},
+                [&set_done](const Outcome<SetIntervalResponse>& o) {
+                    std::printf("interval: %s\n", o.ok() ? "set" : "failed");
+                    set_done = true;
+                }, now);
+            auto b = thermometer.History().Call(HistoryRequest{.count = 5},
+                [](Incoming<Reading>& in) -> Status {                       // Ok: taken, and the layer consumes it
+                    std::printf("old %d\n", static_cast<int>(in.value->centi_c));
+                    return Status::Ok;
+                },
+                [&history_done](Rpc status) {
+                    std::printf("history ended: %d\n", static_cast<int>(status));
+                    history_done = true;
+                }, now);
+            if (!a || !b) return 3;                                         // a local rejection of 12.8
+            set = std::move(a.value());
+            history = std::move(b.value());
+            asked = true;
+        }
+        conn.wait(conn.pump(now));
+    }
+    conn.close();                                                           // the link was made by Connect: closing it is the application's
+}
+```
+
+C, shared (`thermo_codecs.h`):
+
+```c
+#include "acme/thermo/v1/thermo.link.h"   /* generated, api=service */
+#include "tpp/link/nanopb.h"              /* the adapter of 13.3 */
+
+TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_Reading, THERMO_LINK_READING_MAX_SIZE)
+TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_SetIntervalRequest, THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE)
+TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_SetIntervalResponse, THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE)
+TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_HistoryRequest, THERMO_LINK_HISTORY_REQUEST_MAX_SIZE)
+
+static const thermo_link_codecs g_codecs = {
+    .struct_size = sizeof(thermo_link_codecs),
+    .codec_id = TPP_LINK_CODEC_PROTOBUF,
+    .reading = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_Reading, THERMO_LINK_READING_MAX_SIZE),
+    .set_interval_request = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_SetIntervalRequest, THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE),
+    .set_interval_response = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_SetIntervalResponse, THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE),
+    .history_request = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_HistoryRequest, THERMO_LINK_HISTORY_REQUEST_MAX_SIZE),
+};
+```
+
+C, device (role=device):
+
+```c
+#include "thermo_codecs.h"
+#include "link/drivers/udp/connect.h"
+#include "link/platforms/os/os.h"
+
+static _Alignas(8) uint8_t g_mem[4096];
+static tpp_link_conn g_conn;
+static thermo_link g_thermometer;                        /* the service object: static, no heap; THERMO_LINK_SLOTS slots inside */
+static uint32_t g_interval_ms = 2000;
+static acme_thermo_v1_Reading g_store[16];
+static uint32_t g_stored;
+static struct { thermo_link_call_ctx cx; uint32_t at, end; int active; } g_replay;
+
+static int32_t on_set_interval(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_SetIntervalRequest *req) {
+    acme_thermo_v1_SetIntervalResponse rep = { .ms = req->ms };
+    (void)user;
+    if (thermo_link_reply_set_interval(cx, 0, &rep, tpp_os_now_ms()) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
+    g_interval_ms = req->ms;
+    return TPP_LINK_OK;
+}
+static int32_t on_history_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_HistoryRequest *req) {
+    uint32_t n = req->count < g_stored ? req->count : g_stored;
+    (void)user;
+    if (g_replay.active) return TPP_LINK_E_BUSY;           /* one replay at a time: the host sends the REQUEST again */
+    g_replay.cx = *cx;                                      /* a handler may copy the context (7.2) */
+    g_replay.at = g_stored - n;
+    g_replay.end = g_stored;
+    g_replay.active = 1;
+    return TPP_LINK_OK;
+}
+static void on_history_failed(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+    (void)user; (void)cx; (void)status;
+    g_replay.active = 0;                                    /* a reply item failed for the host: the application decides */
+}
+static const thermo_link_history_steps g_history = { .start = on_history_start, .failed = on_history_failed };
+
+int main(void) {
+    tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .max_packet = 244, .mtu = 244, .channels = THERMO_LINK_CHANNELS_NEEDED,
+        .max_message = 256, .rx_slots = 1, .tx_slots = 2, .max_calls = 2, .stream_window = 2 };
+    tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_port = 4000 };
+    uint64_t next_reading = 0, next_ms;
+    thermo_link_attach(&cfg, &g_thermometer);               /* the table's numbers, the codec list, the callbacks, cfg.user */
+    if (tpp_link_udp_connect(&g_conn, "192.0.2.9:4001", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK) board_halt();
+    if (thermo_link_use(&g_thermometer, tpp_link_conn_link(&g_conn), &g_codecs) != TPP_LINK_OK) board_halt();
+    thermo_link_serve_set_interval(&g_thermometer, on_set_interval, NULL);
+    thermo_link_serve_history(&g_thermometer, &g_history, NULL);
+    for (;;) {
+        uint64_t now = tpp_os_now_ms();
+        if (now >= next_reading) {
+            acme_thermo_v1_Reading r = { .centi_c = 2150, .uptime_s = (uint32_t)(now / 1000) };
+            if (g_stored < 16) g_store[g_stored++] = r;
+            next_reading = now + (thermo_link_publish_reading(&g_thermometer, &r, now) == TPP_LINK_OK ? g_interval_ms : 50u);
+        }
+        if (g_replay.active) {                              /* credit: a send says WOULD_BLOCK when the host has no room */
+            if (g_replay.at < g_replay.end &&
+                thermo_link_send_history(&g_replay.cx, &g_store[g_replay.at], now) == TPP_LINK_OK) g_replay.at++;
+            if (g_replay.at == g_replay.end &&
+                thermo_link_finish_history(&g_replay.cx, 0, now) == TPP_LINK_OK) g_replay.active = 0;
+        }
+        if (tpp_link_conn_step(&g_conn, now, &next_ms) != TPP_LINK_OK) break;
+        thermo_link_poll(&g_thermometer, now);              /* after every step: consumes, retries, frees slots */
+        tpp_link_conn_wait(&g_conn, next_ms < next_reading ? next_ms : next_reading);
+    }
+    tpp_link_conn_close(&g_conn);                           /* the connect owned the socket; the service owned nothing */
+    board_halt();
+}
+```
+
+C, host (role=host):
+
+```c
+#include <stdio.h>
+#include "thermo_codecs.h"
+#include "link/drivers/udp/connect.h"
+#include "link/platforms/os/os.h"
+
+static _Alignas(8) uint8_t g_mem[4096];
+static tpp_link_conn g_conn;
+static thermo_link g_thermometer;
+
+static int32_t on_reading(void *user, const acme_thermo_v1_Reading *m) {
+    (void)user;
+    printf("%d\n", (int)m->centi_c);
+    return TPP_LINK_OK;
+}
+static void on_interval(void *user, int32_t status, const acme_thermo_v1_SetIntervalResponse *rep) {
+    printf("interval: status %d, %u ms\n", (int)status, rep != NULL ? (unsigned)rep->ms : 0u);   /* rep is NULL unless status is 0 */
+    *(int *)user = 1;
+}
+static int32_t on_old(void *user, uint32_t call_id, const acme_thermo_v1_Reading *item) {
+    (void)user; (void)call_id;
+    printf("old %d\n", (int)item->centi_c);
+    return TPP_LINK_OK;                                     /* taken: thermo_link_poll consumes it and the credit flows back */
+}
+static void on_history_done(void *user, int32_t status) {
+    printf("history ended: status %d\n", (int)status);
+    *(int *)user = 1;
+}
+
+int main(void) {
+    tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .max_packet = 244, .mtu = 244, .channels = THERMO_LINK_CHANNELS_NEEDED,
+        .max_message = 256, .rx_slots = 1, .tx_slots = 2, .max_calls = 2, .stream_window = 2 };
+    tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_port = 4001 };
+    int asked_set = 0, asked_history = 0, set_done = 0, history_done = 0;
+    uint64_t next_ms;
+    thermo_link_attach(&cfg, &g_thermometer);
+    if (tpp_link_udp_connect(&g_conn, "192.0.2.7:4000", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK) return 1;
+    if (thermo_link_use(&g_thermometer, tpp_link_conn_link(&g_conn), &g_codecs) != TPP_LINK_OK) return 2;
+    thermo_link_subscribe_reading(&g_thermometer, on_reading, NULL);
+    while (!(set_done && history_done)) {
+        uint64_t now = tpp_os_now_ms();
+        if (tpp_link_get_state(tpp_link_conn_link(&g_conn)) == TPP_LINK_STATE_OPEN) {
+            acme_thermo_v1_SetIntervalRequest sr = { .ms = 1000 };
+            acme_thermo_v1_HistoryRequest hr = { .count = 5 };
+            if (!asked_set)
+                asked_set = thermo_link_call_set_interval(&g_thermometer, &sr, on_interval, &set_done, now) == TPP_LINK_OK;
+            if (!asked_history)
+                asked_history = thermo_link_call_history(&g_thermometer, &hr, on_old, on_history_done, &history_done, NULL, now) == TPP_LINK_OK;
+        }
+        if (tpp_link_conn_step(&g_conn, now, &next_ms) != TPP_LINK_OK) break;
+        thermo_link_poll(&g_thermometer, now);
+        tpp_link_conn_wait(&g_conn, next_ms);
+    }
+    tpp_link_conn_close(&g_conn);
+    return 0;
+}
+```
+
+### 12.12 Open choices
+Each choice I had to make, with the alternative I rejected.
+
+| No | Choice | Rejected alternative |
+| --- | --- | --- |
+| 12.12.1 | The factory is called Use and borrows; a service has no Connect | A service Connect that opens the transport and owns the link: it mixes the two jobs that api.md 1.4 keeps apart |
+| 12.12.2 | The generic ports (`TopicPublisher`, `UnaryCaller`, ...) live in the runtimes and the generated code only instantiates them | Generating the port classes in every service file: the same code in every service, and a by-hand user could not reuse it |
+| 12.12.3 | The parameter role decides which members and which port types exist, at generation time | One class with every operation and a run-time check: a wrong call would compile |
+| 12.12.4 | C++ `Use` returns the object, with `status()` (as Link does after a failed start) | `Result<Thermometer>`: the required line is `auto thermometer = ...Use(...)` followed by `thermometer.Reading()` |
+| 12.12.5 | The C++ `codecs` argument is a witness with no data; the encoders stay `CodecFor<T>`, chosen at compile time | A codec object with function pointers, as in C: LinkBase takes CodecFor at compile time and its byte-level calls are private, so it needs a runtime change |
+| 12.12.6 | C binds in two steps, `attach` before connect and `use` after | One `use` that takes the config: the callbacks are in tpp_link_config, which the core copies at init, so they must be there before the link exists |
+| 12.12.7 | C: `api=service` (default) replaces the two clashing wrappers and the handlers struct; `api=flat` keeps the old layer | Both layers in one header under different names (`thermo_link_svc_publish_reading`): two names for one thing, and not the required shape |
+| 12.12.8 | C: the open calls are in a slot array inside the service object, sized by `THERMO_LINK_SLOTS` | A slot array that `use` takes from the caller: it changes the required `thermo_link_use(&thermometer, link, &codecs)`; a hidden global: not reentrant |
+| 12.12.9 | C: `thermo_link_poll` consumes the items, after every step | Consume inside the item callback: not allowed, and the core has not counted the item yet; a hook in the drivers' step function: changes every driver for one feature |
+| 12.12.10 | The shape of a stream is a kind word in the lock (client_stream, server_stream, bidi_stream) | Kind stays call and the shape is read from the proto each time: a change of shape would not change the names digest, so two peers could disagree on it without being told |
+| 12.12.11 | A streaming method is never a topic | The old proposal of 10.1, a server stream as a topic marker: a topic has no call, no credit and no end |
+| 12.12.12 | Kotlin: `invoke` has a default timeout, the deadline of the table | A required timeout: the required line is `thermometer.setInterval(request)` |
+| 12.12.13 | C: the unary call has no call id and no cancel in the service; a stream call returns the id | An id out argument on every call: the required line has none; code that cancels a unary call uses the lower layer |
+| 12.12.14 | C: a link carries one service per tpp_link_config (one on_message, one on_request) | A generated chaining function for several services of one run: its rule for ids and for the handlers is not designed here |
+| 12.12.15 | The generated config raises stream_window and never lowers it | Leaving it to the application: a service that streams would fail at its first call |
+| 12.12.16 | C++: the service holds a LinkBase pointer | Holding the Connection: it is in the drivers, and the generated header would include them |
+
+## 13. Payload codecs
+Status: not implemented yet (2026-12-27). Section 1 puts the encoders and decoders of the payload messages out of scope: this section says what the generated code needs from them, and designs the two adapters that supply them for the two usual libraries. The adapters are optional, and nothing of the core or of the generated code depends on one.
+
+### 13.1 The interface
+The generated code, in each language, needs four things from the codec of each payload type. They exist today in the runtimes; this table is what the generated service API of section 12 relies on and what an adapter must provide.
+
+| Part | C (tpp_link_codec, link_typed.h) | C++ (CodecFor<T>, codec.hpp) | Kotlin (Codec<T>, Codec.kt) |
+| --- | --- | --- | --- |
+| Encode into a caller buffer | `int32_t encode(const void *msg, uint8_t *out, uint32_t cap, uint32_t *len)`: TPP_LINK_OK, or a negative code; the buffer is the scratch of the generated wrapper, `NAME_MAX_SIZE` bytes | `static Result<std::size_t> encode(const T&, std::span<std::byte> out)`: the size written, or an error; BufferTooSmall when out is too small (the link then answers TooLarge) | `fun encode(value: T): ByteArray`: the codec allocates (heap of the JVM); a failure is an exception that reaches the caller |
+| Decode from bytes | `int32_t decode(const uint8_t *in, uint32_t len, void *msg)`: the generated code zeroes the message first; TPP_LINK_OK or TPP_LINK_E_INVALID_ARGUMENT | `static Result<T> decode(std::span<const std::byte>)`; T is default constructible; InvalidArgument for bad bytes | `fun decode(bytes: ByteArray): T`; throws DecodeFailed (any other exception counts as one) |
+| A bound on the encoded size | `uint32_t max_size` of the struct, set by the generated `NAME_CODEC` macro from `NAME_MAX_SIZE`; a scratch smaller than it is BUFFER_TOO_SMALL | none in the interface; the generated `kNameMaxSize` constants are the bound, and an adapter may offer `static constexpr std::size_t kMaxSize`, which `Use` checks (below) | none (heap); `HOST_TO_DEVICE_MAX_SIZE`, `DEVICE_TO_HOST_MAX_SIZE` and `MAX_MESSAGE` of 7.4 are the constants |
+| The codec id of SETUP | field `codec_id` of the generated `thermo_link_codecs` (new, service layer only; `api=flat` has no such field) | `Thermometer::Codecs::kId`, a `tpp::link::Codec` | the generated constant `1` that `config()` writes into `LinkConfig.codecs`: the Kotlin Codec interface does not change in v1 |
+
+The bound exists for every payload type in v1, because an unbounded string, bytes, repeated field or map is an error of the generator (section 3). It is not something an adapter must compute: the generator knows it, writes it, and the check is one way. The adapter's own bound (nanopb's `NAME_size`) must be less than or equal to the generated one, so that every message the adapter's struct can hold fits the scratch: in C the macro `TPP_LINK_NANOPB_DEFINE` has a `_Static_assert` for it (the assertion of section 8, nanopb_assert, now always written by the adapter); in C++ `Use` has a `static_assert` when the codec has a `kMaxSize`. A codec of another wire format may have no bound; v1 has none, since link.yaml allows only `codec: protobuf` (section 2.4).
+
+### 13.2 The codec id
+The id that travels in SETUP is the entry of the CODECS TLV (section 6: [1] for protobuf; spec.md 9, Payload, codec ids). In v1 it is always TPP_LINK_CODEC_PROTOBUF, 1. The three places of 13.1 keep it next to the codecs, not in the generator, so that the owner of a codec states the wire format it speaks: `thermo_link_attach` puts it into `cfg->codecs` from the generated list, and `thermo_link_use` refuses a `codecs->codec_id` that differs (TPP_LINK_E_INVALID_ARGUMENT); C++ gives `Codecs::kId` for `Config::codecs`; Kotlin keeps it as the constant written by `config()`.
+
+### 13.3 The adapters
+Two optional folders, outside the core and outside the generated code, one for each library family. Each has its own BUILD file, its own tests and a README; the application names the one it wants in its own build file. Neither library is vendored in this repository.
+
+| Folder | For | Library |
+| --- | --- | --- |
+| `runtime-cpp/link/adapters/nanopb` | C and C++ | nanopb (the .pb.h and .pb.c that its generator writes; licence zlib) |
+| `runtime-kotlin/link/adapters/protobuf` | Kotlin | protobuf-java and protobuf-kotlin (the messages are the Java classes; protobuf-kotlin adds a DSL over the same classes; licence BSD-3-Clause) |
+
+The folders follow the layout of the drivers (link/drivers/<name>): a capability in a folder of its own.
+
+nanopb, C: `include/tpp/link/nanopb.h`.
+
+```c
+/* Defines acme_thermo_v1_Reading_link_encode and _link_decode over nanopb (pb_encode, pb_decode, TYPE_fields), and
+   _Static_assert(TYPE_size <= MAX_SIZE). MAX_SIZE is the generated THERMO_LINK_READING_MAX_SIZE. */
+#define TPP_LINK_NANOPB_DEFINE(TYPE, MAX_SIZE)
+/* The initialiser of a tpp_link_codec: .encode, .decode, .max_size = MAX_SIZE (designated, in this order). */
+#define TPP_LINK_NANOPB_CODEC(TYPE, MAX_SIZE)
+```
+
+A failed `pb_encode` is `TPP_LINK_E_BUFFER_TOO_SMALL` when the stream was full and `TPP_LINK_E_INVALID_ARGUMENT` otherwise; a failed `pb_decode` is `TPP_LINK_E_INVALID_ARGUMENT` (as the hand-written functions of 7.2). The macros allocate nothing, and the message structs are those of nanopb with the `max_size` and `max_count` options of section 8 (static, no callbacks).
+
+nanopb, C++: `include/tpp/link/nanopb.hpp`.
+
+```cpp
+namespace tpp::link::nanopb {
+/// The CodecFor<Msg> of a nanopb message: Fields is TYPE_fields, MaxSize is TYPE_size (0: not checked).
+template <class Msg, const pb_msgdesc_t* Fields, std::size_t MaxSize = 0>
+struct Codec {
+  static constexpr std::size_t kMaxSize = MaxSize;
+  static Result<std::size_t> encode(const Msg& v, std::span<std::byte> out);   // BufferTooSmall when out is full, else InvalidArgument
+  static Result<Msg> decode(std::span<const std::byte> in);                     // InvalidArgument for bad bytes
+};
+}
+```
+
+protobuf, Kotlin: `src/main/kotlin/dev/tpp/link/adapters/protobuf/ProtoCodec.kt`, package `dev.tpp.link.adapters.protobuf`.
+
+```kotlin
+/** A Codec of the protobuf-java (or protobuf-javalite) message class whose parser is [parser]: encode is toByteArray, decode is parseFrom. */
+public fun <T : MessageLite> protoCodec(parser: Parser<T>): Codec<T>
+```
+
+A parse failure (InvalidProtocolBufferException) is thrown as `DecodeFailed` with the exception as its cause.
+
+### 13.4 The core and the generated service API compile without an adapter
+- The core of both runtimes, and tpp/link_typed.h, include no payload library.
+- The generated C header includes the header of the payload types (`c_include`, section 2.3), which may come from nanopb, from Buffers or from hand-written structs; it calls no function of any of them. The generated C++ header does the same and names the types fully qualified. The generated Kotlin file imports no payload class (7.4).
+- The service API of section 12 needs, from the application, one codec per payload type: the `tpp_link_codec` values of the codecs struct (any functions, hand-written ones included), a `CodecFor<T>` specialisation, or a `Codec<T>`. The adapters are one way to write them in a line; the tests of 9.4 compile the golden output with stand-in payload headers and no adapter (tests/compile.rs), and the end-to-end test of runtime-kotlin uses hand-written codecs.
+- A build that names an adapter folder takes its library; a build that does not, never sees it.
+
+### 13.5 Tests
+The adapter folders have their own tests, which need the library on disk: round trips of every payload type of tests/cases/thermometer through the adapter and through the library alone, the byte equality of the two, a decode of bad bytes, an encode into a buffer that is too small, and the bound assertion (a case with a nanopb size above the generated bound must fail to compile). A machine without the library skips them with a message that names the library, its licence and the source; it does not download it. The tests of the core and of the plugin never build an adapter.
+
+## 14. The docs target
+Status: not implemented yet (2026-12-27). A fourth output for the parameter `target` (section 2.3): `target=docs`, or joined with the others, `target=c+cpp+docs`. It writes one Markdown page for each service. The page is for the people who use the service; it holds what the model knows and the words of the proto author, and nothing else.
+
+### 14.1 Rules
+1. Deterministic: the same input gives the same bytes. No date, no time, no version of the plugin, no absolute path, no host name; LF line ends, one LF at the end, no trailing space, no tab; every list in the order of this section; the same under protoc, buf and kiln (the test of 9.4 compares them).
+2. No invented text. The page has headings and table captions that are fixed words of this section, numbers and names from the model, and the leading comments of the proto, copied. A member that has no leading comment gets no description: no sentence is made from its name, no placeholder is written, and the plugin prints a warning (14.4).
+3. The comment of the service and the comment of each member are copied verbatim: the lines of the leading comment as protoc stores them (`leading_comments`), with the one space that follows `//` removed from each line when it is there, and nothing else: no trimming, no joining, no wrapping, no escaping. A comment is Markdown as its author wrote it. Detached comments, trailing comments and the comments of messages and fields are not read.
+4. The page has the same content for every `role`: it shows both sides.
+5. A member is listed when its entry is live. A removed entry is named once, in the line of removed ids.
+6. The table cells hold only names, numbers and fixed words; a comment never goes into a cell, so a bar in a comment cannot break a table.
+
+### 14.2 File naming
+One file for each service, under the output root: the proto package with each dot a slash, then the service name as written, then `.md`. For `acme.thermo.v1.Thermometer`: `acme/thermo/v1/Thermometer.md`. A service of a file with no package: `Thermometer.md`. The path does not depend on the name of the proto file, so moving a service to another file does not move its page, and two services of one run never share a page (the full name of a service is unique). The Kotlin file of the same service is `acme/thermo/v1/link/ThermometerLink.kt` and the others are `thermo.link.*`: nothing collides.
+
+### 14.3 The page
+Sections, in this order, with these headings: the title (`# ` and the full name of the service); the comment of the service, when it has one; `## Link table`; `## Members` and, when an entry was removed, the line `Removed ids, never reused: ` with the ids and names in id order, each as `ID (NAME)`, joined with a comma and a space and ended by a full stop; `## Roles`; `## Descriptions`, with a `###` heading for each live member in the order of the table that has a comment, and the comment under it (the section is not written when no member has one); `## Messages`, with a `###` heading for each message that a live member names, in the order of first use (the request type, then the reply type, member by member), each once, the line `At most N bytes encoded.` (the size of section 8), and a table of its fields in the order of the proto, a message with no fields having no table. `google.protobuf.Empty` has no section; its place in a cell is `-`.
+
+Cell rules. Kind is the word of the lock (topic, call, client_stream, server_stream, bidi_stream). Direction is `device to host` or `host to device`. Delivery is `best effort` or `acknowledged`. Deadline is `N ms` for a call or a stream, `-` for a topic. A request or reply type is its full name; a stream is written `stream of FULLNAME` in the column of the side that streams. Cardinality is singular, optional, repeated or map (5.4). Roles, from the table of 12.4: topic `publishes` and `subscribes`, call of any shape `serves` and `calls`, each under the side that does it. Digests are `0x` and eight lower-case hex digits, as in the headers.
+
+The exact page of the thermometer (tests/cases/thermometer, whose proto has a comment on the service and on both methods; the id 34 is the removed Reset of its lock). The golden file is this text, byte for byte:
+
+```markdown
+<!-- GENERATED by protoc-gen-link. DO NOT EDIT. Source: acme/thermo/v1/thermo.proto -->
+# acme.thermo.v1.Thermometer
+
+A thermometer on a device.
+
+## Link table
+
+| Entries | Names digest | Schema digest | Channels needed | Largest payload |
+| --- | --- | --- | --- | --- |
+| 3 (1 removed) | 0x14bbbe7f | 0xbca9afe5 | 3 | 10 bytes |
+
+## Members
+
+| Name | Kind | Id | Channel | Direction | Delivery | Deadline | Request | Reply |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Reading | topic | 32 | 1 | device to host | best effort | - | acme.thermo.v1.Reading | - |
+| SetInterval | call | 33 | 2 | host to device | acknowledged | 2000 ms | acme.thermo.v1.SetIntervalRequest | acme.thermo.v1.SetIntervalResponse |
+
+Removed ids, never reused: 34 (acme.thermo.v1.Thermometer.Reset).
+
+## Roles
+
+| Name | Device | Host |
+| --- | --- | --- |
+| Reading | publishes | subscribes |
+| SetInterval | serves | calls |
+
+## Descriptions
+
+### Reading
+
+Publishes a temperature reading. The device sends it.
+
+### SetInterval
+
+Sets the reporting interval.
+
+## Messages
+
+### acme.thermo.v1.Reading
+
+At most 10 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| centi_c | 1 | sint32 | singular |
+| uptime_s | 2 | uint32 | singular |
+
+### acme.thermo.v1.SetIntervalRequest
+
+At most 4 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| ms | 1 | uint32 | singular |
+
+### acme.thermo.v1.SetIntervalResponse
+
+At most 4 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| ms | 1 | uint32 | singular |
+```
+
+The row that a streaming member (12.2) adds to the Members table:
+
+```markdown
+| History | server_stream | 35 | 3 | host to device | acknowledged | 10000 ms | acme.thermo.v1.HistoryRequest | stream of acme.thermo.v1.Reading |
+```
+
+### 14.4 Warnings
+Stderr only, never in the page, in the form of the other warnings of section 3, once for each case, the service first and then the members in the order of the table. A removed entry is not warned about.
+
+```text
+protoc-gen-link: warning: acme.thermo.v1.Thermometer has no leading comment: its page has no description
+protoc-gen-link: warning: acme.thermo.v1.Thermometer.Debug has no leading comment: its page has no description of it
+```
+
+### 14.5 Tests
+Like the other targets (section 9.4):
+- Golden: tests/cases/thermometer gets `docs` in its params and the file above in golden/acme/thermo/v1/Thermometer.md; its stderr stays as it is (the comments exist). A new case docs_nocomment has a service with no comment on the service and on one method, and holds the two warnings of 14.4 in its golden/stderr.txt and a page with no `## Descriptions` heading for the member. A case with one method of each shape (after 12.3 is built) holds the kind words and the `stream of` cells.
+- Determinism and compilers: the cases run twice and with the cache off, and under protoc and kiln, as the others; the pages are byte equal.
+- Verbatim: a test reads the leading comments of the proto of each case (its own small reader of the descriptor, not the one of the plugin) and checks that each appears in the page, line by line, after the one-space rule; and that no page has a line that begins with a slash or holds a date.
+- Lint of the pages is not part of the plugin; the pages are plain Markdown tables and headings.
+- The layout: one source file, plugin/src/emit/docs.rs, of at most 200 lines like the others; the sizes, kinds and roles come from the Model and nothing is computed again. The Model needs one more thing, the leading comments of services and methods in full (it keeps only the first sentence today, in the field doc); the contract target is not changed by this.
+
+### 14.6 Open choices
+| No | Choice | Rejected alternative |
+| --- | --- | --- |
+| 14.6.1 | One page for each service, named from the package and the service | NAME.link.md as for c and cpp: that rule gives a file of a proto for one service and a directory plus the service name for several, so the page of a service would move when another service joined its file |
+| 14.6.2 | The comment is copied minus the one space after the comment marker | Byte for byte with the space: a Markdown viewer shows a leading space as a code block after four of them and the golden file would hold the odd space of every author |
+| 14.6.3 | Only the leading comments of the service and of the methods are read | Also the comments of messages and fields: a field table with descriptions needs a rule for bounds and for options that the plugin does not have |
+| 14.6.4 | The page is the same for every role | A page for each role: the readers of a service need both sides, and the role view is a table |
+| 14.6.5 | A missing comment is a warning, never an error | An error: the plugin would refuse a proto that the c target accepts |
