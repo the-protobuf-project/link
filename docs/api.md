@@ -135,7 +135,7 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
 /* ---- results: int32_t, never change value; callbacks return the same codes ---- */
 #define TPP_LINK_OK                   0  /* Done (as a callback result: accepted). */
 #define TPP_LINK_E_WOULD_BLOCK       -1  /* No free slot or entry, or an acknowledged message already in flight (one waiting for a BUSY
-                                          resend, or a cancelled call whose CANCEL is not yet taken, counts); retry after TPP_LINK_EV_CAN_SEND. */
+                                          resend, or a cancelled call until its CANCEL has its final ACK or the entry is freed, counts); retry after TPP_LINK_EV_CAN_SEND. */
 #define TPP_LINK_E_INVALID_ARGUMENT  -2  /* Null, bad length, bad channel, unknown flag, deadline out of range. */
 #define TPP_LINK_E_BUFFER_TOO_SMALL  -3  /* init memory, or the poll_send buffer, is smaller than needed. */
 #define TPP_LINK_E_ABI_MISMATCH      -4  /* struct_size too small or another major version. */
@@ -182,11 +182,11 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
 /* Event codes (tpp_link_event.code) and what arg means. */
 #define TPP_LINK_EV_OPEN 1          /* Session is OPEN; arg = agreed id count. */
 #define TPP_LINK_EV_LOST 2          /* Session lost; arg = a TPP_LINK_LOST_* reason; everything in flight failed. Not raised by tpp_link_close. */
-#define TPP_LINK_EV_CAN_SEND 3      /* A slot or the channel is free again; arg = channel. */
+#define TPP_LINK_EV_CAN_SEND 3      /* A tx slot, a channel position or a call-table entry is free again after a send returned WOULD_BLOCK; arg is 0 (spec.md section 6.7). */
 #define TPP_LINK_EV_NAMES_DIFFER 4  /* Tables differ: no application id is usable. Not raised when a table is empty (nothing to compare). */
 #define TPP_LINK_EV_SCHEMAS_DIFFER 5 /* Schema digests differ; Link continues, the application decides. */
 #define TPP_LINK_EV_INCOMPATIBLE 6  /* No common link version (once per peer nonce); Link stays in HELLO. */
-#define TPP_LINK_EV_NO_CODEC 7      /* No common codec in one direction (NO_COMMON_CODEC); one event per such direction, SEND (arg 0) first, then RECEIVE (arg 1). */
+#define TPP_LINK_EV_NO_CODEC 7      /* No common codec (NO_COMMON_CODEC); one event; arg is 0; peer_info tx_codec and rx_codec are both -1. */
 #define TPP_LINK_EV_NOT_OPEN 8      /* ESTABLISHED, never OPEN: a SETUP was refused; arg = the final status (2, 4 or 7). The application decides. */
 #define TPP_LINK_EV_CALL_CANCELLED 9 /* The caller cancelled a call being served; arg = call_id. */
 #define TPP_LINK_EV_CALL_EXPIRED 10 /* The deadline of a call being served passed; arg = call_id; the entry is freed. */
@@ -316,7 +316,7 @@ int32_t tpp_link_publish(tpp_link *l, const tpp_link_publish_args *a, uint64_t n
 int32_t tpp_link_call(tpp_link *l, const tpp_link_call_args *a, uint32_t *call_id, uint64_t now_ms);  /* Start a call. */
 int32_t tpp_link_cancel(tpp_link *l, uint32_t call_id, uint64_t now_ms);
     /* Complete the call with CANCELLED now (on_result is NOT run). The CANCEL needs no tx slot and is sent only after the
-       REQUEST got final ACK OK; until it is taken, acknowledged sends on that channel return WOULD_BLOCK (spec.md section 7.4).
+       REQUEST got final ACK OK; until its CANCEL has its final ACK or the entry is freed, acknowledged sends on that channel return WOULD_BLOCK (spec.md section 7.4).
        A REQUEST not yet sent, or waiting for a BUSY resend, is dropped and no CANCEL is sent. NOT_FOUND: no such call (completed,
        freed or never issued; a REPLY already received included). OK with no effect when the call is already cancelled. */
 int32_t tpp_link_reply(tpp_link *l, uint32_t call_id, int32_t status, const uint8_t *payload, uint32_t len, uint64_t now_ms);
@@ -567,9 +567,9 @@ EV_CALL_CANCELLED or an accepted reply. The handler can stop work on either even
 An acknowledged send (acknowledged publish, call, reply, ping) returns WOULD_BLOCK when the channel already has an
 acknowledged message in flight (one per channel and direction in v1; a call holds it until the final ACK of its request, not
 until the reply; a message waiting for a BUSY resend keeps its slot and its place and still counts; so does a call cancelled by
-tpp_link_cancel or by its deadline, until its CANCEL has been taken, spec.md section 7.4). Any send returns it when no tx slot
+tpp_link_cancel or by its deadline, until its CANCEL has its final ACK or the entry is freed without one, spec.md section 7.4). Any send returns it when no tx slot
 is free, and call when the table of calls issued is full. Nothing is queued or lost. The application keeps the data and
-retries after TPP_LINK_EV_CAN_SEND (arg is the channel) or the next tick. A best-effort message also holds a tx slot until
+retries after TPP_LINK_EV_CAN_SEND (arg is 0) or the next tick. A best-effort message also holds a tx slot until
 the transport takes it, so a slow transport shows as WOULD_BLOCK, not as memory growth. Strict priority can starve a low
 channel (spec.md section 5, Channels, sequence numbers and sending order); the would_block counter shows it. Kotlin suspends instead.
 
