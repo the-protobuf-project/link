@@ -1315,7 +1315,7 @@ Worked case: session 1 has nonces A = 2, B = 4; session 2 has A = 3, B = 5. In s
 5. Item 3 reaches A: received 2 is not granted 3, so it is inside the window; it is delivered and received is 3. A's application then takes items 2 and 3 together: consumed 3, current limit 5, granted 3; 5 - 3 = 2 >= 1. The RGRANT that is taken carries 5. Had a grant for 4 been waiting, the newer limit would have replaced it. B finds (5 - 3) = 2 and sets limit = 5.
 6. A faulty sender that sends item 6 when A has received 5 = granted 5 gets MALFORMED at admission; nothing is stored, and the call goes on.
 
-**A CANCEL while an ITEM is in flight.** A, the caller, has called a method with a stream in each direction on channel 3 (REQUEST without payload, call_id 1, deadline 5000 ms; both sides RELIABLE, ack_timeout 2000 ms). B's W is 2, so A starts the request stream with sent 0, limit 2.
+**A CANCEL while an ITEM is in flight.** A, the caller, has called a method with a stream in each direction on channel 3 (REQUEST without payload, call_id 1, deadline 5000 ms; both sides RELIABLE, ack_timeout 2000 ms). B's W is 2, so A starts the request stream with sent 0, limit 2; A's W is 2 as well, so B's reply stream has limit 2 (step 6).
 
 1. The REQUEST (seq 0) has the final ACK OK. A sends ITEM 1 (seq 1; sent 1) and gets the final ACK OK. B delivers it; its application has not consumed it yet, so B sends no grant.
 2. A sends ITEM 2 (seq 2; sent 2 = limit). B delivers it, and its final ACK is lost. The ITEM holds the channel's position at A; its retransmission timer runs.
