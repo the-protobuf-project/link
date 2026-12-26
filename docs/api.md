@@ -215,7 +215,7 @@ typedef struct tpp_link_config {
     uint32_t max_packet;                 /* Largest packet this side can receive, >= 20; advertised in HELLO; sizes the buffers. */
     uint32_t mtu;                        /* Transport unit at start. Datagram binding with the CRC trailer: the whole unit, trailer included,
                                             >= 24 (spec.md section 4.2); other datagram binding: the unit, >= 20. Stream binding: packet bytes
-                                            only, >= 20, and the frame buffer is part of the init block. See tpp_link_set_mtu. */
+                                            only, >= 20, and the frame buffer is part of the init block. At most 65535, else INVALID_ARGUMENT. See tpp_link_set_mtu. */
     uint32_t channels;                   /* Channels 0..channels-1 exist; 1..16, default 4. */
     uint32_t max_message;                /* Largest payload received and sent, 1..65535, default 1024. */
     uint32_t rx_slots, tx_slots;         /* Reassembly and transmit slots, each max_message bytes; 0 = default 2; at most 255 (a link with
@@ -310,7 +310,7 @@ int32_t tpp_link_close(tpp_link *l, uint32_t reason, uint64_t now_ms);
        the state is CLOSED at once and nothing is sent. A CLOSED link drops all packets and sends nothing until transport_up.
        BAD_STATE in a callback. */
 int32_t tpp_link_set_mtu(tpp_link *l, uint32_t mtu, uint64_t now_ms);
-    /* The transport reports a new unit size, >= 20 (>= 24 with the CRC trailer on a datagram binding; else INVALID_ARGUMENT);
+    /* The transport reports a new unit size, >= 20 (>= 24 with the CRC trailer on a datagram binding) and at most 65535; else INVALID_ARGUMENT;
        a larger size is used by messages started afterwards, one already started keeps its size. It first runs the timers that are due
        (spec.md section 1). A size below the packet size kept for a message that uses the old size (spec.md section 4.2) loses the session at once, inside the call, with
        TPP_LINK_LOST_MTU: the completions and EV_LOST are reported before it returns. poll_send's buffer must hold
@@ -547,7 +547,7 @@ no native crash, no native packaging. Two layers:
 - LinkCore: the same three entry points on ByteArray (receive, tick and nextDeadline, pollSend) with a Long clock. No
   coroutines, no I/O. The vectors run against it.
 - LinkConfig (of LinkCore) takes the list d(0)..d(n) of the name digests; HELLO carries its last entry, 0 for an empty list.
-- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT; an mtu above 65535 + 4 is taken as 65539, in the constructor and in setMtu (no packet is longer than 65535 bytes; C needs no rule because it sizes nothing from the mtu), and it copies the lists it is given (namesDigests, codecs). transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does; it does not compare the first nonce with earlier ones: that is the caller's duty (spec.md section 8.1).
+- The LinkCore constructor validates its configuration and transport facts and throws IllegalArgumentException for what the C init refuses with INVALID_ARGUMENT; the constructor throws IllegalArgumentException and setMtu returns INVALID_ARGUMENT for an mtu above 65535, as in C, and it copies the lists it is given (namesDigests, codecs). transportUp returns INVALID_ARGUMENT for the nonce 0, as tpp_link_transport_up does; it does not compare the first nonce with earlier ones: that is the caller's duty (spec.md section 8.1).
 - peerInfo follows tpp_link_peer_info (section 2).
 - A call that returns a result that is not OK returns the id 0.
 - nextDeadline returns Long.MAX_VALUE for "no deadline"; the clock is a non-negative Long in milliseconds, and times within 2^62 of Long.MAX_VALUE are outside the supported range: a deadline that would pass Long.MAX_VALUE - 1 is cut to Long.MAX_VALUE - 1 (never to Long.MAX_VALUE, which means no deadline).
@@ -643,7 +643,7 @@ A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair.
 
 | Item | Meaning |
 |---|---|
-| mtu | Largest unit in bytes, at least 20 (at least 24 when Link adds the CRC trailer to a datagram unit: spec.md section 4.2), at the start. When it changes (a larger ATT MTU agreed later) the transport calls tpp_link_set_mtu; what a larger or a smaller unit does is spec.md section 4.2. |
+| mtu | Largest unit in bytes, at least 20 (at least 24 when Link adds the CRC trailer to a datagram unit: spec.md section 4.2) and at most 65535 (tpp_link_init and tpp_link_set_mtu return INVALID_ARGUMENT otherwise), at the start. When it changes (a larger ATT MTU agreed later) the transport calls tpp_link_set_mtu; what a larger or a smaller unit does is spec.md section 4.2. |
 | boundaries | Units arrive whole or not at all. If false, Link adds the stream frame. |
 | integrity | Corrupt units are not delivered. If false (or ordered is false), Link adds the CRC trailer. |
 | ordered | Never delivers a unit after one sent later. |

@@ -169,7 +169,7 @@ A transport binding offers: send one unit, receive one unit (or, for a stream, b
 
 Sizes:
 
-- Usable packet size of the local side = unit size minus 4 when the CRC trailer is on (datagram bindings), otherwise the unit size; for a stream binding the configured mtu. A binding with the CRC trailer needs units of at least 24 bytes (usable packet at least 20; a stream binding's configured mtu already counts packet bytes only).
+- Usable packet size of the local side = unit size minus 4 when the CRC trailer is on (datagram bindings), otherwise the unit size; for a stream binding the configured mtu. A binding with the CRC trailer needs units of at least 24 bytes (usable packet at least 20; a stream binding's configured mtu already counts packet bytes only); a unit is at most 65535 bytes.
 - Own max_packet (HELLO, section 3.4) is a configuration value of at least 20, independent of the current send size.
 - Packet size for sending a message = min(local usable size, peer max_packet), read when the first packet of that message is made and kept for that message including all retransmissions. A unit size that grows is used by messages started afterwards.
 - If the usable packet size becomes smaller than the packet size of a message that uses the old size (next item), that message can no longer be sent: the session is lost with the cause MTU (section 8.7), and the next session uses the new size. The comparison uses the packet size kept for that message (not the length of its packets). The loss takes effect when the new unit size is reported. A binding whose unit can shrink should state its smallest unit at the start.
@@ -308,6 +308,8 @@ At completion the message is delivered (section 7.3) and the application's own a
 
 Continuation fragments (offset > 0) are not admitted again: of steps 1 to 9 only step 1 applies to them and, on channel 0, the ban of step 2 on a best-effort fragment. A continuation is matched to its slot (section 6.2) and its kind nibble is not looked at; with no slot it is answered BUSY (acknowledged) or dropped (NO_SLOT) in every state in which DATA is processed, also while this side is not yet receive-ready (no NOT_OPEN answer).
 
+A FRAG packet at offset 0 that carries the seq of an open slot of its key runs steps 1 to 6 like any first fragment: an unknown kind is answered UNSUPPORTED and a header error MALFORMED (for an acknowledged message that answer ends the message of that seq and frees the slot, section 6.2), and step 6 drops it. After step 6: if its payload is shorter than total_len it is a repeat of the first fragment and is not admitted again (steps 7 to 9 do not run; section 6.2, row "slot, offset = 0"); if its payload length equals total_len it is complete in itself (section 6.2, row 1) and steps 7 to 9 run.
+
 ### 5.5 Which packet is sent next
 
 Each call that asks for a packet returns at most one, chosen in this order:
@@ -348,9 +350,9 @@ For a DATA packet with FRAG that passed the sequence rules (current message; bes
 
 | Situation | Action |
 |---|---|
-| offset = 0 and payload length = total_len | the message is complete in one packet: no slot; it is processed and delivered like a whole message (a slot of the same key is freed). While a slot holds its seq, a packet whose message header cannot be read is not complete in itself: it is a repeat of the first fragment (the row "slot, offset = 0") |
+| offset = 0 and payload length = total_len | the message is complete in one packet: no slot; it is processed and delivered like a whole message (a slot of the same key is freed). A FRAG packet at offset 0 with the seq of an open slot: section 5.4, after the list of steps |
 | no slot, offset = 0 | steps 1 to 8 of section 5.4 have run for this packet; if none refused it, take a slot (step 9), copy, next_offset = length, progress count = 1 |
-| slot, offset = 0 (a repeat of the first fragment) | drop the data (STALE_SEQ); progress ACK with next_offset if in use. Best effort: not reached, section 5.2 has dropped it (STALE_SEQ) |
+| slot, offset = 0 (a repeat of the first fragment: section 5.4, after the list of steps) | drop the data (STALE_SEQ); progress ACK with next_offset if in use. Best effort: not reached, section 5.2 has dropped it (STALE_SEQ) |
 | slot, offset = next_offset | if offset + length > total_len: drop silently (BAD_FRAGMENT). Otherwise copy and advance; when next_offset = total_len deliver (section 5.4, completion), free the slot, answer with the result |
 | slot, offset < next_offset (duplicate) | a fragment with offset < next_offset is a duplicate even if it extends beyond next_offset: drop the data (STALE_SEQ); progress ACK with next_offset if in use. Best effort: dropped (STALE_SEQ), the slot stays |
 | slot, offset > next_offset (gap) | drop the data (GAP); progress ACK with next_offset if in use. Best effort: the slot is freed and the data dropped (GAP); later fragments of the message find no slot (NO_SLOT) |
