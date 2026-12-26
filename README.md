@@ -69,8 +69,10 @@ has every option and the kiln command.
   learns the final status.
 - **Best-effort messages** arrive once or not at all.
 - **Calls** have a deadline, one reply and a status code, and can be cancelled.
-- **It is not security.** The checksum finds accidents, not attackers. Link has no
-  authentication or encryption; use a transport that has them.
+- **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
+  optional protected session (pre-shared key, Noise NNpsk0, section 10) and streaming calls (7.7);
+  no runtime has either, and the security design needs an independent review before a product
+  relies on it. Without it, use a transport that has security.
 
 ## Check it
 
