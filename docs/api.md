@@ -1368,8 +1368,13 @@ get answers BUFFER_TOO_SMALL (the record stays queued, *len is its length) when 
 arrive in the order that producer put them. A slot that a preempted producer has claimed and not yet published reads as
 empty, so every producer wakes the consumer after its put. The queue needs lock-free 32-bit compare-and-swap (a static assert
 on ATOMIC_INT_LOCK_FREE; Cortex-M4 and M33, Xtensa LX7 and posix have it), so the contract has no lock. A CPU without it
-(Cortex-M0, RISC-V without the A extension) would add one lock type and two calls, tpp_os_lock and tpp_os_unlock (interrupt
-masking where an interrupt may put), that put and get take; that is not built.
+(Cortex-M0, RISC-V without the A extension) cannot have the queue, and a lock-based one for it is not written: that CPU
+would need one lock type and two calls, tpp_os_lock and tpp_os_unlock (interrupt masking where an interrupt may put), that
+put and get take. For rv32imc the build file of link/drivers/shared marks the queue incompatible when
+//tools/platforms:is_rv32imc matches, and so is the Bluetooth binding, which depends on it. Bazel skips both there; the
+core, the conn layer, UDP and serial do not use the queue and are not marked. The cross job
+(.github/workflows/cross.yml) builds the CROSS_BUILD labels of link/checks.conf with --skip_incompatible_explicit_targets:
+it prints "Target ... was skipped" for the queue on rv32imc and still fails on a compatible label that does not build.
 
 Board, link/platforms/boards/<board>/board.h, found as "board.h" through the include path that the board's build files set.
 The part that every board has:
@@ -1614,7 +1619,7 @@ nrf52840dk each have an examples/ folder.
 
 | Build | How the board is chosen |
 |---|---|
-| Bazel | --//link/platforms:board=host (the default) picks the posix OS port, the sockets and UART ports and the host board; any other value builds only what needs no OS (core, conn, hand-over queue) |
+| Bazel | --//link/platforms:board=host (the default) picks the posix OS port, the sockets and UART ports and the host board; any other value builds only what needs no OS (core, conn, hand-over queue; not the queue for rv32imc) |
 | CMake | -DTPP_LINK_BOARD=host (the default) includes boards/host/board.cmake, which names the OS port, the stack ports and the tests; a value with no board.cmake builds only what needs no OS. The tests that need googletest (the Bluetooth driver, the pump, the transports) are built when googletest is installed or -DTPP_GOOGLETEST_DIR names a googletest source tree, which is then built with them; with neither, ctest runs fewer tests than Bazel |
 | ESP-IDF | the component boards/esp32s3/tpp_link, added with EXTRA_COMPONENT_DIRS before project(); options in menuconfig, "Link" |
 | Pico SDK | boards/pico2w/tpp_link.cmake, included after pico_sdk_init() and FreeRTOS_Kernel_import.cmake: the library tpp_link, and the optional targets tpp_link_udp, tpp_link_btstack and tpp_link_bluetooth_stub (the project owns FreeRTOSConfig.h, and lwipopts.h and btstack_config.h for the optional ones; boards/pico2w/examples/config has ones that fit) |
