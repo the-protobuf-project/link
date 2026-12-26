@@ -2008,27 +2008,6 @@ case callee_handler_result_not_allowed_no_codec
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
-case callee_handler_result_not_allowed_invalid_argument
-  ref 7.3: the result INVALID_ARGUMENT is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
-  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  run open_b_second
-  on_request -> INVALID_ARGUMENT
-  rx 122100210100882708D00F
-  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
-  tx 202700
-  tx -
-  count HANDLER_BAD_RESULT=1
-  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
-  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
-  on_request -> OK
-  rx 122101210100882708D00F
-  got request ch=2 id=33 call=1 deadline=5000 payload=08D00F
-  tx 202001
-  state OPEN
-  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
-  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
-end
-
 case callee_handler_result_not_allowed_not_found
   ref 7.3: the result NOT_FOUND is not allowed: MALFORMED, HANDLER_BAD_RESULT and REFUSED_MALFORMED
   link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

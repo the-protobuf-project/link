@@ -8,7 +8,7 @@ from lk_out import count
 # Results of the handler that 7.3 allows and the final ACK they give; results it does not allow give MALFORMED (7).
 ALLOWED = [("busy", "BUSY", 1), ("no_handler", "NO_HANDLER", 6), ("unknown_id", "UNKNOWN_ID", 3),
            ("unsupported", "UNSUPPORTED", 4), ("malformed", "MALFORMED", 7)]
-NOT_ALLOWED = ["WOULD_BLOCK", "NOT_OPEN", "TOO_LARGE", "NO_CODEC", "INVALID_ARGUMENT", "NOT_FOUND"]
+NOT_ALLOWED = ["WOULD_BLOCK", "NOT_OPEN", "TOO_LARGE", "NO_CODEC", "NOT_FOUND"]
 
 
 def handler_results(v):

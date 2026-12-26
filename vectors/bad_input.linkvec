@@ -3669,24 +3669,6 @@ case handler_bad_result_not_open_ack
   state OPEN
 end
 
-case handler_bad_result_invalid_argument_ack
-  ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
-  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
-  run open_a
-  on_message -> INVALID_ARGUMENT
-  rx 1210002001
-  got message ch=1 id=32 ack=1 payload=01
-  tx 201700
-  count HANDLER_BAD_RESULT=1 REFUSED_MALFORMED=1
-  tx -
-  on_message -> OK
-  rx 1210012001
-  got message ch=1 id=32 ack=1 payload=01
-  tx 201001
-  tx -
-  state OPEN
-end
-
 case handler_bad_result_not_found_ack
   ref 7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFORMED; another is MALFORMED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

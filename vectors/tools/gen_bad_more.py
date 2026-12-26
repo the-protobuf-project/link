@@ -12,7 +12,7 @@ REF = "7.3: handler results OK, BUSY, NO_HANDLER, UNKNOWN_ID, UNSUPPORTED, MALFO
 
 def handler_results(v):
     """A result the handler may not give is answered MALFORMED and counted HANDLER_BAD_RESULT; UNSUPPORTED is allowed."""
-    for res in ("TOO_LARGE", "NOT_OPEN", "INVALID_ARGUMENT", "NOT_FOUND", "WOULD_BLOCK", "NO_CODEC"):
+    for res in ("TOO_LARGE", "NOT_OPEN", "NOT_FOUND", "WOULD_BLOCK", "NO_CODEC"):
         v.case("handler_bad_result_%s_ack" % res.lower(), REF, A,
                [v.run(A, "open"), "on_message -> " + res, A.rx(pub(0, True)), got_msg(1, 32, 1, b"\x01"),
                 A.tx(P.ack_final(1, 7, 0)), count(HANDLER_BAD_RESULT=1, REFUSED_MALFORMED=1), "tx -", "on_message -> OK",

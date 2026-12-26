@@ -1,3 +1,5 @@
+# CI of the link repository: Bazel tests, the 200-line limit, the vector checks, actionlint and kiln lint.
+# No remote exists yet: workflows are linted locally with actionlint only.
 name: CI
 
 on:
@@ -29,6 +31,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tools/check_line_count.sh
+
+  vectors:
+    name: vectors are current and well formed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Generated vector files match their generators
+        run: python3 -I vectors/tools/gen_all.py --check
+      - name: Syntax of the .linkvec files
+        run: tools/check_vectors.sh
 
   actionlint:
     runs-on: ubuntu-latest
