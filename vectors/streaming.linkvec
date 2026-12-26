@@ -258,6 +258,81 @@ macro open_sbfd5e991d_second
   state OPEN
 end
 
+macro open_sb57ba8a7a_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400100004110300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400100004110300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_saea6f9393
+  up 11223344
+  tx 00114433221100000000F400100008110300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104210300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400100008110300
+  rx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro open_sbf22f953a_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104210300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+  rx 120000010603007FBEBB140204E5AFA9BC030101
+  tx 200000
+  rx 200000
+  got event OPEN arg=3
+  state OPEN
+end
+
+macro estab_sb872bb804_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408210300
+  tx 0011D4C3B2A144332211F400000104210300
+  state HELLO
+  rx 011144332211D4C3B2A1F400000408210300
+  state ESTABLISHED
+  tx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
+macro estab_sadb37633f
+  up 11223344
+  tx 00114433221100000000F400000408210300
+  state HELLO
+  rx 0011D4C3B2A144332211F400000104210300
+  state ESTABLISHED
+  tx 011144332211D4C3B2A1F400000408210300
+  rx 0111D4C3B2A144332211F400000104210300
+  tx 120000010603007FBEBB140204E5AFA9BC030101
+  state ESTABLISHED
+end
+
 case x8_caller
   ref X8, 7.7: server stream, A W=2, B W=1: A as the link under test
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
@@ -8641,5 +8716,2317 @@ case busy_ninth_grant_callee
   state OPEN
   count PACKETS_IN=17 PACKETS_OUT=17 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_unknown_call_callee
+  ref 5.4 step 8: ITEM for call 7, which is not served: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401070055
+  tx 203001
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_freed_callee
+  ref 5.4 step 8, 14.5: ITEM for a call freed by a CANCEL: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1233010100
+  got event CALL_CANCELLED arg=1
+  tx 203001
+  rx 123402010055
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_reserved_callee
+  ref 5.4 step 8, 14.5: ITEM on channel 2 while the REQUEST is only reserved: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1331000014220100882700010203040506070809
+  tx -
+  rx 122400010055
+  tx 202000
+  tx -
+  rx 1331000A0A0B0C0D0E0F10111213
+  got request ch=3 id=34 call=1 deadline=5000 payload=000102030405060708090A0B0C0D0E0F10111213
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_replying_callee
+  ref 5.4 step 8, 7.3: ITEM while the call is REPLYING: dropped, answered OK
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 123401010055
+  tx 203001
+  tx -
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_unknown_call_callee
+  ref 5.4 step 8: END for call 7, which is not served: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010700
+  tx 203001
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_freed_callee
+  ref 5.4 step 8, 14.5: END for a call freed by a CANCEL: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1233010100
+  got event CALL_CANCELLED arg=1
+  tx 203001
+  rx 1235020100
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_reserved_callee
+  ref 5.4 step 8, 14.5: END on channel 2 while the REQUEST is only reserved: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1331000014220100882700010203040506070809
+  tx -
+  rx 1225000100
+  tx 202000
+  tx -
+  rx 1331000A0A0B0C0D0E0F10111213
+  got request ch=3 id=34 call=1 deadline=5000 payload=000102030405060708090A0B0C0D0E0F10111213
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_replying_callee
+  ref 5.4 step 8, 7.3: END while the call is REPLYING: dropped, answered OK
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 1235010100
+  tx 203001
+  tx -
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_unknown_call_callee
+  ref 5.4 step 8: RGRANT for call 7, which is not served: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801070005
+  tx 203001
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_freed_callee
+  ref 5.4 step 8, 14.5: RGRANT for a call freed by a CANCEL: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1233010100
+  got event CALL_CANCELLED arg=1
+  tx 203001
+  rx 123802010005
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_reserved_callee
+  ref 5.4 step 8, 14.5: RGRANT on channel 2 while the REQUEST is only reserved: OK, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1331000014220100882700010203040506070809
+  tx -
+  rx 122800010005
+  tx 202000
+  tx -
+  rx 1331000A0A0B0C0D0E0F10111213
+  got request ch=3 id=34 call=1 deadline=5000 payload=000102030405060708090A0B0C0D0E0F10111213
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_replying_callee
+  ref 5.4 step 8, 7.3: RGRANT while the call is REPLYING: dropped, answered OK
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 123801010005
+  tx 203001
+  tx -
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_wrong_table_callee
+  ref 5.4 step 8, 7.1: RITEM looks in the issued calls; the callee has none: OK
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123601010055
+  tx 203001
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_wrong_table_callee
+  ref 5.4 step 8, 7.1: GRANT looks in the issued calls; the callee has none: OK
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123701010005
+  tx 203001
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_unknown_call_caller
+  ref 5.4 step 8: RITEM for call 7, which was not issued: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600070055
+  tx 203000
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_completed_caller
+  ref 5.4 step 8, 14.4: RITEM after the call completed: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  rx 123601010055
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_replied_caller
+  ref 5.4 step 8, 14.4: RITEM in Replied (the REQUEST is not acknowledged): OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  rx 123601010055
+  tx 203001
+  tx -
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_cancelling_caller
+  ref 5.4 step 8, 14.4: RITEM in Cancelling: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx 1233010100
+  rx 123600010055
+  tx 203000
+  tx -
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_unknown_call_caller
+  ref 5.4 step 8: GRANT for call 7, which was not issued: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700070005
+  tx 203000
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_completed_caller
+  ref 5.4 step 8, 14.4: GRANT after the call completed: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  rx 123701010005
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_replied_caller
+  ref 5.4 step 8, 14.4: GRANT in Replied (the REQUEST is not acknowledged): OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 123200010000
+  got result call=1 status=0 payload=-
+  tx 203000
+  rx 123701010005
+  tx 203001
+  tx -
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_cancelling_caller
+  ref 5.4 step 8, 14.4: GRANT in Cancelling: OK, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx 1233010100
+  rx 123700010005
+  tx 203000
+  tx -
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_wrong_table_caller
+  ref 5.4 step 8, 7.1: ITEM looks in the served calls; the caller has none: OK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123400010055
+  tx 203000
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_wrong_table_caller
+  ref 5.4 step 8, 7.1: END looks in the served calls; the caller has none: OK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 1235000100
+  tx 203000
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_wrong_table_caller
+  ref 5.4 step 8, 7.1: RGRANT looks in the served calls; the caller has none: OK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123800010005
+  tx 203000
+  tx -
+  rx 123201010000
+  got result call=1 status=0 payload=-
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_in_issued_delivered
+  ref 14.4: an RITEM in Issued is delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_in_issued_applied
+  ref 14.4: a GRANT in Issued sets the limit (4): four items go, the fifth is WOULD_BLOCK
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 123700010004
+  tx 203000
+  rx 203000
+  item call=1 payload=00 -> OK
+  tx 123401010000
+  rx 203001
+  item call=1 payload=01 -> OK
+  tx 123402010001
+  rx 203002
+  item call=1 payload=02 -> OK
+  tx 123403010002
+  rx 203003
+  item call=1 payload=03 -> OK
+  tx 123404010003
+  rx 203004
+  item call=1 payload=09 -> WOULD_BLOCK
+  tx -
+  tx -
+  state OPEN
+  count PACKETS_IN=10 PACKETS_OUT=10 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case adm_item_after_end
+  ref 5.4 step 8, 7.7: an ITEM after the END is MALFORMED, nothing delivered; the call goes on
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010100
+  got event REQUEST_END arg=1
+  tx 203001
+  rx 123402010001
+  tx 203702
+  count REFUSED_MALFORMED=1
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_second_end
+  ref 5.4 step 8, 7.7: a second END is MALFORMED: one REQUEST_END only
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  rx 1235020100
+  got event REQUEST_END arg=1
+  tx 203002
+  rx 1235030100
+  tx 203703
+  count REFUSED_MALFORMED=1
+  tx -
+  reply call=1 status=0 payload=- -> OK
+  tx 123200010000
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_with_payload_open
+  ref 5.4 step 5, 7.1: END with a payload byte, call open: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010100AA
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_with_payload_unknown
+  ref 5.4 step 5, 7.1: END with a payload byte, call unknown: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010700AA
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_first_fragment
+  ref 7.1, 5.4 step 5: a first fragment whose header is END is MALFORMED (it needs a payload byte)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 13350100020100AA
+  tx 203701
+  count REFUSED_MALFORMED=1
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_with_payload_open
+  ref 5.4 step 5, 7.1: RGRANT with a payload byte, call open: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801010005AA
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_with_payload_unknown
+  ref 5.4 step 5, 7.1: RGRANT with a payload byte, call unknown: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801070005AA
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_first_fragment
+  ref 7.1, 5.4 step 5: a first fragment whose header is RGRANT is MALFORMED (it needs a payload byte)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1338010002010005AA
+  tx 203701
+  count REFUSED_MALFORMED=1
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_with_payload_open
+  ref 5.4 step 5, 7.1: GRANT with a payload byte, call open: MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700010005AA
+  tx 203700
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_with_payload_unknown
+  ref 5.4 step 5, 7.1: GRANT with a payload byte, call unknown: MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700070005AA
+  tx 203700
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_first_fragment
+  ref 7.1, 5.4 step 5: a first fragment whose header is GRANT is MALFORMED (it needs a payload byte)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 1337000002010005AA
+  tx 203700
+  count REFUSED_MALFORMED=1
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_header_cut
+  ref 5.4 step 5, 7.1: ITEM with a header of 0/1 bytes: MALFORMED each time
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401
+  tx 203701
+  tx -
+  rx 12340201
+  tx 203702
+  tx -
+  count REFUSED_MALFORMED=2
+  count TRUNCATED=0 BAD_VARINT=0
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_call_id_zero
+  ref 5.4 step 5, 7.1: ITEM with call_id 0: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401000055
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_header_cut
+  ref 5.4 step 5, 7.1: END with a header of 0/1 bytes: MALFORMED each time
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123501
+  tx 203701
+  tx -
+  rx 12350201
+  tx 203702
+  tx -
+  count REFUSED_MALFORMED=2
+  count TRUNCATED=0 BAD_VARINT=0
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_call_id_zero
+  ref 5.4 step 5, 7.1: END with call_id 0: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1235010000
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_header_cut
+  ref 5.4 step 5, 7.1: RITEM with a header of 0/1 bytes: MALFORMED each time
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600
+  tx 203700
+  tx -
+  rx 12360101
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=2
+  count TRUNCATED=0 BAD_VARINT=0
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_call_id_zero
+  ref 5.4 step 5, 7.1: RITEM with call_id 0: MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600000055
+  tx 203700
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_header_cut
+  ref 5.4 step 5, 7.1: GRANT with a header of 0/1/2 bytes: MALFORMED each time
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700
+  tx 203700
+  tx -
+  rx 12370101
+  tx 203701
+  tx -
+  rx 1237020100
+  tx 203702
+  tx -
+  count REFUSED_MALFORMED=3
+  count TRUNCATED=0 BAD_VARINT=0
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_call_id_zero
+  ref 5.4 step 5, 7.1: GRANT with call_id 0: MALFORMED
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123700000005
+  tx 203700
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_header_cut
+  ref 5.4 step 5, 7.1: RGRANT with a header of 0/1/2 bytes: MALFORMED each time
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801
+  tx 203701
+  tx -
+  rx 12380201
+  tx 203702
+  tx -
+  rx 1238030100
+  tx 203703
+  tx -
+  count REFUSED_MALFORMED=3
+  count TRUNCATED=0 BAD_VARINT=0
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_call_id_zero
+  ref 5.4 step 5, 7.1: RGRANT with call_id 0: MALFORMED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123801000005
+  tx 203701
+  tx -
+  count REFUSED_MALFORMED=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_without_ackreq
+  ref 5.4 step 2: ITEM without ACKREQ: PROTOCOL, no answer; the next one has the expected seq
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 103400010055
+  tx -
+  count PROTOCOL=1
+  count REFUSED_MALFORMED=0 REFUSED_UNSUPPORTED=0
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_without_ackreq
+  ref 5.4 step 2: END without ACKREQ: PROTOCOL, no answer; the next one has the expected seq
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1035000100
+  tx -
+  count PROTOCOL=1
+  count REFUSED_MALFORMED=0 REFUSED_UNSUPPORTED=0
+  rx 1235010100
+  got event REQUEST_END arg=1
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_without_ackreq
+  ref 5.4 step 2: RGRANT without ACKREQ: PROTOCOL, no answer; the next one has the expected seq
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 103800010005
+  tx -
+  count PROTOCOL=1
+  count REFUSED_MALFORMED=0 REFUSED_UNSUPPORTED=0
+  rx 123801010005
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_without_ackreq
+  ref 5.4 step 2: RITEM without ACKREQ: PROTOCOL, no answer; the next one has the expected seq
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 103600010055
+  tx -
+  count PROTOCOL=1
+  count REFUSED_MALFORMED=0 REFUSED_UNSUPPORTED=0
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_without_ackreq
+  ref 5.4 step 2: GRANT without ACKREQ: PROTOCOL, no answer; the next one has the expected seq
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 103700010005
+  tx -
+  count PROTOCOL=1
+  count REFUSED_MALFORMED=0 REFUSED_UNSUPPORTED=0
+  rx 123700010005
+  tx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragment_without_ackreq
+  ref 5.4 step 2: a best-effort first fragment of an ITEM: PROTOCOL
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 11340000280100000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D
+  tx -
+  count PROTOCOL=1
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_other_channel
+  ref 7.1, 7.3: ITEM on channel 2 for a call of channel 3: taken, seq 0 of channel 2
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 122400010055
+  got item call=1 payload=55
+  tx 202000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_other_channel
+  ref 7.1, 7.3: END on channel 2 for a call of channel 3: taken, seq 0 of channel 2
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1225000100
+  got event REQUEST_END arg=1
+  tx 202000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_other_channel
+  ref 7.1, 7.3: RGRANT on channel 2 for a call of channel 3: taken, seq 0 of channel 2
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=01 -> OK
+  tx 123600010001
+  rx 203000
+  ritem call=1 payload=02 -> OK
+  tx 123601010002
+  rx 203001
+  rx 122800010005
+  tx 202000
+  ritem call=1 payload=03 -> OK
+  tx 123602010003
+  rx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_other_channel
+  ref 7.1, 7.3: RITEM on channel 2 for a call of channel 3: taken, seq 0 of channel 2
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 122600010055
+  got ritem call=1 payload=55
+  tx 202000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_other_channel
+  ref 7.1, 7.3: GRANT on channel 2 for a call of channel 3: taken, seq 0 of channel 2
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=01 -> OK
+  tx 123401010001
+  rx 203001
+  item call=1 payload=02 -> OK
+  tx 123402010002
+  rx 203002
+  rx 122700010005
+  tx 202000
+  item call=1 payload=03 -> OK
+  tx 123403010003
+  rx 203003
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragmented_callee
+  ref 5.4, 6.2: callee: a 40-byte item in 3 fragments is delivered with the last one
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 13340100280100000102030405060708090A0B0C
+  tx -
+  rx 1334010D0D0E0F101112131415161718191A1B1C
+  tx -
+  rx 1334011D1D1E1F2021222324252627
+  got item call=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627
+  tx 203001
+  consume side=callee call=1 n=1 -> OK
+  tx 123700010003
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragmented_send_callee
+  ref 6.1, 7.7: callee sends a 40-byte item as 3 packets with one seq
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  ritem call=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
+  tx 13360000280100000102030405060708090A0B0C
+  tx 1336000D0D0E0F101112131415161718191A1B1C
+  tx 1336001D1D1E1F2021222324252627
+  rx 203000
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragmented_caller
+  ref 5.4, 6.2: caller: a 40-byte item in 3 fragments is delivered with the last one
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 13360000280100000102030405060708090A0B0C
+  tx -
+  rx 1336000D0D0E0F101112131415161718191A1B1C
+  tx -
+  rx 1336001D1D1E1F2021222324252627
+  got ritem call=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627
+  tx 203000
+  consume side=caller call=1 n=1 -> OK
+  tx 123801010003
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragmented_send_caller
+  ref 6.1, 7.7: caller sends a 40-byte item as 3 packets with one seq
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  item call=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
+  tx 13340100280100000102030405060708090A0B0C
+  tx 1334010D0D0E0F101112131415161718191A1B1C
+  tx 1334011D1D1E1F2021222324252627
+  rx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_outside_window_callee
+  ref 5.4, 5.2: callee, fragmented item, outside window: answered at the first fragment, copies repeat it
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010000
+  got item call=1 payload=00
+  tx 203001
+  rx 13340200280100000102030405060708090A0B0C
+  tx 203702
+  rx 1334020D0D0E0F101112131415161718191A1B1C
+  tx 203702
+  rx 1334021D1D1E1F2021222324252627
+  tx 203702
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_too_large_callee
+  ref 5.4, 5.2: callee, fragmented item, too large: answered at the first fragment, copies repeat it
+  link max_message=16 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb57ba8a7a_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 13340100280100000102030405060708090A0B0C
+  tx 203201
+  rx 1334010D0D0E0F101112131415161718191A1B1C
+  tx 203201
+  rx 1334011D1D1E1F2021222324252627
+  tx 203201
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_no_entry_callee
+  ref 5.4, 5.2: callee, fragmented item, no entry: answered at the first fragment, copies repeat it
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 13340100280700000102030405060708090A0B0C
+  tx 203001
+  rx 1334010D0D0E0F101112131415161718191A1B1C
+  tx 203001
+  rx 1334011D1D1E1F2021222324252627
+  tx 203001
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_outside_window_caller
+  ref 5.4, 5.2: caller, fragmented item, outside window: answered at the first fragment, copies repeat it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010000
+  got ritem call=1 payload=00
+  tx 203000
+  rx 13360100280100000102030405060708090A0B0C
+  tx 203701
+  rx 1336010D0D0E0F101112131415161718191A1B1C
+  tx 203701
+  rx 1336011D1D1E1F2021222324252627
+  tx 203701
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=9 PACKETS_OUT=9 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_too_large_caller
+  ref 5.4, 5.2: caller, fragmented item, too large: answered at the first fragment, copies repeat it
+  link max_message=16 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_saea6f9393
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 13360000280100000102030405060708090A0B0C
+  tx 203200
+  rx 1336000D0D0E0F101112131415161718191A1B1C
+  tx 203200
+  rx 1336001D1D1E1F2021222324252627
+  tx 203200
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragments_no_entry_caller
+  ref 5.4, 5.2: caller, fragmented item, no entry: answered at the first fragment, copies repeat it
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 13360000280700000102030405060708090A0B0C
+  tx 203000
+  rx 1336000D0D0E0F101112131415161718191A1B1C
+  tx 203000
+  rx 1336001D1D1E1F2021222324252627
+  tx 203000
+  count STALE_SEQ=2
+  tx -
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_fragmented_no_slot
+  ref 5.4 step 9, 6.2: the first fragment of an item finds no free slot: BUSY
+  link max_message=256 rx_slots=1 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F
+  link schema=BCA9AFE5 stream_window=2
+  run open_sbf22f953a_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 131000002820000102030405060708090A0B0C0D
+  rx 13340100280100000102030405060708090A0B0C
+  tx 203101
+  count REFUSED_BUSY=1
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_open_callee
+  ref 5.4 step 7: callee: 17-byte item, max_message 16, open: TOO_LARGE
+  link max_message=16 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb57ba8a7a_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 12340101000000000000000000000000000000000000
+  tx 203201
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  rx 1334020010010000000000000000000000000000
+  rx 1334020D000000
+  got item call=1 payload=00000000000000000000000000000000
+  tx 203002
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_window_full_callee
+  ref 5.4 step 7: callee: 17-byte item, max_message 16, window full: TOO_LARGE
+  link max_message=16 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb57ba8a7a_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123401010000
+  got item call=1 payload=00
+  tx 203001
+  rx 12340201000000000000000000000000000000000000
+  tx 203202
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_no_entry_callee
+  ref 5.4 step 7: callee: 17-byte item, max_message 16, no entry: TOO_LARGE
+  link max_message=16 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb57ba8a7a_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 12340107000000000000000000000000000000000000
+  tx 203201
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_open_caller
+  ref 5.4 step 7: caller: 17-byte item, max_message 16, open: TOO_LARGE
+  link max_message=16 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_saea6f9393
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 12360001000000000000000000000000000000000000
+  tx 203200
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  rx 1336010010010000000000000000000000000000
+  rx 1336010D000000
+  got ritem call=1 payload=00000000000000000000000000000000
+  tx 203001
+  state OPEN
+  count PACKETS_IN=8 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_window_full_caller
+  ref 5.4 step 7: caller: 17-byte item, max_message 16, window full: TOO_LARGE
+  link max_message=16 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_saea6f9393
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123600010000
+  got ritem call=1 payload=00
+  tx 203000
+  rx 12360101000000000000000000000000000000000000
+  tx 203201
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_above_max_message_no_entry_caller
+  ref 5.4 step 7: caller: 17-byte item, max_message 16, no entry: TOO_LARGE
+  link max_message=16 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_saea6f9393
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 12360007000000000000000000000000000000000000
+  tx 203200
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=1 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_busy_callee
+  ref 7.3: callee: item handler returns BUSY: final ACK 1, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> BUSY
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203101
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=1
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_no_handler_callee
+  ref 7.3: callee: item handler returns NO_HANDLER: final ACK 6, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> NO_HANDLER
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203601
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=1
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_unknown_id_callee
+  ref 7.3: callee: item handler returns UNKNOWN_ID: final ACK 3, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> UNKNOWN_ID
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203301
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=1 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_unsupported_callee
+  ref 7.3: callee: item handler returns UNSUPPORTED: final ACK 4, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> UNSUPPORTED
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203401
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_malformed_callee
+  ref 7.3: callee: item handler returns MALFORMED: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> MALFORMED
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_would_block_callee
+  ref 7.3: callee: item handler returns WOULD_BLOCK: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> WOULD_BLOCK
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_not_open_callee
+  ref 7.3: callee: item handler returns NOT_OPEN: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> NOT_OPEN
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_too_large_callee
+  ref 7.3: callee: item handler returns TOO_LARGE: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> TOO_LARGE
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_no_codec_callee
+  ref 7.3: callee: item handler returns NO_CODEC: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> NO_CODEC
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_not_found_callee
+  ref 7.3: callee: item handler returns NOT_FOUND: final ACK 7, item not counted
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=1
+  run open_sb451c0446_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  on_item -> NOT_FOUND
+  rx 123401010001
+  got item call=1 payload=01
+  tx 203701
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123402010002
+  got item call=1 payload=02
+  tx 203002
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_busy_caller
+  ref 7.3: caller: item handler returns BUSY: final ACK 1, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> BUSY
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203100
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=1
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_no_handler_caller
+  ref 7.3: caller: item handler returns NO_HANDLER: final ACK 6, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> NO_HANDLER
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203600
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=1
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_unknown_id_caller
+  ref 7.3: caller: item handler returns UNKNOWN_ID: final ACK 3, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> UNKNOWN_ID
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203300
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=1 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_unsupported_caller
+  ref 7.3: caller: item handler returns UNSUPPORTED: final ACK 4, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> UNSUPPORTED
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203400
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_malformed_caller
+  ref 7.3: caller: item handler returns MALFORMED: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> MALFORMED
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=0
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_would_block_caller
+  ref 7.3: caller: item handler returns WOULD_BLOCK: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> WOULD_BLOCK
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_not_open_caller
+  ref 7.3: caller: item handler returns NOT_OPEN: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> NOT_OPEN
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_too_large_caller
+  ref 7.3: caller: item handler returns TOO_LARGE: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> TOO_LARGE
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_no_codec_caller
+  ref 7.3: caller: item handler returns NO_CODEC: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> NO_CODEC
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case item_handler_bad_not_found_caller
+  ref 7.3: caller: item handler returns NOT_FOUND: final ACK 7, item not counted
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=1
+  run open_sa1900df7d
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  on_item -> NOT_FOUND
+  rx 123600010001
+  got ritem call=1 payload=01
+  tx 203700
+  count HANDLER_BAD_RESULT=1
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=1 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  on_item -> OK
+  rx 123601010002
+  got ritem call=1 payload=02
+  tx 203001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_9_callee
+  ref 5.4 step 4, 7.1: kind 9 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123901010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_10_callee
+  ref 5.4 step 4, 7.1: kind 10 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123A01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_11_callee
+  ref 5.4 step 4, 7.1: kind 11 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123B01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_12_callee
+  ref 5.4 step 4, 7.1: kind 12 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123C01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_13_callee
+  ref 5.4 step 4, 7.1: kind 13 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123D01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_14_callee
+  ref 5.4 step 4, 7.1: kind 14 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123E01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_15_callee
+  ref 5.4 step 4, 7.1: kind 15 is reserved: UNSUPPORTED, nothing delivered (callee)
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 123F01010055
+  tx 203401
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_9_caller
+  ref 5.4 step 4, 7.1: kind 9 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123900010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_10_caller
+  ref 5.4 step 4, 7.1: kind 10 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123A00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_11_caller
+  ref 5.4 step 4, 7.1: kind 11 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123B00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_12_caller
+  ref 5.4 step 4, 7.1: kind 12 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123C00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_13_caller
+  ref 5.4 step 4, 7.1: kind 13 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123D00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_14_caller
+  ref 5.4 step 4, 7.1: kind 14 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123E00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_15_caller
+  ref 5.4 step 4, 7.1: kind 15 is reserved: UNSUPPORTED, nothing delivered (caller)
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run open_sadb37633f
+  call ch=3 id=34 deadline=5000 payload=- -> OK call=1
+  tx 1231002201008827
+  rx 203000
+  rx 123F00010055
+  tx 203400
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_kind_9_best_effort
+  ref 5.4 step 4, 3.6: kind 9 without ACKREQ: dropped, counted REFUSED_UNSUPPORTED
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run open_sb872bb804_second
+  rx 1231002201008827
+  got request ch=3 id=34 call=1 deadline=5000 payload=-
+  tx 203000
+  rx 1039000100
+  count REFUSED_NOT_OPEN=0 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=1 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state OPEN
+  count PACKETS_IN=6 PACKETS_OUT=5 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_item_not_open
+  ref 5.4 step 3: ITEM before receive-ready: NOT_OPEN, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run estab_sb872bb804_second
+  rx 123400010055
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_end_not_open
+  ref 5.4 step 3: END before receive-ready: NOT_OPEN, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run estab_sb872bb804_second
+  rx 1235000100
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_rgrant_not_open
+  ref 5.4 step 3: RGRANT before receive-ready: NOT_OPEN, nothing delivered
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  link stream_window=2
+  run estab_sb872bb804_second
+  rx 123800010005
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_ritem_not_open
+  ref 5.4 step 3: RITEM before receive-ready: NOT_OPEN, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sadb37633f
+  rx 123600010055
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case adm_grant_not_open
+  ref 5.4 step 3: GRANT before receive-ready: NOT_OPEN, nothing delivered
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5 stream_window=2
+  run estab_sadb37633f
+  rx 123700010005
+  tx 203500
+  count REFUSED_NOT_OPEN=1 REFUSED_UNKNOWN_ID=0 REFUSED_UNSUPPORTED=0 REFUSED_NO_HANDLER=0
+  count REFUSED_MALFORMED=0 REFUSED_TOO_LARGE=0 REFUSED_BUSY=0
+  tx -
+  state ESTABLISHED
+  count PACKETS_IN=3 PACKETS_OUT=4 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 

@@ -9,6 +9,9 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import gen_strm_adm  # noqa: E402
+import gen_strm_adm2  # noqa: E402
+import gen_strm_adm3  # noqa: E402
 import gen_strm_busy  # noqa: E402
 import gen_strm_credit  # noqa: E402
 import gen_strm_credit2  # noqa: E402
@@ -27,7 +30,11 @@ GROUPS = [gen_strm_x8.x8, gen_strm_x8.slow_consumer, gen_strm_walk.caller_side, 
           gen_strm_long.received, gen_strm_long.sent, gen_strm_entry.end_behind, gen_strm_entry.can_send_hint,
           gen_strm_entry.grant_before_end, gen_strm_entry.cancel_grant_end, gen_strm_entry.callee_grant_waits,
           gen_strm_entry.grant_replaced_behind_item, gen_strm_entry.grant_behind_request,
-          gen_strm_busy.resend_item, gen_strm_busy.resend_end, gen_strm_busy.resend_grant, gen_strm_busy.ninth]
+          gen_strm_busy.resend_item, gen_strm_busy.resend_end, gen_strm_busy.resend_grant, gen_strm_busy.ninth,
+          gen_strm_adm.callee_states, gen_strm_adm.caller_states, gen_strm_adm.issued_and_waiting,
+          gen_strm_adm2.end_cases, gen_strm_adm2.with_payload, gen_strm_adm2.short_headers, gen_strm_adm2.ackreq_missing,
+          gen_strm_adm2.other_channel, gen_strm_adm3.fragmented, gen_strm_adm3.fragmented_refused, gen_strm_adm3.too_large,
+          gen_strm_adm3.handler_results, gen_strm_adm3.reserved_kinds, gen_strm_adm3.not_open]
 
 
 def build():

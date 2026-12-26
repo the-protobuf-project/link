@@ -1,6 +1,7 @@
 """Sx, Sc with several calls on one link, the grant built when taken and the BUSY schedule of spec 6.6 (for streaming)."""
 
-from gen_strm_sc import Sc
+import lk_pkt as P
+from gen_strm_sc import CH, Msg, Sc
 
 DELAYS = [100, 200, 400, 800, 1600, 3200, 3200, 3200]   # 6.6: the delay before each of the 8 resends, from the BUSY ACK
 
@@ -13,6 +14,22 @@ class Sx(Sc):
         t = Sx(self.v, self.p, call, dl or self.dl, self.size)
         t.steps, t.seq, t.g = self.steps, self.seq, self.g
         return t
+
+    def raw(self, kind, body=b"", ch=CH, seq=None, ack=True):
+        """A packet of the peer with any kind and body (a stray or malformed message); its seq is the next of the peer's
+        direction on this channel unless given (a final status of any kind consumes it, 5.2)."""
+        who = "e" if self.caller else "c"
+        if seq is None and not ack:
+            seq = 0                      # the best-effort space is not tracked; the cases use seq 0
+        if seq is None:
+            seq, self.seq[who] = self.seq[who], (self.seq[who] + 1) % 256
+        return Msg([P.data(ch, kind, seq, body, ack)], seq, kind)
+
+    def pseq(self):
+        """The next seq of the peer's direction (it is used up: a message that gets any final status consumes it, 5.2)."""
+        who = "e" if self.caller else "c"
+        self.seq[who] = (self.seq[who] + 1) % 256
+        return (self.seq[who] - 1) % 256
 
     def blocked(self, step):
         """A send step whose result is WOULD_BLOCK (in the text of the step): the CAN_SEND flag is set (6.7); nothing is sent."""
