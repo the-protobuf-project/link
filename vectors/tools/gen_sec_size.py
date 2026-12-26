@@ -37,21 +37,25 @@ def app_messages(v):
                [go(v, p, "open"), rx, got, g.tx(ack(0, 0, 3)), "tx -", noprot(), "state OPEN"])
 
 
+def floor_case(v, p, name, ref):
+    """A case for a required link p below the unit floor of 41: no SECURE message sent, one answered TOO_LARGE, one event."""
+    me, pr = p.nonce, p.pr["nonce"]
+    if p.second:
+        est = [p.rx(p.hello_pr(1, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
+    else:
+        est = [p.rx(p.hello_pr(0, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
+    extra = [] if p.init else [p.rx(secure(0, p.run().payload(1))), p.tx(ack(2, 0)), count(REFUSED_TOO_LARGE=1)]
+    v.case(name, ref, p, [go(v, p, "hello"), est, extra, "tx -", "now 10000", "tx -", "state ESTABLISHED", noprot()])
+
+
 def floor(v):
     """Below 41 a required side does not start (10.3 unit floor): SECURITY_REFUSED TOO_LARGE once, nothing else."""
     rows = ((lb, dict(mtu=40), "unit 40"), (la, dict(mtu=40), "unit 40"),
             (lb, dict(peer=dict(max_packet=40)), "peer max_packet 40"), (la, dict(peer=dict(max_packet=40)), "peer max_packet 40"))
     for i, (make, kw, text) in enumerate(rows):
         p = make("fl%d" % i, **kw)
-        me, pr = p.nonce, p.pr["nonce"]
-        if p.second:
-            est = [p.rx(p.hello_pr(1, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr))]
-        else:
-            est = [p.rx(p.hello_pr(0, me)), got_ref(2), "state ESTABLISHED", p.tx(p.hello_me(1, pr)), p.rx(p.hello_pr(1, me))]
-        extra = [] if p.init else [p.rx(secure(0, p.run().payload(1))), p.tx(ack(2, 0)), count(REFUSED_TOO_LARGE=1)]
-        v.case("floor_%s_%s_%s" % (text.replace(" ", "_"), "initiator" if p.init else "responder", p.role.lower()),
-               "10.3: " + text + ": no SECURE message sent; one is answered TOO_LARGE; one event", p,
-               [go(v, p, "hello"), est, extra, "tx -", "now 10000", "tx -", "state ESTABLISHED", noprot()])
+        floor_case(v, p, "floor_%s_%s_%s" % (text.replace(" ", "_"), "initiator" if p.init else "responder", p.role.lower()),
+                   "10.3: " + text + ": no SECURE message sent; one is answered TOO_LARGE; one event")
 
 
 def mtu_change(v):
@@ -62,11 +66,11 @@ def mtu_change(v):
            [go(v, p, "open"), "set_mtu 41", "tx -", "state OPEN", noprot()])
     v.case("set_mtu_40_loses_the_session", "4.2: a usable size below 41: the session is lost with the cause MTU, nothing in flight", p,
            [go(v, p, "open"), nonce, "set_mtu 40", "got event SESSION_LOST arg=MTU", "state HELLO", hello])
-    f = flow(p)
     big = bytes(range(250))
     pk = P.split(3, P.PUBLISH, 0, P.h_publish(32), big, 223, True)
     for mtu, text, lost in ((230, "230 - 21 = 209 is below the kept 223", True), (244, "the same size", False),
                             (300, "a larger unit", False)):
+        f = flow(p)
         steps = [go(v, p, "open"), publish(3, 32, 1, big), f.tx(pk[0]), f.tx(pk[1])]
         if lost:
             steps += [nonce, "set_mtu %d" % mtu, "got result call=0 status=14 payload=-", "got event SESSION_LOST arg=MTU",

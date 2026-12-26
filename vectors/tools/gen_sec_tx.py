@@ -34,12 +34,11 @@ def counters(v):
 def again(v):
     """A packet taken again is sealed again with a new counter: a retransmission, a repeated final ACK (3.7, 6.4)."""
     p = la("tc")
-    f = flow(p)
-    pk = own(0, b"\x0A", True)
+    f, pk = flow(p), own(0, b"\x0A", True)
     v.case("retransmission_sealed_again_new_counter", "3.7, 6.4: the acknowledged publish at 2000 and 6000 ms: counters 3 and 4", p,
            [go(v, p, "open"), publish(1, 32, 1, b"\x0A"), f.tx(pk), "now 1999", "tx -", "now 2000", f.tx(pk), "now 6000", f.tx(pk),
             f.rx(ack(0, 0, 1), 2), "got result call=0 status=0 payload=-", "tx -", "state OPEN"], RETRANSMITS=2)
-    inner = pub(0, b"\x41")[:1].replace(b"\x10", b"\x12") + pub(0, b"\x41")[1:]
+    inner, f = P.data(1, P.PUBLISH, 0, P.h_publish(32) + b"\x41", True), flow(p)
     v.case("repeated_final_ack_sealed_again_new_counter", "3.7, 5.2: the publish arrives again (d = 255): the final ACK again", p,
            [go(v, p, "open"), f.rx(inner, 2), got_pub_ack(b"\x41"), f.tx(ack(0, 0, 1)), f.rx(inner, 3), f.tx(ack(0, 0, 1)), "tx -",
             count(STALE_SEQ=1), noprot(), "state OPEN"])
