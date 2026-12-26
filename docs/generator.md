@@ -964,8 +964,8 @@ class Thermometer {
   static constexpr std::uint32_t kHandlersNeeded = 4;     // role=both: 1 subscribe + 2 serve + 1 retired
   /// True when limits are enough: channels, max_message, handlers, stream_window.
   static constexpr bool Fits(const tpp::link::Limits& limits);
-  static Thermometer Use(tpp::link::LinkBase& link, const Codecs& codecs);                                   // a Link<Limits>, or *connection
-  template <class Handle> static Thermometer Use(const Handle& link, const Codecs& codecs);                 // a Connection: takes its operator->
+  [[nodiscard]] static Thermometer Use(tpp::link::LinkBase& link, const Codecs& codecs);                     // a Link<Limits>, or *connection
+  template <class Handle> [[nodiscard]] static Thermometer Use(const Handle& link, const Codecs& codecs);   // a Connection: takes its operator->
   tpp::link::Status status() const;            // Ok, or why Use failed; every member then answers it
   tpp::link::TopicPort<::acme::thermo::v1::Reading> Reading() const;
   tpp::link::UnaryPort<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> SetInterval() const;
@@ -979,12 +979,16 @@ The payload types are written fully qualified, as in 7.3, because a member may h
 | Shape | Caller | Callee |
 | --- | --- | --- |
 | topic | `Status Publish(const T&, now)`; `Status Publish(const T&, now, done)` for an acknowledged topic | `Status Subscribe(f)` with f(const T&) |
-| unary | `Result<Call> Call(const Req&, done, now)` with done(const Outcome<Rep>&) | `Status Serve(f)` with f(const Req&, Reply<Rep>) |
-| client_stream | `Result<RequestStreamCall<Item>> Call(done, now)`; the handle has `send` and `end` | `Status Serve(f)` with f(Incoming<Item>&, Reply<Rep>) |
-| server_stream | `Result<Call> Call(const Req&, items, done, now)` with items(Incoming<Item>&) and done(Rpc) | `Status Serve(f)` with f(Incoming<Req>&, StreamReply<Item>) |
-| bidi_stream | `Result<RequestStreamCall<ReqItem>> Call(items, done, now)` | `Status Serve(f)` with f(Incoming<ReqItem>&, StreamReply<RepItem>) |
+| unary | `Result<tpp::link::Call> Call(const Req&, done, now)` with done(const Outcome<Rep>&) | `Status Serve(f)` with f(const Req&, Reply<Rep>) |
+| client_stream | `Result<tpp::link::RequestStreamCall<Item>> Call(done, now)`; the handle has `send` and `end` | `Status Serve(f)` with f(Incoming<Item>&, Reply<Rep>) |
+| server_stream | `Result<tpp::link::Call> Call(const Req&, items, done, now)` with items(Incoming<Item>&) and done(Rpc) | `Status Serve(f)` with f(Incoming<Req>&, StreamReply<Item>) |
+| bidi_stream | `Result<tpp::link::RequestStreamCall<ReqItem>> Call(items, done, now)` | `Status Serve(f)` with f(Incoming<ReqItem>&, StreamReply<RepItem>) |
 
-Each is the call of LinkBase of the same name with the descriptor filled in; the callable types and the Step, keep and Busy rules are those of api.md 5.1, Streaming calls in C++.
+Each is the call of LinkBase of the same name with the descriptor filled in; the callable types and the Step, keep and Busy rules are those of api.md 5.1, Streaming calls in C++. Both `Use` overloads are `[[nodiscard]]`: the object that Use returns carries the status of the claim of its handlers (`status()`), and a program that drops it never learns that the table was too small. The return types of the ports are written qualified because a member function named Call, with `Call` as its return type, changes the meaning of the name, and GCC rejects it (12.4).
+
+Ended. A served stream must learn that its call ended without it. Step gets one more value, `Step::Ended`, after `Failed`: the handler of a served stream (all three shapes) is run with it once, with `in.status` the Rpc that ended the call: `Cancelled` (the caller cancelled), `DeadlineExceeded` (the deadline of the call passed) or `Unavailable` (the session was lost). It is run only for a call that the handler did not end itself (an accepted `finish()`, `fail()` or reply is the end it already knows), it is the last step of the call, and the handler frees what it kept for the call: the StreamReply, the position, any item it holds with `keep()`. After it, `send`, `finish` and `fail` of the StreamReply return NotFound, and a handler treats NotFound from any of them as the end of the call too (the second signal, for a copy of the StreamReply that lives outside the handler's state). Without this step a handler that keeps a flag such as "a replay is active" never clears it for a cancelled call, and refuses every later request with Busy.
+
+Requirement on the runtime, not implemented yet: `Step::Ended` in types.hpp; `LinkBase::stream_event` runs the handler with it, before it releases the slot, for Ev::CallCancelled (status Cancelled), Ev::CallExpired (DeadlineExceeded) and, for every served stream still open, Ev::Lost (Unavailable). Today stream_event only releases the slot (base_stream.hpp) and the enum stops at Failed. api.md 5.1 gets the step when the runtime does.
 
 Where the storage is, and who supplies it. The service object holds only a pointer to the LinkBase (taken from the Connection, when one was given): one word, no handler, no call. The Connection is in link/drivers/conn, not in tpp/link.hpp, so the generated header does not include it; a closed Connection ends the service, as a destroyed link does. Everything else is in the link, whose size the application fixed in its Limits:
 - A handler (`Subscribe`, `Serve`) is one entry of the handler table, `Limits::handlers`. The service needs `Thermometer::kHandlersNeeded` of them: one for each topic it subscribes, one for each method it serves, and one for each retired id. `Use` retires the ids of `kRetired` (api.md 5.1, retire), so it takes those entries at once and `status()` says when the table is too small; `Subscribe` and `Serve` return the status of the claim.
@@ -1239,8 +1243,8 @@ int main() {
             if (replay.active) return Status::Busy;              // one replay at a time: the host sends the REQUEST again
             const std::uint32_t n = std::min(in.value->count, stored);
             replay = Replay{out, stored - n, stored, true};
-        } else if (in.step == Step::Failed) {
-            replay.active = false;                                // a reply item failed for the host: the application decides
+        } else if (in.step == Step::Failed || in.step == Step::Ended) {
+            replay.active = false;                                // Failed: a reply item failed for the host, the application decides. Ended: cancelled, expired or session lost
         }
         return Status::Ok;
     });
@@ -1254,8 +1258,10 @@ int main() {
             next_reading = now + (thermometer.Reading().Publish(r, now) ? interval_ms : 50);   // an error (NOT_OPEN): retry soon
         }
         if (replay.active) {                                      // credit: a send says WouldBlock when the host has no room
-            if (replay.at < replay.end && replay.out.send(store[replay.at])) ++replay.at;
-            if (replay.at == replay.end && replay.out.finish()) replay.active = false;       // the REPLY: status Ok, no payload
+            Status st = Status::Ok;
+            if (replay.at < replay.end) { st = replay.out.send(store[replay.at]); if (st) ++replay.at; }
+            if (st && replay.at == replay.end) st = replay.out.finish();                    // the REPLY: status Ok, no payload
+            if (st == Status::NotFound || (st && replay.at == replay.end)) replay.active = false;   // NotFound: the call ended without us; else: finished
         }
         conn.wait(std::min(conn.pump(now), next_reading));
     }
@@ -1294,7 +1300,7 @@ int main() {
     if (!thermometer.status()) return 2;
     thermometer.Reading().Subscribe([](const Reading& r) { std::printf("%d\n", static_cast<int>(r.centi_c)); });
 
-    Call set, history;                      // a Call cancels its call when it is destroyed, without its callable: keep both until done
+    tpp::link::Call set, history;           // a Call cancels its call when it is destroyed, without its callable: keep both until done
     bool asked = false, set_done = false, history_done = false;
     while (!(set_done && history_done)) {
         const std::uint64_t now = tpp_os_now_ms();
