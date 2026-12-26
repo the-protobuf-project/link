@@ -64,13 +64,15 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 | Parameter | Values | Default |
 | --- | --- | --- |
 | target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet | required |
-| api | service, flat: the C layer (section 12.7, not implemented yet); flat is the output of 7.2 | service |
+| api | flat, service: the C layer (section 12.7, not implemented yet); flat is the output of 7.2, byte for byte | flat |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
 | facts | path of a kiln facts file, or context (2.2) | none |
 | role | device, host, both | both |
 | c_include | include line for the nanopb or Buffers header of the payload types, per file, as proto=header pairs | derived: foo/bar.proto becomes foo/bar.pb.h |
+
+The default of api stays flat until the service layer has golden tests of its own (12.7). The switch of the default to service is a later change, announced in 12.7 before it is made; until then a run that wants the service layer says api=service.
 
 Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 and v0.4.5 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
 
@@ -879,6 +881,8 @@ Names of a member, for the method `SetInterval` (name as written) of the service
 | C++ | accessor `SetInterval()` of the service object | `Call`, `Serve`, `Publish`, `Subscribe` |
 | C | functions `thermo_link_call_set_interval`, `thermo_link_serve_set_interval`, `thermo_link_publish_reading`, `thermo_link_subscribe_reading` | one function each |
 
+In C++ the operation `Call` has the name of the type `tpp::link::Call`. Inside a generated port class a member function named Call that returns `Result<Call>` changes the meaning of Call, and GCC rejects it. So the return types of the ports are written qualified: `tpp::link::Call`, `tpp::link::RequestStreamCall<...>` (12.6). The same holds for the generated code of the service class, which writes every type of the runtime with its namespace.
+
 ### 12.5 Kotlin
 Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports in runtime-kotlin, one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own.
 
@@ -891,7 +895,16 @@ Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports i
 | `ServerStreamCaller<Q, R>`, `ServerStreamCallee<Q, R>` | `operator fun invoke(request: Q, timeout = default): Flow<R>`; `fun serve(handler: suspend (Q) -> Flow<R>): Job` |
 | `BidiStreamCaller<Q, R>`, `BidiStreamCallee<Q, R>` | `operator fun invoke(requests: Flow<Q>, timeout = default): Flow<R>`; `fun serve(handler: suspend (Flow<Q>) -> Flow<R>): Job` |
 
-The default timeout is the deadline of the item (`NAME_DEADLINE_MS` of 7.4). A class with Port at the end (`UnaryPort`, `TopicPort`, ...) is the class of both sides and has the operations of both. The generated file gets, for the example, with role=both (shortened; each public name has its KDoc, as now):
+The default timeout is the deadline of the item (`NAME_DEADLINE_MS` of 7.4). Its KDoc says what the number covers: for a stream it covers the whole stream, from the REQUEST to the final REPLY, and not each item (as `deadline_ms` of 12.2 does):
+
+```kotlin
+/**
+ * @param timeout the deadline of the whole call, by default the deadline of the method in the table. For a unary call it is the wait for the reply;
+ *   for a stream it covers the whole stream (every request item, every reply item and the final reply), not one item.
+ */
+```
+
+A class with Port at the end (`UnaryPort`, `TopicPort`, ...) is the class of both sides and has the operations of both. The generated file gets, for the example, with role=both (shortened; each public name has its KDoc, as now):
 
 ```kotlin
 public object ThermometerLink {
