@@ -596,7 +596,8 @@ public class ThermometerLinkCodecs<TReading : Any, TSetIntervalRequest : Any, TS
 
 ```kotlin
 val codecs = ThermometerLinkCodecs(ReadingCodec, IntervalCodec, IntervalCodec)   // each is a Codec<T> of the caller
-val link = Link(scope, ThermometerLink.config(LinkConfig(maxPacket = 244)), transport, clock, nonces)
+val link = Udp.connect("192.0.2.7:4000", ThermometerLink.config(LinkConfig(maxPacket = 244)), scope)   // api.md 1.4
+// for a transport of your own: Link(scope, config, transport, clock, nonces)
 link.publish(codecs.reading, Reading(...))
 val echoed = link.call(codecs.setInterval, Interval(2000), ThermometerLink.SET_INTERVAL_DEADLINE_MS.milliseconds)
 ```
