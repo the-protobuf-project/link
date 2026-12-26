@@ -73,6 +73,7 @@ class Receiver:
 
     def consume(self, n):
         """The application took n items; rule 3: a grant is pending when (limit - granted) mod 256 >= ceil(W / 2)."""
+        assert 0 < n <= (self.received - self.consumed) % 256, "consume: more than delivered and not yet taken"
         self.consumed = (self.consumed + n) % 256
         self.pending = self.pending or (self.limit() - self.granted) % 256 >= -(-self.w // 2)
         return self.pending

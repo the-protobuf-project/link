@@ -86,7 +86,7 @@ def check_walkthroughs():
         b.send()
         a.deliver()
     assert not b.credit()                                   # step 2: item 3 is WOULD_BLOCK
-    assert not a.consume(0) and a.limit() == 2              # step 3: below the threshold, nothing is sent
+    assert not a.pending and a.limit() == 2              # step 3: below the threshold, nothing is sent
     assert a.consume(1) and a.limit() == 3 and a.take() == 3
     assert b.grant(3) == (True, True) and b.credit()        # step 4
     b.send()
