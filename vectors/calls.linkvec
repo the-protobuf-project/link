@@ -70,14 +70,14 @@ macro open_a_t1
   state OPEN
 end
 
-macro open_a_c2
-  up 11223344
-  tx 00114433221100000000F400000408010300
+macro open_b_second
+  up A1B2C3D4
+  rx 00114433221100000000F400000408010300
+  tx 0011D4C3B2A144332211F400000104010300
   state HELLO
-  rx 0011D4C3B2A144332211F400000104010300
+  rx 011144332211D4C3B2A1F400000408010300
   state ESTABLISHED
-  tx 011144332211D4C3B2A1F400000408010300
-  rx 0111D4C3B2A144332211F400000104010300
+  tx 0111D4C3B2A144332211F400000104010300
   tx 120000010603007FBEBB140204E5AFA9BC030101
   state ESTABLISHED
   rx 120000010603007FBEBB140204E5AFA9BC030101
@@ -87,14 +87,14 @@ macro open_a_c2
   state OPEN
 end
 
-macro open_b_second
-  up A1B2C3D4
-  rx 00114433221100000000F400000408010300
-  tx 0011D4C3B2A144332211F400000104010300
+macro open_a_c2
+  up 11223344
+  tx 00114433221100000000F400000408010300
   state HELLO
-  rx 011144332211D4C3B2A1F400000408010300
+  rx 0011D4C3B2A144332211F400000104010300
   state ESTABLISHED
-  tx 0111D4C3B2A144332211F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  rx 0111D4C3B2A144332211F400000104010300
   tx 120000010603007FBEBB140204E5AFA9BC030101
   state ESTABLISHED
   rx 120000010603007FBEBB140204E5AFA9BC030101
@@ -1435,6 +1435,164 @@ case cancel_entry_freed_without_cancel_unblocks
   state OPEN
   count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case cancel_issued_request_busy_unblocks_channel
+  ref 7.4, 6.7: the REQUEST of a cancelled call is answered BUSY: no CANCEL, the channel is free
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=5000 payload=08D00F -> OK call=1
+  tx 122100210100882708D00F
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  rx 202100
+  got event CAN_SEND
+  tx -
+  now 5000
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 1220012001
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=6 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=0
+end
+
+case callee_reply_ninth_busy_frees_entry
+  ref 6.6, 14.5: REPLY answered BUSY for the 9th send: entry freed, nothing reported
+  link max_message=256 frag_window=4 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_b_second
+  rx 122100210100E0D40308D00F
+  got request ch=2 id=33 call=1 deadline=60000 payload=08D00F
+  tx 202000
+  reply call=1 status=0 payload=08D00F -> OK
+  tx 12220001000008D00F
+  rx 202100
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 12220101000008D00F
+  rx 202101
+  tx -
+  now 299
+  tx -
+  now 300
+  tx 12220201000008D00F
+  rx 202102
+  tx -
+  now 699
+  tx -
+  now 700
+  tx 12220301000008D00F
+  rx 202103
+  tx -
+  now 1499
+  tx -
+  now 1500
+  tx 12220401000008D00F
+  rx 202104
+  tx -
+  now 3099
+  tx -
+  now 3100
+  tx 12220501000008D00F
+  rx 202105
+  tx -
+  now 6299
+  tx -
+  now 6300
+  tx 12220601000008D00F
+  rx 202106
+  tx -
+  now 9499
+  tx -
+  now 9500
+  tx 12220701000008D00F
+  rx 202107
+  tx -
+  now 12699
+  tx -
+  now 12700
+  tx 12220801000008D00F
+  rx 202108
+  tx -
+  tx -
+  deadline -
+  reply call=1 status=0 payload=- -> NOT_FOUND
+  state OPEN
+  count PACKETS_IN=14 PACKETS_OUT=14 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case cancel_ninth_busy_frees_entry
+  ref 6.6, 14.4: CANCEL answered BUSY for the 9th send: entry freed, nothing reported
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=60000 payload=08D00F -> OK call=1
+  tx 122100210100E0D40308D00F
+  rx 202000
+  tx -
+  cancel call=1 -> OK
+  got result call=1 status=1 payload=-
+  tx 1223010100
+  rx 202101
+  tx -
+  now 99
+  tx -
+  now 100
+  tx 1223020100
+  rx 202102
+  tx -
+  now 299
+  tx -
+  now 300
+  tx 1223030100
+  rx 202103
+  tx -
+  now 699
+  tx -
+  now 700
+  tx 1223040100
+  rx 202104
+  tx -
+  now 1499
+  tx -
+  now 1500
+  tx 1223050100
+  rx 202105
+  tx -
+  now 3099
+  tx -
+  now 3100
+  tx 1223060100
+  rx 202106
+  tx -
+  now 6299
+  tx -
+  now 6300
+  tx 1223070100
+  rx 202107
+  tx -
+  now 9499
+  tx -
+  now 9500
+  tx 1223080100
+  rx 202108
+  tx -
+  now 12699
+  tx -
+  now 12700
+  tx 1223090100
+  rx 202109
+  tx -
+  tx -
+  deadline -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 12200A2001
+  state OPEN
+  count PACKETS_IN=14 PACKETS_OUT=15 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
 case caller_ack_unknown_id

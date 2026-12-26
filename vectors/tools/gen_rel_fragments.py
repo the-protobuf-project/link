@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gen_dflt_rel  # noqa: E402
 import gen_rel_frag_more  # noqa: E402
+import gen_rel_frag_rule  # noqa: E402
 import gen_rel_frag_rx  # noqa: E402
 import gen_rel_lib as L  # noqa: E402
 from gen_rel_lib import P, Slot, count, ends_of, got_msg, got_res, pair, pl  # noqa: E402
@@ -104,6 +105,7 @@ def build():
     for f in (sender, receiver_in_order, gap_and_duplicates, bad_fragment, gen_rel_frag_rx.slots, gen_rel_frag_rx.timeouts,
               gen_rel_frag_rx.timer_and_fragment, gen_rel_frag_more.continuation, gen_rel_frag_more.no_restart, gen_rel_frag_more.complete_over_open_slot, gen_rel_frag_more.refused_whole_frees_slot,
               gen_rel_frag_more.unreadable_header_over_slot,
+              gen_rel_frag_rule.repeats, gen_rel_frag_rule.restart, gen_rel_frag_rule.callee_entry,
               gen_dflt_rel.fragments):
         f(v)
     return v.text() + "\n"
