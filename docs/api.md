@@ -1031,11 +1031,19 @@ the REQUEST of a request stream has no payload, the END comes after the last ITE
   HELLO byte 15 carries it, so a C++ link says W = 4 where it said 0 before. `serve` of a streaming method and every streaming send answer `Unsupported` when
   this side or, for `call`, the peer (`tpp_link_peer_info.stream_window`) has no window: nothing is sent.
 - `Incoming<T>` is what a handler of a served method or the item handler of a call is told: `step` (`Step::Start` the REQUEST arrived, `Step::Item`, `Step::End` the caller
-  closed its stream (`Ev::RequestEnd`), `Step::Failed` a reply item or a grant ended with a status other than Ok (`Ev::StreamFailed`; `status` says which)), `call_id`, and
+  closed its stream (`Ev::RequestEnd`), `Step::Failed` a reply item or a grant ended with a status other than Ok (`Ev::StreamFailed`; `status` says which), `Step::Ended` the call
+  ended without the handler (below)), `call_id`, and
   `value`, the decoded item (the request itself at `Step::Start` of a reply stream). A handler that returns Ok for an item has taken it, and the layer consumes it
   (`link.consume`) as soon as the core has counted it; `in.keep()` says "not yet", and the application consumes later with `link.consume(Side::Callee, id, n, now)`
   (`Side::Caller` for reply items). `Step::End` and `Step::Failed` are events: a reply that finds no room is answered `WouldBlock` or `Busy`, and the layer runs the step
   again at the next `Ev::CanSend`. A handler that answers an item `Busy` makes the caller send it again.
+- `Step::Ended` is the last step of a served call, for all three shapes: the call ended and the handler did not end it, and `status` says how: `Rpc::Cancelled` (the caller cancelled,
+  `Ev::CallCancelled`), `Rpc::DeadlineExceeded` (the deadline passed, `Ev::CallExpired`) or `Rpc::Unavailable` (the session was lost, `Ev::Lost`, or closed or taken down by `close` or `down`). It is run
+  once for each such call, and never after the handler's own answer that was accepted (`finish()`, `fail()`, a reply: that is the end it knows). The handler frees what it kept for the call
+  there: the `StreamReply`, a flag such as "a reply stream is active", an item held with `keep()`. After it, `send`, `finish` and `fail` of the `StreamReply` (and `ok`, `fail` of a `Reply`) return
+  `NotFound`, and a handler treats `NotFound` from any of them as the end of the call too (the second signal, for a copy that lives outside its state). Its return value is ignored. The `Link`
+  does not run it when it is destroyed. The caller side needs no step: `done` runs once with the status that ended the call (`Cancelled` for its own `cancel()`, `DeadlineExceeded`,
+  `Unavailable` for a session lost or closed, or the callee's own status), and the slot of the call is free when it runs.
 - `RequestStreamCall<Item>` is a `Call` with `send(const Item&)`, `send(const Item&, now)`, `end()` and `end(now)`. `StreamReply<Item>` is what the callee keeps: `send(const Item&)`,
   `finish()` (the REPLY, status Ok, no payload), `fail(Rpc)` and `call_id()`. A send returns `WouldBlock` when there is no credit or the channel's position is held (a long
   stream should have a channel of its own, spec.md section 7.7); `Ev::CanSend` says when to try again, and the loop below just tries on every turn.
@@ -1084,6 +1092,7 @@ int main() {
 
   std::uint32_t total = 0;  // the device adds every item and answers when the stream is closed
   device->serve(kSum, [&total](Incoming<Number>& in, Reply<Number> reply) -> Status {
+    if (in.step == Step::Start || in.step == Step::Ended) total = 0;  // the sum belongs to one call: Ended is a call that ended without a reply
     if (in.step == Step::Item) total += in.value->value;  // Ok = taken: the layer consumes it, and the credit flows back
     return in.step == Step::End ? reply.ok(Number{total}) : Status(Status::Ok);
   });
