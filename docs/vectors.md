@@ -201,13 +201,12 @@ nothing and records nothing, so the rule applies to the step after it. The `got`
 These additions to "linkvec 1" are used only by `streaming.linkvec`; a harness that does not stream skips that file.
 
 - Link key `stream_window` [0]: the own W of the HELLO (byte 15, bits 7-4, spec 3.4). The peer's W is in the HELLO of the `open_*` macros.
-- `item call=N payload=BYTES -&gt; RESULT` (the caller's send of an ITEM), `end call=N -&gt; RESULT` (the caller's END) and `ritem call=N
-  payload=BYTES -&gt; RESULT` (the callee's RITEM). RESULT is one of the local results of 6.7 and 7.7: OK, WOULD_BLOCK, NOT_OPEN, TOO_LARGE,
+- `item call=N payload=BYTES -> RESULT` (the caller's send of an ITEM), `end call=N -> RESULT` (the caller's END) and `ritem call=N
+  payload=BYTES -> RESULT` (the callee's RITEM). RESULT is one of the local results of 6.7 and 7.7: OK, WOULD_BLOCK, NOT_OPEN, TOO_LARGE,
   NO_CODEC, INVALID_ARGUMENT, NOT_FOUND, UNSUPPORTED. WOULD_BLOCK of these steps is counted in WOULD_BLOCK like that of `publish`.
-- `consume side=caller|callee call=N n=N -&gt; RESULT`: the application takes n items of the incoming stream (the RITEMs at the caller, the ITEMs
-  at the callee; 7.7 rule 2). RESULT is OK, INVALID_ARGUMENT or NOT_FOUND. **Delivery never consumes: only `consume` does.** Rule 2 lets
-  a runtime count an item as consumed when its delivery returns OK; a runtime that does so must switch it off to run this file.
-- `on_item -&gt; RESULT`: what the item callback returns from now on [OK], for the ITEMs at the callee and the RITEMs at the caller. Like `on_message`: OK, BUSY,
+- `consume side=caller|callee call=N n=N -> RESULT`: the application takes n items of the incoming stream (the RITEMs at the caller, the ITEMs
+  at the callee; 7.7 rule 2). RESULT is OK, INVALID_ARGUMENT or NOT_FOUND. **Delivery never consumes: only `consume` does.**
+- `on_item -> RESULT`: what the item callback returns from now on [OK], for the ITEMs at the callee and the RITEMs at the caller. Like `on_message`: OK, BUSY,
   NO_HANDLER, UNKNOWN_ID, UNSUPPORTED and MALFORMED (the API value INVALID_ARGUMENT) are used; the results Link cannot use are written as
   WOULD_BLOCK, NOT_OPEN, TOO_LARGE, NO_CODEC and NOT_FOUND (answered MALFORMED, counted HANDLER_BAD_RESULT and REFUSED_MALFORMED, 7.3).
 - Checks: `got item call=N payload=BYTES` (an ITEM delivered at the callee), `got ritem call=N payload=BYTES` (an RITEM at the caller),
@@ -374,7 +373,6 @@ Not covered by any vector:
   spec either), so a case can only leave them out, and a harness that fills in the default of section 2 shows nothing of the core's
   default. The format would need "a key not given is not passed to the core", or a 0 for these keys.
 - An mtu above 65535 (4.2): INVALID_ARGUMENT in both APIs; no vector gives one (see `set_mtu`).
-- Streaming: a runtime that counts an item as consumed when its delivery returns OK (7.7 rule 2, MAY) cannot run `streaming.linkvec` as it is
-  (see "Streaming calls"); no vector has a window above 15 (W is 4 bits).
+- Streaming: no vector has a window above 15 (W is 4 bits).
 - Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the
   codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.
