@@ -80,6 +80,16 @@ pub fn header(ctx: &Ctx) -> String {
     o + "#endif\n"
 }
 
+/// The scratch buffer of a wrapper. C11 has no zero-length array, so a payload of size 0 (google.protobuf.Empty, a message
+/// with no fields) gets one byte: tpp_link_*_msg refuse a NULL scratch (INVALID_ARGUMENT), and the encoder still has room
+/// for its 0 bytes. MAX_SIZE itself stays 0.
+fn scratch(pre: &str, m: &crate::model::MessageRef) -> String {
+    if m.max_size == 0 {
+        return "    uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */".into();
+    }
+    format!("    uint8_t scratch[{pre}_{}_MAX_SIZE];", upper(&msg_name(m)))
+}
+
 fn wrapper(ctx: &Ctx, i: &crate::model::Item) -> String {
     let (cp, pre) = (&ctx.svc.c_prefix, macro_prefix(ctx));
     let (name, id, ch) = (&i.name, format!("{pre}_ID_{}", upper(&i.name)), i.channel);
@@ -97,7 +107,7 @@ fn wrapper(ctx: &Ctx, i: &crate::model::Item) -> String {
                 "static inline int32_t {cp}_publish_{name}(\n        tpp_link *l, const {cp}_codecs *c, const {inn} *m, uint64_t now_ms) {{"
             ),
         );
-        p(&mut o, format!("    uint8_t scratch[{pre}_{}_MAX_SIZE];", upper(&inm)));
+        p(&mut o, scratch(&pre, &i.input));
         p(
             &mut o,
             format!(
@@ -115,7 +125,7 @@ fn wrapper(ctx: &Ctx, i: &crate::model::Item) -> String {
         &mut o,
         "        uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,\n        uint32_t *call_id, uint64_t now_ms) {",
     );
-    p(&mut o, format!("    uint8_t scratch[{pre}_{}_MAX_SIZE];", upper(&inm)));
+    p(&mut o, scratch(&pre, &i.input));
     p(
         &mut o,
         format!(
@@ -144,7 +154,7 @@ fn call_ctx(ctx: &Ctx) -> String {
                 i.name
             ),
         );
-        p(&mut o, format!("    uint8_t scratch[{pre}_{}_MAX_SIZE];", upper(&om)));
+        p(&mut o, scratch(&pre, &i.output));
         p(
             &mut o,
             format!(

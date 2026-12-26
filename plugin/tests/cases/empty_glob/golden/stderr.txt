@@ -1,0 +1,12 @@
+protoc-gen-link: warning: acme.sensor.v1.Sensor.Reading returns google.protobuf.Empty and no rule of link.yaml names it: it became an acknowledged call, host to device. To make it a topic from device to host, add this to link.yaml:
+methods:
+  - match: "acme.sensor.v1.Sensor.Reading"
+    kind: topic
+    direction: device_to_host
+To keep the call and silence this warning, name it in a rule with kind: call.
+protoc-gen-link: warning: acme.sensor.v1.Sensor.Reset returns google.protobuf.Empty and no rule of link.yaml names it: it became an acknowledged call, host to device. To make it a topic from device to host, add this to link.yaml:
+methods:
+  - match: "acme.sensor.v1.Sensor.Reset"
+    kind: topic
+    direction: device_to_host
+To keep the call and silence this warning, name it in a rule with kind: call.

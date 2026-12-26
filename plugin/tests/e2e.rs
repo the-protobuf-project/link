@@ -3,28 +3,10 @@
 //! nanopb is not installed: tests/e2e/include holds a hand-written stand-in for the generated nanopb header.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::{env, fs};
 
-/// A directory that is removed when it is dropped.
-struct Scratch(PathBuf);
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn sh(cwd: &Path, prog: &str, args: &[String]) -> String {
-    let o = Command::new(prog).current_dir(cwd).args(args).output().unwrap_or_else(|e| panic!("{prog}: {e}"));
-    let text = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
-    assert!(o.status.success(), "{prog} {args:?} failed:\n{text}");
-    text
-}
-
-fn s(v: &[&str]) -> Vec<String> {
-    v.iter().map(|x| x.to_string()).collect()
-}
+mod support;
+use support::{Scratch, runtime_snapshot, s, sh};
 
 fn objects(snap: &Path, work: &Path) -> Vec<String> {
     let src = snap.join("src");
@@ -50,27 +32,14 @@ fn objects(snap: &Path, work: &Path) -> Vec<String> {
 
 #[test]
 fn generated_c_and_cpp_run_against_the_runtime() {
-    let runtime = PathBuf::from(
-        env::var("LINK_RUNTIME_CPP").unwrap_or("/Users/srikanthkandarp/Projects/personal/the-protobuf-project/embedded/runtime-cpp".into()),
-    );
-    if !runtime.join(".git").exists() {
-        let why =
-            format!("the runtime checkout {} is not a git checkout; set LINK_RUNTIME_CPP to the runtime-cpp checkout", runtime.display());
-        if env::var("LINK_E2E_SKIP").is_ok_and(|v| v == "1") {
-            eprintln!("e2e SKIPPED: {why}");
-            return;
-        }
-        panic!("e2e did not run: {why} (or set LINK_E2E_SKIP=1 to skip this test)");
-    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    // The snapshot has BUILD files, so it lives outside the workspace and is removed afterwards, also on a failure.
     let work = env::temp_dir().join(format!("link-e2e-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
     let _guard = Scratch(work.clone());
-    let (snap, out_dir) = (work.join("runtime"), work.join("gen"));
-    fs::create_dir_all(&snap).unwrap();
+    let out_dir = work.join("gen");
     fs::create_dir_all(&out_dir).unwrap();
-    sh(&work, "sh", &s(&["-c", &format!("git -C {} archive HEAD src | tar -x -C {}", runtime.display(), snap.display())]));
+    let Some(snap) = runtime_snapshot("e2e", &work) else { return };
 
     let case = manifest.join("tests/cases/thermometer");
     let plugin = format!("--plugin=protoc-gen-link={}", env!("CARGO_BIN_EXE_protoc-gen-link"));
@@ -98,7 +67,7 @@ fn generated_c_and_cpp_run_against_the_runtime() {
         }
     };
     let (cexe, cppexe) = (work.join("c_main").display().to_string(), work.join("cpp_main").display().to_string());
-    let mut a = s(&["-Wall", "-Wextra", "-Werror", "-DTPP_LINK_COUNTERS=1"]);
+    let mut a = s(&["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-DTPP_LINK_COUNTERS=1"]);
     inc(&mut a);
     a.extend([e2e.join("c_main.c").display().to_string(), out_dir.join("acme/thermo/v1/thermo.link.c").display().to_string()]);
     a.extend(objs.clone());
@@ -108,7 +77,7 @@ fn generated_c_and_cpp_run_against_the_runtime() {
     assert!(out.contains("e2e c ok"), "{out}");
     println!("{out}");
 
-    let mut a = s(&["-std=c++20", "-Wall", "-Wextra", "-Werror", "-fno-exceptions", "-fno-rtti", "-DTPP_LINK_COUNTERS=1"]);
+    let mut a = s(&["-std=c++20", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-fno-exceptions", "-fno-rtti", "-DTPP_LINK_COUNTERS=1"]);
     inc(&mut a);
     a.push(e2e.join("cpp_main.cc").display().to_string());
     a.extend(objs);

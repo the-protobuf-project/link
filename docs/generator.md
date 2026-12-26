@@ -122,6 +122,19 @@ methods:
 
 Without link.yaml: every unary method is a call on channel 2, acknowledged, host_to_device, deadline 5000 ms; nothing is a topic. A topic method must have google.protobuf.Empty as its output (the payload is the input); otherwise it is an error.
 
+**The default of a method that returns google.protobuf.Empty.** Without a rule that says otherwise such a method is a call, acknowledged, host to device (the rule above). For a sensor reading that is the wrong direction, so the generator keeps the default and warns, once per method, on stderr (never in an output file): the message names the method by its full name, says that it became an acknowledged call from host to device, and shows the lines that make it a topic from device to host:
+
+```text
+protoc-gen-link: warning: acme.thermo.v1.Thermometer.Reading returns google.protobuf.Empty and no rule of link.yaml names it: it became an acknowledged call, host to device. To make it a topic from device to host, add this to link.yaml:
+methods:
+  - match: "acme.thermo.v1.Thermometer.Reading"
+    kind: topic
+    direction: device_to_host
+To keep the call and silence this warning, name it in a rule with kind: call.
+```
+
+A rule whose `match` is the full name of the method, with no wildcard, silences the warning whatever it says (kind: topic, kind: call, or only a deadline): the author has looked at the method. A glob rule does not: it also matches methods nobody looked at, so `match: "a.b.Svc.R*"` with `kind: call` still warns for each Empty-returning method it catches; a glob with `kind: topic` or `kind: skip` makes the method no call, so there is nothing to warn about. A method that returns a real message is never warned about.
+
 ## 3. The resolved Model
 Built once in model/. Targets only spell names. Every default and every check is here.
 
@@ -549,6 +562,8 @@ Max encoded size per message, computed in model/sizes from the buf.validate boun
 | map | n x (tag + varint(entry) + entry), n = max_pairs, entry = 2 + key size + value size (the entry tags are 1 byte each), with the keys and values bounds; no max_pairs is an error |
 | oneof | only the largest member of a real oneof counts, once |
 
+A size of 0 is a size: the constant stays `NAME_MAX_SIZE 0u` (google.protobuf.Empty, a message with no fields), but the generated C never declares a zero-length array, which C11 does not have (clang -std=c11 -pedantic-errors refuses it). The wrapper of such a message declares `uint8_t scratch[1]` and passes sizeof scratch (1) as the capacity. A NULL scratch is not an option: tpp_link_publish_msg and tpp_link_call_msg return INVALID_ARGUMENT for scratch == NULL, and tpp_link_reply_msg does so for a non-NULL reply; the codec check max_size (0) <= capacity (1) passes, and the encoder writes 0 bytes. The generated C++ has no scratch array (std::array of size 0, as kRetired, is legal C++).
+
 Sizes are upper bounds, never promises of equality. The constant NAME_MAX_SIZE is emitted per message; the generator checks every input and output of a live entry against max_message (default 1024, link.yaml may lower it), see "How the errors are reported" in section 3. A message with no fields is fixed (size 0) and is the only fixed one.
 
 Boundary: the generator computes the size to size the Link buffers. It does not write nanopb options and does not include the nanopb headers except through c_include for the type names. Nanopb needs max_size and max_count in a .options file to make its structs static. Buffers will derive that file from the same bounds (proposal 0029); until Buffers has the target, the example keeps a hand-written .options file with a header comment saying that it is hand-written and must match the proto bounds. A static assertion in the generated C (_Static_assert(acme_thermo_v1_Reading_size <= THERMO_LINK_READING_MAX_SIZE, "...")) is written when the parameter nanopb_assert=1 is set, so a wrong .options file fails at compile time. (Open decision 10.3.)
@@ -587,6 +602,8 @@ CI runs check mode on every pull request. The job that generates code uses check
 | Lock | cases for first run, append, removal, rename with and without renamed_from, kind change, collision, limit, edited digest, stale check |
 | Digest | unit tests with the numbers of 5.3 and 5.4 (the golden values; there is no other script) |
 | Errors | one case per row of the error tables in section 3 and 5, comparing the message text |
+| Compile | every golden .c, .h and .hpp of tests/cases and testdata compiles: C with -std=c11 -Wall -Wextra -Wpedantic -Werror (and c17, c23 as syntax checks), C++ with -std=c++20 and the same warnings, over a snapshot of the runtime and stand-in payload headers (tests/compile.rs); LINK_E2E_SKIP=1 skips it without the runtime checkout |
+| Warnings | the Empty-default warning is in golden/stderr.txt of empty_warn and empty_glob (printed); empty_topic_rule and empty_call_rule have none |
 | Cases | library (proto2, proto3, editions 2023 and 2024), thermometer, bounds (every row of section 8) |
 
 No spans, no timestamps, sorted maps in every output; .gitattributes pins eol=lf for protos and goldens.

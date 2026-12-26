@@ -79,7 +79,7 @@ typedef struct thermometer_link_call_ctx {
 /* Answer Reading through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t thermometer_link_reply_reading(
         const thermometer_link_call_ctx *cx, int32_t status, const google_protobuf_Empty *rep, uint64_t now_ms) {
-    uint8_t scratch[THERMOMETER_LINK_EMPTY_MAX_SIZE];
+    uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
     return tpp_link_reply_msg(cx->link, cx->call_id, status, &cx->codecs->empty,
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }

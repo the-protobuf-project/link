@@ -1,0 +1,17 @@
+syntax = "proto3";
+package acme.sensor.v1;
+import "google/protobuf/empty.proto";
+
+// A sensor on a device.
+service Sensor {
+  // A reading the device sends.
+  rpc Reading(Sample) returns (google.protobuf.Empty);
+  // Resets the sensor.
+  rpc Reset(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // Sets the rate.
+  rpc SetRate(Sample) returns (Sample);
+}
+
+message Sample {
+  uint32 value = 1;
+}

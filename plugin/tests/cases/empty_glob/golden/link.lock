@@ -1,0 +1,24 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.sensor.v1.Sensor.Reading
+    input: acme.sensor.v1.Sample
+    output: google.protobuf.Empty
+    hash: 90c08b24
+    digest: 45916530
+  - id: 33
+    kind: call
+    name: acme.sensor.v1.Sensor.Reset
+    input: google.protobuf.Empty
+    output: google.protobuf.Empty
+    hash: 60f4a4ed
+    digest: 0c30eac6
+  - id: 34
+    kind: call
+    name: acme.sensor.v1.Sensor.SetRate
+    input: acme.sensor.v1.Sample
+    output: acme.sensor.v1.Sample
+    hash: e7c15c66
+    digest: 8ccd8ea2

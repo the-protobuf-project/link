@@ -1,0 +1,7 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.sensor.v1.Sensor.Reading"
+    kind: call
+  - match: "acme.sensor.v1.Sensor.Reset"
+    kind: call

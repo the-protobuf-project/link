@@ -1,0 +1,9 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.probe.v1.Probe.Tick"
+    kind: topic
+  - match: "acme.probe.v1.Probe.Sample"
+    kind: topic
+  - match: "acme.probe.v1.Probe.Clear"
+    kind: call

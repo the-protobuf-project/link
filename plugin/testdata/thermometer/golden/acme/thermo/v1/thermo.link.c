@@ -6,6 +6,7 @@ const uint32_t thermometer_link_prefix_digests[THERMOMETER_LINK_N + 1u] = {0x000
 
 int32_t thermometer_link_on_message(void *user, const tpp_link_message *m) {
     const thermometer_link_handlers *h = (const thermometer_link_handlers *)user;
+    (void)h;
     switch (m->id) {
     case THERMOMETER_LINK_ID_READING:
         return TPP_LINK_E_UNSUPPORTED;      /* a call id in on_message */

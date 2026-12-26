@@ -6,6 +6,7 @@ const uint32_t sizes_link_prefix_digests[SIZES_LINK_N + 1u] = {0x00000000u, 0x5d
 
 int32_t sizes_link_on_message(void *user, const tpp_link_message *m) {
     const sizes_link_handlers *h = (const sizes_link_handlers *)user;
+    (void)h;
     switch (m->id) {
     case SIZES_LINK_ID_PUSH:
         return TPP_LINK_E_NO_HANDLER;       /* not received by this role */

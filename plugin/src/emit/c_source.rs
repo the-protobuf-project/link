@@ -23,6 +23,9 @@ fn decode(o: &mut String, i: &Item, var: &str, src: &str) {
 
 /// The text of NAME.link.c.
 pub fn source(ctx: &Ctx) -> String {
+    // A dispatch function that handles nothing does not read its handlers: (void) keeps -Wunused-variable quiet.
+    let unused =
+        |kind: &str| if ctx.svc.items.iter().any(|i| i.kind == kind && receives(ctx.opts.role, i)) { "" } else { "\n    (void)h;" };
     let (s, m, role) = (ctx.svc, ctx.model, ctx.opts.role);
     let (cp, pre) = (&s.c_prefix, macro_prefix(ctx));
     let mut o = String::new();
@@ -33,7 +36,8 @@ pub fn source(ctx: &Ctx) -> String {
     p(
         &mut o,
         format!(
-            "int32_t {cp}_on_message(void *user, const tpp_link_message *m) {{\n    const {cp}_handlers *h = (const {cp}_handlers *)user;\n    switch (m->id) {{"
+            "int32_t {cp}_on_message(void *user, const tpp_link_message *m) {{\n    const {cp}_handlers *h = (const {cp}_handlers *)user;{}\n    switch (m->id) {{",
+            unused("topic")
         ),
     );
     for i in &s.items {
@@ -52,7 +56,8 @@ pub fn source(ctx: &Ctx) -> String {
     p(
         &mut o,
         format!(
-            "int32_t {cp}_on_request(void *user, const tpp_link_request *r) {{\n    const {cp}_handlers *h = (const {cp}_handlers *)user;\n    switch (r->id) {{"
+            "int32_t {cp}_on_request(void *user, const tpp_link_request *r) {{\n    const {cp}_handlers *h = (const {cp}_handlers *)user;{}\n    switch (r->id) {{",
+            unused("call")
         ),
     );
     for i in &s.items {

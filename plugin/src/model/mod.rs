@@ -1,6 +1,7 @@
 //! The resolved Model (generator.md section 3): every default and every check lives here.
 
 mod build;
+mod hints;
 pub mod schema;
 pub mod sizes;
 

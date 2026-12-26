@@ -1,0 +1,1 @@
+protoc-gen-link: warning: link.yaml line 12: rule "acme.thermo.v1.Thermometer.Debug*" matches no method

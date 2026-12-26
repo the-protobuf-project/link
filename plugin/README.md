@@ -35,6 +35,21 @@ kiln 0.3.0 joins the `-C` values with commas. `facts=context` takes the facts th
 guesses. kiln must be installed for facts=context, not for the rest. `kiln plugin test` runs the case in
 `testdata/thermometer` (it has no parameter that is a path: kiln 0.3.0 did not find a relative one).
 
+## Methods that return google.protobuf.Empty
+
+Without a rule in link.yaml such a method becomes an acknowledged call from host to device. That is the wrong direction for a sensor reading, so the plugin keeps the default and prints one warning per method on stderr: it names the method, says what it became, and shows the YAML that makes it a topic from device to host:
+
+```yaml
+methods:
+  - match: "acme.thermo.v1.Thermometer.Reading"
+    kind: topic
+    direction: device_to_host
+```
+
+A rule that names the method with its full name (no wildcard) silences the warning, whatever kind it gives it (`kind: call` included). A glob rule does not, except that a glob with `kind: topic` or `kind: skip` leaves no call to warn about. Details: `../docs/generator.md`, section 2.4.
+
+A payload of size 0 (Empty, a message with no fields) keeps `..._MAX_SIZE 0u`, but the generated C declares no zero-length array: its scratch buffer is one byte.
+
 ## Parameters
 
 | Parameter | Values | Default |
@@ -53,13 +68,18 @@ CodeGeneratorRequest is an error on stderr and exit code 1; every other error is
 ## Tests
 
 ```sh
-cargo test                                   # unit, golden, wire, request, facts, lock, end to end
+cargo test                                   # golden, compile, wire, request, facts, lock, config, digest, end to end (no unit tests in src/)
 LINK_UPDATE=1 cargo test --test golden       # rewrite tests/cases/*/golden; read the diff
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
 RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
 ./check_line_count.sh                        # no source or test file above 200 lines
 kiln plugin test                             # testdata/thermometer under kiln and protoc
 ```
+
+The compile test (tests/compile.rs) builds every golden .c, .h and .hpp of tests/cases and testdata with
+`-std=c11 -Wall -Wextra -Wpedantic -Werror` (also c17 and c23, syntax only) and C++ with `-std=c++20` and the same warnings,
+against the runtime snapshot and stand-in payload headers it writes; the end-to-end test uses the same flags. A golden
+case may have `golden/stderr.txt`: the plugin's warnings.
 
 The golden cases need `protoc` (`PROTOC`, default /opt/homebrew/bin/protoc). The end-to-end test needs clang and a
 git checkout of the runtime (`LINK_RUNTIME_CPP`, default ../../runtime-cpp); when the checkout is missing the test fails

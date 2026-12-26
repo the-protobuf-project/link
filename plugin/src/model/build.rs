@@ -123,6 +123,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         .filter(|(_, u)| !**u)
         .map(|(r, _)| format!("link.yaml line {}: rule \"{}\" matches no method", r.line, r.pat))
         .collect();
+    warnings.extend(cands.iter().filter_map(|c| super::hints::empty_call(&c.item, cfg)));
     let prev: Vec<Entry> = match old.map(lock::parse).transpose() {
         Ok(p) => p.unwrap_or_default(),
         Err(e) => return Err(vec![e]),

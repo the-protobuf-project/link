@@ -18,7 +18,8 @@ fn files(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) {
     out.sort();
 }
 
-/// Runs protoc on a case into a fresh directory; returns (success, stderr, output directory).
+/// Runs protoc on a case into a fresh directory; returns (success, stderr, output directory). A successful run that
+/// printed warnings leaves them in stderr.txt of the output, so the golden holds them too.
 fn run(case: &str, tag: &str) -> (bool, String, PathBuf) {
     let dir = root().join("cases").join(case);
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{case}-{tag}"));
@@ -38,7 +39,15 @@ fn run(case: &str, tag: &str) -> (bool, String, PathBuf) {
         .args(protos)
         .output()
         .expect("protoc runs");
-    let err: String = String::from_utf8_lossy(&r.stderr).lines().filter(|l| !l.contains("warning")).collect::<Vec<_>>().join("\n");
+    // protoc's own warnings (file.proto:3:1: warning: ...) are dropped; the plugin's warnings stay.
+    let err: String = String::from_utf8_lossy(&r.stderr)
+        .lines()
+        .filter(|l| !(l.contains("warning") && l.contains(".proto:")))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if r.status.success() && !err.is_empty() {
+        fs::write(out.join("stderr.txt"), format!("{err}\n")).unwrap();
+    }
     (r.status.success(), err, out)
 }
 
@@ -88,3 +97,4 @@ macro_rules! cases {
 }
 
 cases!(thermometer, thermometer_facts, facts_bad, facts_partial, removed, rename, bounds, unbounded, oversized, lock_edited, lock_stale);
+cases!(empty_msgs, empty_warn, empty_topic_rule, empty_call_rule, empty_glob);

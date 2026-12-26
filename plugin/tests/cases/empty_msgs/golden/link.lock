@@ -1,0 +1,38 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.probe.v1.Probe.Clear
+    input: acme.probe.v1.Value
+    output: google.protobuf.Empty
+    hash: ddd76064
+    digest: 1a4d9033
+  - id: 33
+    kind: call
+    name: acme.probe.v1.Probe.Info
+    input: google.protobuf.Empty
+    output: acme.probe.v1.Value
+    hash: b7f7504d
+    digest: 9f986ed8
+  - id: 34
+    kind: call
+    name: acme.probe.v1.Probe.Nop
+    input: acme.probe.v1.Nothing
+    output: acme.probe.v1.Nothing
+    hash: 2981145c
+    digest: c6d77965
+  - id: 35
+    kind: topic
+    name: acme.probe.v1.Probe.Sample
+    input: acme.probe.v1.Value
+    output: google.protobuf.Empty
+    hash: e3b96d53
+    digest: 9432fd1a
+  - id: 36
+    kind: topic
+    name: acme.probe.v1.Probe.Tick
+    input: google.protobuf.Empty
+    output: google.protobuf.Empty
+    hash: ee5015b1
+    digest: ca9b208e

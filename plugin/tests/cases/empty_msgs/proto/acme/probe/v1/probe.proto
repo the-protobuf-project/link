@@ -1,0 +1,22 @@
+syntax = "proto3";
+package acme.probe.v1;
+import "google/protobuf/empty.proto";
+
+// A probe with payloads of size 0.
+service Probe {
+  // A topic that takes Empty.
+  rpc Tick(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // A topic that returns Empty, as every topic does.
+  rpc Sample(Value) returns (google.protobuf.Empty);
+  // A call that takes Empty.
+  rpc Info(google.protobuf.Empty) returns (Value);
+  // A call that returns Empty.
+  rpc Clear(Value) returns (google.protobuf.Empty);
+  // A call whose messages have no fields.
+  rpc Nop(Nothing) returns (Nothing);
+}
+
+message Value {
+  uint32 n = 1;
+}
+message Nothing {}
