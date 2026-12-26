@@ -9,3 +9,5 @@ MODULE.bazel.lock
 *~
 .DS_Store
 *.profraw
+__pycache__/
+*.pyc
