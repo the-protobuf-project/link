@@ -156,7 +156,7 @@ With the 20 drop reasons, the 7 REFUSED counters and HANDLER_BAD_RESULT that mak
 
 ### 4.1 The contract
 
-A transport binding offers: send one unit, receive one unit (or, for a stream, bytes), the six facts of section 2, and events up and down. Both ends of one binding are configured alike for framing and CRC: it is a property of the binding, not negotiated. For a stream binding the mtu is configured (at least 20, no default; the examples use 244) and counts packet bytes only. A binding that sets RELIABLE MUST NOT lose a unit it took: it passes units to its stack in order and repeats a unit that the stack refused instead of skipping it (section 1 defines "taken"). A binding that cannot do this MUST NOT set RELIABLE; progress ACKs and the fragment window then protect the transfer.
+A transport binding offers: send one unit, receive one unit (or, for a stream, bytes), the six facts of section 2, and events up and down. Both ends of one binding are configured alike for framing and CRC: it is a property of the binding, not negotiated. For a stream binding the mtu is configured (at least 20, no default; the examples use 244) and counts packet bytes only. A binding that sets RELIABLE MUST NOT lose a unit it took: it passes units to its stack in order and repeats a unit that the stack refused instead of skipping it (section 1 defines "taken"). On the receiving side it MUST NOT drop silently a unit that it received and cannot hand to Link, for example because its hand-over queue is full: it reports transport down instead (section 8.7, TRANSPORT_DOWN). A binding that cannot do this MUST NOT set RELIABLE; progress ACKs and the fragment window then protect the transfer.
 
 ### 4.2 What Link turns on
 
