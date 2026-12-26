@@ -1101,3 +1101,210 @@ case hs_stray_first_at_once_in_new_hello_state
   count NOT_ESTABLISHED=4 SESSIONS_LOST=1 SESSIONS_OPENED=1
 end
 
+case hs_jump_2p31_restart_hello_answered
+  ref 13, 8.2 step 2(b): after 2^31 ms a restarted peer's HELLO is answered; 100 ms limit works
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 2147483648
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2147483747
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  now 2147483748
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_2p31_restart_hello_answered_taken_at_5000
+  ref 13, 8.2 step 2(b): after 2^31 ms a restarted peer's HELLO is answered; last HELLO taken at 5000
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 5000
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2147488648
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2147488747
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_25d_restart_hello_answered
+  ref 13, 8.2 step 2(b): after 25 days a restarted peer's HELLO is answered; 100 ms limit works
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 2160000000
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2160000099
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  now 2160000100
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_25d_restart_hello_answered_taken_at_5000
+  ref 13, 8.2 step 2(b): after 25 days a restarted peer's HELLO is answered; last HELLO taken at 5000
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 5000
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2160005000
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 2160005099
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_2p32_50_restart_hello_answered
+  ref 13, 8.2 step 2(b): after 2^32 + 50 ms a restarted peer's HELLO is answered; 100 ms limit works
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 4294967346
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 4294967445
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  now 4294967446
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_2p32_50_restart_hello_answered_taken_at_5000
+  ref 13, 8.2 step 2(b): after 2^32 + 50 ms a restarted peer's HELLO is answered; last HELLO taken at 5000
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  now 5000
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 4294972346
+  rx 00110DF0AD0B00000000F400000104010300
+  tx 011144332211D4C3B2A1F400000408010300
+  tx -
+  now 4294972445
+  rx 00110DF0AD0B00000000F400000104010300
+  tx -
+  state OPEN
+end
+
+case hs_jump_2p31_hello_repeat_first_step
+  ref 13, 8.2, 6.5: HELLO at the first step after the jump, next in 1000 ms
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  deadline 500
+  now 2147483648
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 2147484648
+  now 2147484647
+  tx -
+  now 2147484648
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 2147486648
+  state HELLO
+end
+
+case hs_jump_25d_hello_repeat_first_step
+  ref 13, 8.2, 6.5: HELLO at the first step after the jump, next in 1000 ms
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  deadline 500
+  now 2160000000
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 2160001000
+  now 2160000999
+  tx -
+  now 2160001000
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 2160003000
+  state HELLO
+end
+
+case hs_jump_2p32_50_hello_repeat_first_step
+  ref 13, 8.2, 6.5: HELLO at the first step after the jump, next in 1000 ms
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  deadline 500
+  now 4294967346
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 4294968346
+  now 4294968345
+  tx -
+  now 4294968346
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 4294970346
+  state HELLO
+end
+
+case hs_jump_25d_hello_repeat_at_cap
+  ref 13, 8.2, 6.5: at the 4000 ms cap: HELLO after the jump, next in 4000 ms
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 500
+  tx 00114433221100000000F400000408010300
+  now 1500
+  tx 00114433221100000000F400000408010300
+  now 3500
+  tx 00114433221100000000F400000408010300
+  now 7500
+  tx 00114433221100000000F400000408010300
+  deadline 11500
+  now 2160000000
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 2160004000
+  state HELLO
+end
+
+case hs_jump_2p32_50_hello_repeat_at_cap
+  ref 13, 8.2, 6.5: at the 4000 ms cap: HELLO after the jump, next in 4000 ms
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 00114433221100000000F400000408010300
+  now 500
+  tx 00114433221100000000F400000408010300
+  now 1500
+  tx 00114433221100000000F400000408010300
+  now 3500
+  tx 00114433221100000000F400000408010300
+  now 7500
+  tx 00114433221100000000F400000408010300
+  deadline 11500
+  now 4294967346
+  tx 00114433221100000000F400000408010300
+  tx -
+  deadline 4294971346
+  state HELLO
+end
+

@@ -1011,6 +1011,160 @@ case cancel_final_ack_busy_resent
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
+case calls_two_x_cancel_waits_y_deadline_in_busywait
+  ref 7.4, 6.6, 6.7: X's CANCEL waits while Y is in BusyWait; Y expires at 110: the CANCEL of X goes at once
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=60 payload=08D00F -> OK call=1
+  tx 1221002101003C08D00F
+  rx 202000
+  tx -
+  now 10
+  call ch=2 id=33 deadline=100 payload=08D00F -> OK call=2
+  tx 1221012102006408D00F
+  tx -
+  now 20
+  rx 202101
+  tx -
+  now 59
+  tx -
+  now 60
+  got result call=1 status=4 payload=-
+  tx -
+  now 109
+  tx -
+  now 110
+  got result call=2 status=4 payload=-
+  tx 1223020100
+  tx -
+  now 130
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  rx 202002
+  got event CAN_SEND
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 1220032001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=2
+end
+
+case calls_two_x_cancel_waits_y_cancelled_in_busywait
+  ref 7.4, 6.6, 6.7: X's CANCEL waits while Y is in BusyWait; Y is cancelled at 90: the CANCEL of X goes at once
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=60 payload=08D00F -> OK call=1
+  tx 1221002101003C08D00F
+  rx 202000
+  tx -
+  now 10
+  call ch=2 id=33 deadline=100 payload=08D00F -> OK call=2
+  tx 1221012102006408D00F
+  tx -
+  now 20
+  rx 202101
+  tx -
+  now 59
+  tx -
+  now 60
+  got result call=1 status=4 payload=-
+  tx -
+  now 90
+  tx -
+  cancel call=2 -> OK
+  got result call=2 status=1 payload=-
+  tx 1223020100
+  now 120
+  tx -
+  now 130
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  rx 202002
+  got event CAN_SEND
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 1220032001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=1
+end
+
+case calls_two_x_cancel_waits_y_cancelled_busy_arrives_later
+  ref 7.4, 14.4: X's CANCEL waits for Y's REQUEST; Y is cancelled at 70, its BUSY ACK comes at 80
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=60 payload=08D00F -> OK call=1
+  tx 1221002101003C08D00F
+  rx 202000
+  tx -
+  now 10
+  call ch=2 id=33 deadline=100 payload=08D00F -> OK call=2
+  tx 1221012102006408D00F
+  tx -
+  now 60
+  got result call=1 status=4 payload=-
+  tx -
+  now 70
+  cancel call=2 -> OK
+  got result call=2 status=1 payload=-
+  tx -
+  now 80
+  rx 202101
+  tx 1223020100
+  tx -
+  now 300
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  rx 202002
+  got event CAN_SEND
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 1220032001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=1
+end
+
+case calls_two_x_cancel_waits_y_expired_busy_arrives_later
+  ref 7.4, 14.4: X's CANCEL waits for Y's REQUEST; Y expires at 110, its BUSY ACK comes at 120
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a
+  call ch=2 id=33 deadline=60 payload=08D00F -> OK call=1
+  tx 1221002101003C08D00F
+  rx 202000
+  tx -
+  now 10
+  call ch=2 id=33 deadline=100 payload=08D00F -> OK call=2
+  tx 1221012102006408D00F
+  tx -
+  now 60
+  got result call=1 status=4 payload=-
+  tx -
+  now 110
+  got result call=2 status=4 payload=-
+  tx -
+  now 120
+  rx 202101
+  tx 1223020100
+  tx -
+  now 300
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> WOULD_BLOCK
+  rx 202002
+  got event CAN_SEND
+  tx -
+  publish ch=2 id=32 ack=1 payload=01 -> OK
+  tx 1220032001
+  tx -
+  state OPEN
+  count PACKETS_IN=7 PACKETS_OUT=8 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=1 CALLS_EXPIRED=2
+end
+
 case cancel_needs_no_slot
   ref 6.7, 7.4: every transmit slot and channel 3 are busy; the CANCEL is built anyway
   link tx_slots=1 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5

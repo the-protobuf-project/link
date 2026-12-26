@@ -659,3 +659,108 @@ case stream_rx_oversize_inside_fmax
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
 end
 
+case stream_jump_2p31_first_frame_has_00
+  ref 4.4, 13: the first frame after 2^31 ms has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s
+  now 2147483648
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000310100C2008CC2110901CB893028100
+  tx -
+  now 2147483747
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 0F1010012008CC2110901C2693A84D00
+  now 2147483847
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000F1010022008CC2110901CC59427C300
+  tx -
+  state OPEN
+  count PACKETS_IN=4 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case stream_jump_25d_first_frame_has_00
+  ref 4.4, 13: the first frame after 25 days has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s
+  now 2160000000
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000310100C2008CC2110901CB893028100
+  tx -
+  now 2160000099
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 0F1010012008CC2110901C2693A84D00
+  now 2160000199
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000F1010022008CC2110901CC59427C300
+  tx -
+  state OPEN
+  count PACKETS_IN=4 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case stream_jump_2p32_50_first_frame_has_00
+  ref 4.4, 13: the first frame after 2^32 + 50 ms has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_s
+  now 4294967346
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000310100C2008CC2110901CB893028100
+  tx -
+  now 4294967445
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 0F1010012008CC2110901C2693A84D00
+  now 4294967545
+  publish ch=1 id=32 ack=0 payload=08CC2110901C -> OK
+  tx 000F1010022008CC2110901CC59427C300
+  tx -
+  state OPEN
+  count PACKETS_IN=4 PACKETS_OUT=7 RETRANSMITS=0
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case stream_jump_2p31_hello_repeat_has_00
+  ref 4.4, 13, 8.2: a link in HELLO: the first frame after 2^31 ms has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  deadline 500
+  now 2147483648
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  tx -
+  deadline 2147484648
+  state HELLO
+  count PACKETS_IN=0 PACKETS_OUT=2 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case stream_jump_25d_hello_repeat_has_00
+  ref 4.4, 13, 8.2: a link in HELLO: the first frame after 25 days has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  deadline 500
+  now 2160000000
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  tx -
+  deadline 2160001000
+  state HELLO
+  count PACKETS_IN=0 PACKETS_OUT=2 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case stream_jump_2p32_50_hello_repeat_has_00
+  ref 4.4, 13, 8.2: a link in HELLO: the first frame after 2^32 + 50 ms has the 00
+  link boundaries=0 integrity=0 reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  up 11223344
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  deadline 500
+  now 4294967346
+  tx 000106114433221101010102F401030408020305AF992D3D00
+  tx -
+  deadline 4294968346
+  state HELLO
+  count PACKETS_IN=0 PACKETS_OUT=2 RETRANSMITS=0
+  count SESSIONS_OPENED=0 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+

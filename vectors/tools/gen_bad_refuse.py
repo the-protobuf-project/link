@@ -64,6 +64,22 @@ def no_channel(v):
             A.tx(P.ack_final(9, 4, 5)), count(NO_CHANNEL=2, STALE_SEQ=0), none, "tx -", "state OPEN"])
 
 
+def ch0_empty_first_fragment(v):
+    """5.4 step 5, 3.2 rule 3: a first fragment on channel 0 with no payload byte after total_len (channel 0 has no message
+    header) is answered MALFORMED and consumes the seq; a copy (d = 255) repeats that final ACK and sends no progress ACK."""
+    ref = "5.4 step 5, 3.2, 5.2: ch0 first fragment with no payload: MALFORMED; the copy repeats the final ACK only"
+    nr = Pair("a_nr", names=3, reliable=0)
+    for name, pair, total, extra in (("total_4", A, 4, {}), ("total_1", A, 1, {}),
+                                     ("total_200_not_too_large", A, 200, dict(REFUSED_TOO_LARGE=0)),
+                                     ("progress_acks_in_use", nr, 4, {})):
+        pkt = P.frag(0, P.PING, 1, 0, b"", True, total=total)
+        v.case("malformed_ch0_first_fragment_empty_" + name, ref, pair,
+               [v.run(pair, "open"), pair.rx(pkt), count(REFUSED_MALFORMED=1, BAD_FRAGMENT=0, TRUNCATED=0, **extra),
+                pair.tx(P.ack_final(0, ST["MALFORMED"], 1)), "tx -", pair.rx(pkt),
+                count(REFUSED_MALFORMED=1, STALE_SEQ=1, BAD_FRAGMENT=0, UNSOLICITED_ACK=0, **extra),
+                pair.tx(P.ack_final(0, ST["MALFORMED"], 1)), "tx -", "state OPEN", probe_ping(pair, 2)])
+
+
 def refusals(v):
     """NOT_OPEN, UNKNOWN_ID, MALFORMED, UNSUPPORTED and TOO_LARGE answered or counted."""
     sp = A.setup_payload("pr")

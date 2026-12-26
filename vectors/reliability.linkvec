@@ -1094,6 +1094,200 @@ case timer_call_deadline_callee
   count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=1
 end
 
+case timer_jump_2p31_reliable_retransmit
+  ref 13, 6.4: after 2^31 ms the message in flight is repeated, reliable
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 2000
+  now 2147483648
+  tx 1210002001
+  tx -
+  deadline 2147487648
+  now 2147487647
+  tx -
+  now 2147487648
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_25d_reliable_retransmit
+  ref 13, 6.4: after 25 days the message in flight is repeated, reliable
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 2000
+  now 2160000000
+  tx 1210002001
+  tx -
+  deadline 2160004000
+  now 2160003999
+  tx -
+  now 2160004000
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_2p32_50_reliable_retransmit
+  ref 13, 6.4: after 2^32 + 50 ms the message in flight is repeated, reliable
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 2000
+  now 4294967346
+  tx 1210002001
+  tx -
+  deadline 4294971346
+  now 4294971345
+  tx -
+  now 4294971346
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_2p31_progress_acks_retransmit
+  ref 13, 6.4: after 2^31 ms the message in flight is repeated, progress acks
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_reliable0
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 400
+  now 2147483648
+  tx 1210002001
+  tx -
+  deadline 2147484448
+  now 2147484447
+  tx -
+  now 2147484448
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_25d_progress_acks_retransmit
+  ref 13, 6.4: after 25 days the message in flight is repeated, progress acks
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_reliable0
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 400
+  now 2160000000
+  tx 1210002001
+  tx -
+  deadline 2160000800
+  now 2160000799
+  tx -
+  now 2160000800
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_2p32_50_progress_acks_retransmit
+  ref 13, 6.4: after 2^32 + 50 ms the message in flight is repeated, progress acks
+  link reliable=0 names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3_reliable0
+  publish ch=1 id=32 ack=1 payload=01 -> OK
+  tx 1210002001
+  deadline 400
+  now 4294967346
+  tx 1210002001
+  tx -
+  deadline 4294968146
+  now 4294968145
+  tx -
+  now 4294968146
+  tx 1210002001
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  tx -
+  count RETRANSMITS=2 SESSIONS_LOST=0
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=7 RETRANSMITS=2
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_25d_reliable_fragments_repeated
+  ref 13, 6.4: after 25 days a message of 3 fragments is repeated
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
+  tx 131000002820000102030405060708090A0B0C0D
+  tx 1310000E0E0F101112131415161718191A1B1C1D
+  tx 1310001E1E1F2021222324252627
+  now 2160000000
+  tx 131000002820000102030405060708090A0B0C0D
+  tx 1310000E0E0F101112131415161718191A1B1C1D
+  tx 1310001E1E1F2021222324252627
+  tx -
+  deadline 2160004000
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=10 RETRANSMITS=3
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
+case timer_jump_2p32_50_reliable_fragments_repeated
+  ref 13, 6.4: after 2^32 + 50 ms a message of 3 fragments is repeated
+  link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
+  run open_a_names3
+  publish ch=1 id=32 ack=1 payload=000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F2021222324252627 -> OK
+  tx 131000002820000102030405060708090A0B0C0D
+  tx 1310000E0E0F101112131415161718191A1B1C1D
+  tx 1310001E1E1F2021222324252627
+  now 4294967346
+  tx 131000002820000102030405060708090A0B0C0D
+  tx 1310000E0E0F101112131415161718191A1B1C1D
+  tx 1310001E1E1F2021222324252627
+  tx -
+  deadline 4294971346
+  rx 201000
+  got result call=0 status=0 payload=-
+  deadline -
+  state OPEN
+  count PACKETS_IN=5 PACKETS_OUT=10 RETRANSMITS=3
+  count SESSIONS_OPENED=1 SESSIONS_LOST=0 WOULD_BLOCK=0 CALLS_EXPIRED=0
+end
+
 case busy_nine_sends
   ref 6.6: delays 100 200 400 800 1600 3200 3200 3200, a new seq each time, BUSY for the 9th is RESOURCE_EXHAUSTED
   link names=3 digests=00000000,09E263A3,38EFEE64,14BBBE7F schema=BCA9AFE5
