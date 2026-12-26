@@ -186,15 +186,15 @@ uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encod
 #define TPP_LINK_EV_NAMES_DIFFER 4  /* Tables differ: no application id is usable. Not raised when a table is empty (nothing to compare). */
 #define TPP_LINK_EV_SCHEMAS_DIFFER 5 /* Schema digests differ; Link continues, the application decides. */
 #define TPP_LINK_EV_INCOMPATIBLE 6  /* No common link version (once per peer nonce); Link stays in HELLO. */
-#define TPP_LINK_EV_NO_CODEC 7      /* No common codec in one direction; arg = 0 send, 1 receive. */
+#define TPP_LINK_EV_NO_CODEC 7      /* No common codec in one direction (NO_COMMON_CODEC); one event per such direction, SEND (arg 0) first, then RECEIVE (arg 1). */
 #define TPP_LINK_EV_NOT_OPEN 8      /* ESTABLISHED, never OPEN: a SETUP was refused; arg = the final status (2, 4 or 7). The application decides. */
 #define TPP_LINK_EV_CALL_CANCELLED 9 /* The caller cancelled a call being served; arg = call_id. */
 #define TPP_LINK_EV_CALL_EXPIRED 10 /* The deadline of a call being served passed; arg = call_id; the entry is freed. */
-#define TPP_LINK_LOST_RETRIES 1     /* Retries exhausted. */
-#define TPP_LINK_LOST_CLOSE 2       /* The peer sent CLOSE. */
-#define TPP_LINK_LOST_PEER_RESTART 3 /* The peer's nonce changed. */
-#define TPP_LINK_LOST_TRANSPORT_DOWN 4 /* tpp_link_transport_down was called. */
-#define TPP_LINK_LOST_SETUP_TIMEOUT 5 /* ESTABLISHED but not OPEN after setup_timeout_ms. */
+#define TPP_LINK_LOST_RETRIES 1     /* RETRIES: retries exhausted. */
+#define TPP_LINK_LOST_CLOSE 2       /* CLOSE_RECEIVED: the peer sent CLOSE. */
+#define TPP_LINK_LOST_PEER_RESTART 3 /* PEER_RESTART: the peer's nonce changed. */
+#define TPP_LINK_LOST_TRANSPORT_DOWN 4 /* TRANSPORT_DOWN: tpp_link_transport_down was called. */
+#define TPP_LINK_LOST_SETUP_TIMEOUT 5 /* SETUP_TIMEOUT: ESTABLISHED but not OPEN after setup_timeout_ms. LOCAL_CLOSE has no code (no EV_LOST). */
 /* ---- opaque state ---- */
 typedef struct tpp_link tpp_link;   /* Lives in caller memory; only its address is meaningful. */
 /* ---- structs the caller fills (every one starts with struct_size, abi_version) ---- */
@@ -282,7 +282,9 @@ typedef struct tpp_link_counters {       /* Event counts; uint32_t, wrap around,
 } tpp_link_counters;
 /* ---- lifecycle ---- */
 uint32_t tpp_link_state_size(const tpp_link_config *cfg);  /* Bytes init needs (state and all slots); 0 if cfg is invalid. */
-uint32_t tpp_link_wire_unit_size(const tpp_link_config *cfg); /* Bytes the poll_send buffer must have (framing included), for cfg.mtu. */
+uint32_t tpp_link_wire_unit_size(const tpp_link_config *cfg); /* Bytes the poll_send buffer must have (framing included), for cfg.mtu.
+    On a stream binding it is 1 + Fmax + 1: the extra 00 in front, the COBS frame of at most Fmax bytes, the 00 delimiter
+    (spec.md section 4.4; Fmax = n + ceil(n/254), n = mtu, plus 4 with the CRC trailer). */
 int32_t tpp_link_init(void *memory, uint32_t memory_len, const tpp_link_config *cfg, tpp_link **out);
     /* Take the memory; check size, alignment and ABI. On failure the memory stays the caller's. */
 int32_t tpp_link_deinit(tpp_link *l);   /* Give the memory back. Runs no callback; open calls are dropped. */
