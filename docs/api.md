@@ -1965,8 +1965,8 @@ run. Nothing has run on hardware.
   undefined behaviour the tests miss.
 - No-allocation link check: link the core with no malloc family available; any reference fails the build. Backs: no
   heap.
-- This document adds: a stack check (-fstack-usage, no recursion) against the 256-byte budget; a size check on
-  Cortex-M4 -Os against the budget in spec.md section 13, Limits and size budget (a proposal, not measured); fuzz
+- This document adds: a stack check (-fstack-usage, no recursion) against the stack budget of spec.md section 13 (576 bytes on Cortex-M4); a size check on
+  Cortex-M4 -Os against the budget in spec.md section 13, Limits and size budget (24,576 bytes of text); fuzz
   targets for the SETUP TLV parser and the stream frame decoder; sizeof and offsetof static assertions for every public
   struct on 32-bit and 64-bit; an ABI test that builds a caller against a frozen copy of the 1.0 header and runs it on
   the newest library (and the reverse); one run on a 32-bit target under the sanitizers.

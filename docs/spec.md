@@ -948,7 +948,7 @@ A peer that cannot inject packets cannot cause a handler to run twice (section 7
 - On the wire: 21 bytes a packet; the handshake is 2 messages of 53 bytes plus their ACKs.
 - Work: two X25519 operations per side per session.
 - Code: Link's own code about 2 to 3 KB on Cortex-M4 at -Os, plus the library's X25519, ChaCha20-Poly1305, SHA-256 and HMAC (roughly 8 to 14 KB of Mbed TLS when not linked already; the ChaCha20-Poly1305 option of ESP-IDF's Mbed TLS is off by default).
-- State: about 230 bytes more per link (two keys, counters, the replay window, and for the handshake the hash, the chaining key and the ephemeral key). The library's stack use during X25519 is outside the 256 bytes of the core.
+- State: about 230 bytes more per link (two keys, counters, the replay window, and for the handshake the hash, the chaining key and the ephemeral key). The library's stack use during X25519 is outside the stack figure of the core (section 13).
 - A build without the feature pays nothing.
 
 ### 10.10 Worked layout of the handshake (informative)
@@ -1065,26 +1065,40 @@ Every size has a compile-time maximum. Three limits are kept apart:
 
 All memory is given by the caller at init; nothing grows at run time.
 
-**Size budget (informative), not measured.** A proposal to hold, for Cortex-M4 at -Os; CI will measure it.
+**Size budget (informative).** The C core is held to **24,576 bytes (24 KB) of code (text) on Cortex-M4 at -Os, with streaming on**. The budget is a decision of the project. Security is not part of it: no runtime has security yet, so it gets its own budget when it is measured (see the table of features below). The check is `tools/size_report.sh` of the runtime-cpp repository, which fails when the text of the core is over the budget; the budgets are in `link/checks.conf` there, and CI runs the same script for every config in the table.
 
-| Part | Code budget |
-|---|---|
-| Packet encode and decode with varints | <= 1.0 KB |
-| COBS and CRC-32 (used only by stream and unordered bindings; the C core links them always, because the binding is chosen at run time from the transport facts) | <= 0.8 KB |
-| Frame encode and decode (the two rows above) | under 4 KB, the figure proposal 0028 asks for |
-| Fragments and reassembly | <= 1.5 KB |
-| Session, ACKs, timers, scheduler | <= 3.0 KB |
-| Messages and calls | <= 1.5 KB |
-| Whole C core | <= 8 KB, no .data (measured 18509 bytes without streaming on Cortex-M4 at -Os: the 8 KB target is not met; open) |
-| Stack below any entry point | <= 256 bytes, no recursion |
+Measured on 2026-12-27 at commit ae96e81a8170204c3271582d21f3535778d19e4b of runtime-cpp (the repository that holds the C core), with `BAZEL_FLAGS=--//link:streaming=false tools/size_report.sh link CONFIG` for the streaming-off column and `tools/size_report.sh link CONFIG` for the other, for each CONFIG of the table. The script runs `bazelisk build --config=CONFIG //link //link:io //link:session //link:data //link:packet //link:frame //link:events` and adds the text of every object of the libraries with the `size -B` of the toolchain. The flags are those of `.bazelrc` for an embedded config: `-Os -ffreestanding -ffunction-sections -fdata-sections`, the machine flags of `tools/bazel/defs.bzl` (`-mcpu=cortex-m4 -mthumb -mfloat-abi=soft`, and for each of the others the flags of its name; `-march=rv32imc` or `-march=rv32imac` with `-mabi=ilp32`) and `-Werror`; counters on (the default). The compilers are arm-none-eabi-gcc 13.2.1 (Arm GNU Toolchain 13.2.rel1) and riscv-none-elf-gcc 13.2.0 (xPack GNU RISC-V Embedded GCC). Text is code and read-only data. The core has no .data and no .bss on any config.
 
-These budgets are for a build without streaming and security. The two features add the following. The streaming figure is what the C core measured; the security figures are estimates that are not measured:
+| Config | Text, streaming on | Text, streaming off | Budget (text) | Headroom (streaming on) |
+|---|---|---|---|---|
+| Cortex-M4 (the decision) | 21,495 | 18,555 | 24,576 | 3,081 (14.3%) |
+| Cortex-M4F | 21,487 | 18,545 | 24,576 | 3,089 |
+| Cortex-M33 | 21,489 | 18,555 | 24,576 | 3,087 |
+| Cortex-M0+ | 21,893 | 18,931 | 24,576 | 2,683 |
+| rv32imc (proposal) | 28,545 | 24,207 | 32,768 | 4,223 (14.8%) |
+| rv32imac (proposal) | 28,545 | 24,207 | 32,768 | 4,223 (14.8%) |
+
+The Cortex-M4 budget is the decision. The other Arm configs are within 400 bytes of it and use the same number. **RISC-V is larger, and the 24 KB budget is not met there**: the core is 28,545 bytes on rv32imc and rv32imac, 33% more than on Cortex-M4 (the two are equal because the core uses no atomic instruction). The usual reason is code density: the Thumb-2 instruction set of Cortex-M has load and store of several registers, push and pop with a register list, scaled and post-indexed addressing and a 4-byte call, where rv32imc has none of these (its compressed forms reach only eight registers and short offsets) and a call is 8 bytes (auipc and jalr). This was not analysed instruction by instruction. The RISC-V budget of **32,768 bytes (32 KB) is a proposal**, not a decision: it is the measured value plus the same relative headroom as Cortex-M4 (about 14%, 4,223 bytes), rounded up to a round number; the project may replace it. The frame and packet codec (COBS, CRC-32, packet encode and decode, proposal 0028) has its own budget of 4,096 bytes on every config; it is 2,244 bytes on Cortex-M4 and 2,858 on rv32imc.
+
+The earlier proposal of 8 KB for the whole core, and the budgets of its parts (packet, fragments, session, messages), are withdrawn: the measured core is 21,495 bytes, and only the whole core and the codec are held.
+
+**Stack below any entry point.** The stack of the deepest public entry point (`tpp_link_receive`), streaming and counters on, measured on 2026-12-27 at the same commit with `tools/stack_report.sh --cross CONFIG link`: it compiles every source of the core with the GCC of the config at -Os -ffunction-sections -fstack-usage, takes the frame of each function from the .su files (pushed registers and the return address included), reads the call graph from the relocations of the objects, and sums the frames along the deepest path (a tail call does not add its caller's frame; the graph has no cycle, so there is no recursion). The budget is the measured value plus a margin of at least 32 bytes, rounded up to a multiple of 64; the check is the same script with the budget of `link/checks.conf`.
+
+| Config | Measured | Margin | Budget |
+|---|---|---|---|
+| Cortex-M4, M4F, M33 | 532 | 44 | 576 |
+| Cortex-M0+ | 596 | 44 | 640 |
+| rv32imc, rv32imac | 608 | 32 | 640 |
+
+The figure covers the library's own frames. It does not cover the application's callbacks (calls through function pointers are not relocations; the frame of the function that calls the callback is included), memcpy and memset (counted as 0 bytes), the interrupt frame, an RTOS context, or a crypto library. It is a static sum along the worst path, not a run: no program that paints the stack was run (nothing in the repository reports it), so for the library's own frames it is an upper bound, not an observation. The earlier proposal of 256 bytes was not met (532 measured) and is replaced.
+
+The two features add the following. The streaming figure is what the C core measured; the security figures are estimates that are not measured and have no budget yet:
 
 | Feature | Code | Notes |
 |---|---|---|
-| Streaming (measured) | the whole C core is 18509 to 21447 bytes of text on Cortex-M4 at -Os, so streaming adds 2938 bytes (the earlier estimate was 1.2 to 1.8 KB); 72 bytes without it (the four public streaming functions that answer UNSUPPORTED, and the stream_window check) | no new buffer; state below |
-| Security, Link's own code | about 2 to 3 KB; 0 without it | state: about 230 bytes more per link |
-| Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the 256 bytes of the core |
+| Streaming (measured) | 2,940 bytes of text on Cortex-M4 (21,495 against 18,555), 4,338 on rv32imc (28,545 against 24,207); the earlier estimate was 1.2 to 1.8 KB. A build without streaming still holds the public streaming functions, which answer UNSUPPORTED | no new buffer; state below |
+| Security, Link's own code | about 2 to 3 KB; 0 without it. Security has its own budget when it is measured | state: about 230 bytes more per link |
+| Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the stack figure of the core |
 
 **State budget (informative), computed from the layout of the C core's state for a 32-bit target (armv7m, clang record layout; not a built binary); the C core holds itself to it with a compile-time check of the state size for a 32-bit target.** The layout holds the fields of this design (a core may lay them out differently but MUST stay inside the budget). Timers are stored as u32 milliseconds (wrapping; every timer of this specification is below 2^31 ms), although the API passes u64 now_ms. A stored time (for example the time the last HELLO was taken) that is 2^31 ms or more in the past must be treated as long past, not as in the future. When 2^31 ms or more pass between two entry points, every running timer counts as due. Sizes are for a 32-bit target with 4-byte pointers; a part is padded at its end to a multiple of 4. The session is 76 bytes because it keeps the last now (u64), since the next-deadline query takes no time argument, and it also holds the can-send flag, the time the last frame was taken and 16-bit codec ids; the reassembly slot is 16 bytes because it keeps the message id.
 
