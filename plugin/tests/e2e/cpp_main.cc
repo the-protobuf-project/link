@@ -98,9 +98,15 @@ namespace gen = acme::thermo::v1::link;
 constexpr tl::Limits kLimits{.max_packet = 244, .mtu = 20, .channels = gen::kChannelsNeeded, .max_message = 256,
                              .rx_slots = 2, .tx_slots = 2, .max_calls = 2, .handlers = 4};
 
+// The nonce source of the link: pump makes none up (a Config without one starts no handshake). A counter, as the runtime's own rig does; never 0.
+static std::uint32_t counting_nonce() {
+  static std::uint32_t n = 0x5eed0000u;
+  return ++n;
+}
+
 static tl::Config cfg() {
   return tl::Config{.names = {.count = gen::kTableSize, .digest = gen::kNamesDigest, .prefix_digests = gen::kPrefixDigests.data()},
-                    .schema_digest = gen::kSchemaDigest, .codecs = {tl::Codec::Protobuf}};
+                    .schema_digest = gen::kSchemaDigest, .codecs = {tl::Codec::Protobuf}, .nonce = counting_nonce};
 }
 
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
