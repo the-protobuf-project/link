@@ -752,10 +752,10 @@ The rule that follows. The buffer that an adapter encodes into is NAME_MAX_SIZE 
 | Runner | Call | Input source |
 | --- | --- | --- |
 | kiln | kiln --emit=link=out -C link.target=c -C link.config=link.yaml -C link.lock=link.lock proto | the Context rides in the request (field 536870911) |
-| protoc | protoc --link_out=out --link_opt=target=c,lock=link.lock proto/thermo.proto | the kiln-abi helper runs kiln on the descriptor set from stdin and reads the Context; kiln must be on PATH |
+| protoc | protoc --link_out=out --link_opt=target=c,lock=link.lock proto/thermo.proto | the request alone: protoc attaches no Context, so facts=context is an error under protoc, and facts=PATH (a file made with kiln --emit=facts) or no facts are the choices; kiln need not be installed |
 | buf | a buf.gen.yaml plugin entry with opt: target=c,... | same as protoc |
 
-The -C form is NAME.KEY=VALUE, repeatable, as kiln --help and the kiln README ("Generating code") give it; kiln's docs/plugins.md does not say how parameters reach a plugin (its tests only show a params file holding the parameter string), so how several -C values are joined into the request parameter is not documented; kiln 0.3.0 joins them with commas (observed), which is why targets are joined with + (2.3). Pin the kiln release in CI and the kiln-abi crate to the same version (the kiln must be new enough for stdin input and plugin-context). Set KILN_PLUGIN_CACHE=off in tests. The README says that kiln is required for protoc and buf users. Crate choices (YAML, SHA-256) under Bazel are open.
+The -C form is NAME.KEY=VALUE, repeatable, as kiln --help and the kiln README ("Generating code") give it; kiln's docs/plugins.md does not say how parameters reach a plugin (its tests only show a params file holding the parameter string), so how several -C values are joined into the request parameter is not documented; kiln 0.3.0 joins them with commas (observed), which is why targets are joined with + (2.3). Pin the kiln release in CI (the lowest that passes the tests is in 11.3). Set KILN_PLUGIN_CACHE=off in tests (plugin/tests/support/compilers.rs does). plugin/README.md says that kiln is needed only for facts=context. There is no crate to pin: the plugin has no dependencies (section 1), and the YAML subset and SHA-256 are written by hand.
 
 ### 9.2 Lock update and check
 A plugin cannot rewrite a committed file; it can only emit files in its response. So:
@@ -771,7 +771,7 @@ CI runs check mode on every pull request. The job that generates code uses check
 | System | Notes |
 | --- | --- |
 | cargo | plugin/Cargo.toml, edition 2024, rust-version pinned; no dependencies (see section 1). kiln plugin test builds and runs it from plugin/testdata (one case without parameters that need a path); the other cases are plugin/tests/cases, run by cargo test |
-| Bazel | rust_binary protoc-gen-link and rust_test over the same sources, crate_universe pinned lock, rules_rust 0.76.2, dependency @tpp_kiln.abi//rust:kiln_abi. kiln plugin test accepts BUILD.bazel only with a C binary, so under Bazel the golden tests run as rust_test with data = glob of testdata; kiln plugin test stays a Cargo and CI job. A genrule or macro link_generate wraps the plugin: lock as a declared input, generated files as outputs, check mode as a test |
+| Bazel | built: plugin/BUILD.bazel only exports the Kotlin golden files to runtime-kotlin (exports_files); the plugin itself is built with cargo. Design, not built: a rust_binary protoc-gen-link over the same sources with no crate_universe (there are no dependencies), and a rule link_generate that wraps the plugin (lock as a declared input, generated files as outputs, check mode as a test); plugin/README.md, "What a later Bazel rule needs", lists what it takes. kiln plugin test accepts BUILD.bazel only with a C binary, so it stays a cargo and CI job |
 
 ### 9.4 Tests
 | Test | Checks |
@@ -814,7 +814,7 @@ plugin/
 
 The layout that was built differs in the details (a flat src/ with emit/, model/ and lock/, and tests under tests/cases); plugin/README.md lists it.
 
-Targets build text with plain string writers split by section; no template engine (kiln-abi has none), so each emitter file stays small and a change shows in the golden diff.
+Targets build text with plain string writers split by section; no template engine and no crate (section 1), so each emitter file stays small and a change shows in the golden diff.
 
 ## 10. Open decisions
 | No | Decision | Proposal |
@@ -2448,7 +2448,7 @@ The generated code, in each language, needs four things from the codec of each p
 The bound exists for every payload type in v1, because an unbounded string, bytes, repeated field or map is an error of the generator (section 3). It is not something an adapter must compute: the generator knows it, writes it, and the check is one way. A codec's own bound (nanopb's `TYPE_size`, when the codec is the nanopb adapter of 13.3) must be greater than or equal to the generated one, so that the struct can hold every message the proto allows (8.2: nanopb's size is equal to ours or larger, never smaller; "less than or equal" would fail for correct input). The scratch is the generated bound, and a message outside the bounds of the proto fails to encode with BUFFER_TOO_SMALL, it never overruns: the adapter encodes into at most `min(cap, MAX_SIZE)` bytes. The generated code checks nothing of this: the generated C++ `Use` has no check of `kMaxSize` and no `static_assert` of it, and the generated C header has none either. The check is the adapter's: `TPP_LINK_NANOPB_CHECK(TYPE, MAX_SIZE)` is a compile-time check (`TPP_LINK_STATIC_ASSERT`) of `TYPE_size >= MAX_SIZE`, which `TPP_LINK_NANOPB_DEFINE` (C) and `TPP_LINK_NANOPB_CODEC_FOR` (C++) write for each message; there is no nanopb_assert parameter of the plugin. A codec of another wire format may have no bound; v1 has none, since link.yaml allows only `codec: protobuf` (section 2.4).
 
 ### 13.2 The codec id
-The id that travels in SETUP is the entry of the CODECS TLV (section 6: [1] for protobuf; spec.md 9, Payload, codec ids). In v1 it is always TPP_LINK_CODEC_PROTOBUF, 1. The three places of 13.1 keep it next to the codecs, not in the generator, so that the owner of a codec states the wire format it speaks: the table unit (12.13.2) holds the list of codec ids, `tpp_link_hub_fill` puts it into `cfg->codecs`, and `thermo_link_use` refuses a `codecs->codec_id` that differs (TPP_LINK_E_INVALID_ARGUMENT); C++ gives `Codecs::kId` for `Config::codecs`; Kotlin keeps it as the constant written by `config()`.
+The id that travels in SETUP is the entry of the CODECS TLV (section 6: [1] for protobuf; spec.md 9, Payload, codec ids). In v1 it is always TPP_LINK_CODEC_PROTOBUF, 1. The three places of 13.1 keep it next to the codecs, not in the generator, so that the owner of a codec states the wire format it speaks: the table unit (12.13.2) holds the list of codec ids, `tpp_link_hub_fill` puts it into `cfg->codecs`, and `thermo_link_use` refuses a `codecs->codec_id` that differs (TPP_LINK_E_INVALID_ARGUMENT); C++ gives `Codecs::kId` for `Config::codecs` (the application passes it: nothing in runtime-cpp reads `Codecs::kId`, and `Config::codecs` defaults to `{Codec::Protobuf}`, checked 2026-12-27 at runtime-cpp 2e9e4ba); Kotlin keeps it as the constant written by `config()`.
 
 ### 13.3 The adapters
 Two optional folders, outside the core and outside the generated code, one for each library family. Each has its own BUILD file, its own tests and a README; the application names the one it wants in its own build file. Neither library is vendored in any repository: a build is given the folder of nanopb (`TPP_NANOPB_DIR`, README of the folder) or the protobuf-java artifact. Both folders exist (2026-12-27). nanopb was approved on 2026-12-27 and the starter devices use it (12.14); the examples of 12.11 and the test codecs of 13.4 still write their codecs by hand.
