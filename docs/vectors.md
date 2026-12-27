@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (107 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax.
 
 ### What each file holds
 
@@ -254,6 +254,26 @@ A function case is a `case` block with its `ref` and one line:
 - `cobs_encode BYTES -> BYTES` (without the delimiter)
 - `cobs_decode BYTES -> BYTES` or `-> ERROR`
 
+### Function cases of the MQTT 5 binding (`vectors/pending/mqtt.linkvec`, spec 4.7)
+
+Four more functions, also with no link. A byte string is hex as everywhere (`-` is empty), so a topic name, a prefix and a device_id are
+written as the hex of their bytes and the comment under `ref` shows them as text. A direction is the word `from-device` (the unit goes from
+the device to the host) or `to-device`. A line of these functions may be longer than 120 columns (a topic name has up to 205 bytes).
+
+- `mqtt_topic prefix=BYTES device=BYTES dir=DIR -> BYTES` or `-> ERROR`: the topic name of a PUBLISH, `<prefix>/<device_id>/<direction>`
+  (4.7 Topics). ERROR when the prefix breaks its rules (one or more levels of A-Z, a-z, 0-9, `.`, `_`, `-`, no empty level, at most 128
+  bytes, so none that starts with `$`, has a wildcard or is empty) or the device_id breaks its rules (1 to 64 bytes of the same characters
+  without `/`).
+- `mqtt_parse_topic prefix=BYTES topic=BYTES dir=DIR -> BYTES` or `-> ERROR`: the device_id of a received topic name, compared byte for byte.
+  ERROR for any name that is not `<prefix>/<device_id>/<direction>` with that prefix, that direction and a valid device_id: another direction,
+  another prefix, an extra or a missing level, an invalid device_id. The prefix given is valid.
+- `mqtt_unit_size c=N p=N topic=N props=N -> N` or `-> DOWN`: the unit size U of 4.7 Unit size. `c` is C; `p` is the Maximum Packet Size
+  of the CONNACK, or `-` when it is absent; `topic` is the length of the topic name; `props` is the length of the properties field with its own
+  length byte (1 for none, 4 with a Topic Alias). The result is U = min(65535, C, P - H), with H = 1 + R + 2 + topic + 2 + props, where R
+  is the length of the remaining length field (1 below 128, 2 below 16384, 3 below 2097152) of a PUBLISH packet whose payload is U; with no
+  P it is min(65535, C). `DOWN` when U is below 20: the binding does not report transport up.
+- `mqtt_inflight rm=N -> N`: the in-flight limit N, the smaller of 64 and the Receive Maximum of the CONNACK (`-` when absent, 65535).
+
 ## 3. How a harness runs a link case
 
 1. Build the link from the `link` lines; no transport is up (state CLOSED), the clock is 0, the nonce queue and the handler
@@ -322,7 +342,8 @@ library only; every file is at most 200 lines and every function has a docstring
 - **Width.** A byte string of 32 bytes or more can make a line longer than 120 columns (the 254 and 255 byte COBS rows of 4.4,
   the 1024-byte transfers of X6, the 40-byte publish of X4, and every publish, call, rx, tx or got line with such a payload). The files allow this for such lines and for nothing else
   (`check_vectors.sh` enforces it); the format has no continuation line. Such lines are in every file but crc_binding and sequence.
-- **Function cases** sit in `case` ... `end` blocks; the format did not say.
+- **Function cases** sit in `case` ... `end` blocks; the format did not say. The four MQTT functions (above) are lines of hex that may pass 120 columns;
+  `check_vectors.sh` lets a line that begins with `mqtt_` do so.
 - **`clock MS`** (added to "linkvec 1"): sets the time of the case without entering the core, so that a timer can be due at the time
   of the next step (spec 1: every entry runs the timers that are due first). `check_vectors.sh` also checks that `now` and `clock`
   never go back inside a case.
