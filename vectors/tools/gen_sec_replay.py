@@ -49,7 +49,7 @@ def window(v):
     w = Window(p)
     v.case("replay_window_reorder_and_shift", "3.7: reorder below hi accepted once; the bit of the old hi is set when hi moves", p,
            [go(v, p, "open"), w.ok(3), w.ok(2), w.no(2), w.no(3), w.ok(5), w.ok(4), w.no(3), w.no(5), w.no(4), w.ok(6),
-            w.no(0), w.no(1), noprot(REPLAY=8)])
+            w.no(0), w.no(1), noprot(REPLAY=7)])
     w = Window(p)
     v.case("replay_window_shift_by_one_after_edge", "3.7: hi 100 to 101: 100 marked, 37 is the new edge, 36 is below it", p,
            [go(v, p, "open"), w.ok(100), w.ok(36), w.ok(99), w.ok(101), w.no(100), w.no(99), w.no(36), w.ok(37), w.no(37),
