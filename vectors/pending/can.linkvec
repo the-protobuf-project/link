@@ -1220,7 +1220,7 @@ end
 
 
 # can_rx: the length limit max_packet + 4, the escape, and no room: FC OVFLW (4.8 Receiver, Unit size). An FC OVFLW is
-# written fc:32: the BS and STmin bytes are not said by 4.8 (README), and no counter is checked
+# written fc:320000: the BS and STmin bytes are 00 (4.8 Frames); no counter is checked
 
 case rx_ff_at_limit_classic
   ref 4.8 Receiver: a length above own max_packet + 4 is answered OVFLW; at the limit it is not
@@ -1232,17 +1232,16 @@ end
 case rx_ff_over_limit_classic
   ref 4.8 Receiver: a length above own max_packet + 4 is answered with FC OVFLW and nothing is stored
   # max_packet 240: limit 244; FF of length 245 (PCI 10 F5)
-  # 245 > 244: FC OVFLW (32 ...), nothing stored; the first byte of the FC is checked only
-  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10F5010203040506 -> fc:32
+  # 245 > 244: FC OVFLW, 32 00 00 (BS and STmin 0), nothing stored
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10F5010203040506 -> fc:320000
 end
 
 case rx_ff_after_overflow_cf_ignored
   ref 4.8 Receiver: nothing is stored after OVFLW; a CF has no reception waiting
   # max_packet 240; FF of length 245 answered OVFLW; the next frame, CF1, finds no reception: ignored and counted
   # (CAN_UNEXPECTED)
-  # the FC OVFLW is not compared beyond its first byte; the counter of the OVFLW itself is not said by 4.8, so the
-  # counters are not checked in this case either
-  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10F5010203040506,2101020304050607 -> fc:32
+  # the FC OVFLW is 32 00 00; the counter of the OVFLW itself is not said by 4.8, so no counter is checked here
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10F5010203040506,2101020304050607 -> fc:320000
 end
 
 case rx_ff_4095_at_limit
@@ -1254,7 +1253,7 @@ end
 case rx_ff_4095_over_limit
   ref 4.8 Receiver: 4095 above max_packet 4090 (limit 4094)
   # FF 1F FF (length 4095); limit 4090 + 4 = 4094; 4095 > 4094: FC OVFLW
-  can_rx max_packet=4090 bs=0 stmin=0 room=1 frames=1FFF010203040506 -> fc:32
+  can_rx max_packet=4090 bs=0 stmin=0 room=1 frames=1FFF010203040506 -> fc:320000
 end
 
 case rx_ff_escape_at_limit
@@ -1266,7 +1265,7 @@ end
 case rx_ff_escape_over_limit
   ref 4.8 Unit size: a node with max_packet 4091 or less answers an FF with the escape OVFLW
   # same FF (length 4096); max_packet 4091: limit 4095; 4096 > 4095: FC OVFLW, nothing stored
-  can_rx max_packet=4091 bs=0 stmin=0 room=1 frames=1000000010000102 -> fc:32
+  can_rx max_packet=4091 bs=0 stmin=0 room=1 frames=1000000010000102 -> fc:320000
 end
 
 case rx_ff_escape_65535
@@ -1279,7 +1278,7 @@ case rx_ff_no_room
   ref 4.8 Receiver: without a buffer for it, FC OVFLW
   # room 0 (the previous unit is not yet taken by the core): FF of length 14 (10 0E + 6 bytes) is answered FC OVFLW
   # 4.8 names no counter for this case (CAN_RX_FULL is said of a complete unit), so none is checked
-  can_rx max_packet=240 bs=0 stmin=0 room=0 frames=100E010203040506 -> fc:32
+  can_rx max_packet=240 bs=0 stmin=0 room=0 frames=100E010203040506 -> fc:320000
 end
 
 case rx_sf_no_room
@@ -1358,7 +1357,7 @@ case rx_ff_too_long_during_reception
   # FF and CF1 of the unit of 27 at max_packet 240; then an FF of length 245
   # the first reception ends (CAN_UNEXPECTED), the new FF is above 244: FC OVFLW; counters not checked (the OVFLW
   # counter is not said)
-  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,10F5010203040506 -> fc:300000 fc:32
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,10F5010203040506 -> fc:300000 fc:320000
 end
 
 case rx_sf_after_seq_error
@@ -1761,6 +1760,24 @@ case fc_parse_ovflw_two_bytes
   ref 4.8 Frames: a frame too short for its PCI, whatever its status
   # frame 32 00: too short for an FC, so dropped before its status is used
   can_fc_parse frame=3200 -> bad_frame
+end
+
+case fc_parse_wait_ffff
+  ref 4.8 Frames: a sender does not read the BS and STmin of a WAIT
+  # frame 31 FF FF: status 1 = WAIT; BS 255 and STmin 255 are not looked at
+  can_fc_parse frame=31FFFF -> wait
+end
+
+case fc_parse_ovflw_ff00
+  ref 4.8 Frames: a sender does not read the BS and STmin of an OVFLW
+  # frame 32 FF 00: status 2 = OVFLW; BS 255 is not looked at
+  can_fc_parse frame=32FF00 -> ovflw
+end
+
+case fc_parse_ovflw_padded
+  ref 4.8 Frames: bytes after the third are padding; the OVFLW a Link receiver sends is 32 00 00
+  # frame 32 00 00 CC CC CC CC CC (an FD frame of 8): status 2 = OVFLW; the five CC are padding
+  can_fc_parse frame=320000CCCCCCCCCC -> ovflw
 end
 
 

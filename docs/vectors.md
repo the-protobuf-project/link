@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (278 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (281 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
@@ -295,7 +295,7 @@ than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
   `cfs` the number of CFs, `lastseq` the N and `lastf` the frame data length of the last CF (`-` and `-` when there is no CF). A `len` of 0 or above 65535 gives the one word `INVALID_ARGUMENT` (4.8 Unit size).
 - `can_rx max_packet=N bs=N stmin=N room=B frames=F,F,... -> ITEM ...`: a receiver that is idle gets the frames of the peer's identifier in this order (`-` is a frame
   of no data byte); `max_packet` is its own, `bs` and `stmin` the values it announces, `room` 0 when the hand-over has no room for a unit (4.8 Receiver). The items, in order:
-  `fc:BYTES` an FC it sends (3 bytes; one byte, `32`, where 4.8 does not say what BS and STmin hold: only the first byte is compared), `unit:BYTES` a unit it hands over, and as the last
+  `fc:BYTES` an FC it sends (3 bytes; an FC OVFLW is `320000`, 4.8 Frames), `unit:BYTES` a unit it hands over, and as the last
   item `ctr=NAME,NAME` the counters that go up, each name as often as it goes up, compared as a multiset, in any order (`ctr=-` for none). A line with no `ctr=` does not check the counters
   (4.8 does not say them for that case; `pending/README.md` lists them). `-` alone: no FC, no unit, no `ctr=` check. The counters are CAN_BAD_FRAME, CAN_UNEXPECTED, CAN_SEQ and CAN_RX_FULL.
   The timeouts are not part of it: no time passes between two frames.

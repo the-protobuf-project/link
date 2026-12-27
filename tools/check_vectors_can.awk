@@ -22,13 +22,13 @@ function cantxdl(   v) {
   if (!(v in TXDL)) err("txdl is 8, 12, 16, 20, 24, 32, 48 or 64")
   else if (T[2] == "frame=classic" && v != "8") err("classic frames have txdl=8")
 }
-# The items after the arrow of can_rx (T[8] on): a single -, or any of fc:HEX (1 or 3 bytes), unit:HEX, and ctr=LIST last.
+# The items after the arrow of can_rx (T[8] on): a single -, or any of fc:HEX (3 bytes), unit:HEX, and ctr=LIST last.
 function canrx(   i, v) {
   if (n == 8 && T[8] == "-") return
   if (n < 8) err("can_rx: -> and one or more of fc:HEX unit:HEX ctr=LIST, or -")
   for (i = 8; i <= n; i++) {
     v = T[i]
-    if (v ~ /^fc:/) { sub(/^fc:/, "", v); if (!ishex(v) || v == "-" || (length(v) != 2 && length(v) != 6)) err("fc:HEX of 1 or 3 bytes: " T[i]) }
+    if (v ~ /^fc:/) { sub(/^fc:/, "", v); if (!ishex(v) || v == "-" || length(v) != 6) err("fc:HEX of 3 bytes: " T[i]) }
     else if (v ~ /^unit:/) { sub(/^unit:/, "", v); if (!ishex(v) || v == "-") err("unit:HEX with at least one byte: " T[i]) }
     else if (v ~ /^ctr=/) {
       sub(/^ctr=/, "", v)
