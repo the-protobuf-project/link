@@ -97,11 +97,23 @@ Errors only this target has, each naming the service:
 The golden files are compiled, linted (ktlint, detekt) and run end to end by `link/tests/generated` of runtime-kotlin.
 Details: `../docs/generator.md` section 7.4.
 
+## The Kotlin service API
+
+Under `api=service` the kotlin target writes, for each service, the same file as before (`PACKAGE/NAME.kt`) with the service API of generator.md 12.5 in it, and once for the run the table unit (`table.kotlin_package`, `table.kotlin_name`; see above). `api=flat` writes what it always wrote. The file has three declarations:
+
+- the object `NAME`: the largest payload per direction, `STREAM_WINDOW_NEEDED`, for each method `METHOD_ID` and `METHOD_CHANNEL`, `METHOD_DEADLINE_MS` for a call or a stream (for a stream it covers the whole call), `METHOD_ACKNOWLEDGED` for an acknowledged topic, and `use(link, codecs)`, which calls `TABLE.check(link)` and returns the service class. The numbers of the whole link (`NAMES_COUNT`, digests, `config`) are in the table unit only;
+- `NAMECodecs`, one parameter for the codec of each payload type (streams included) and a `Topic`, `Method`, `ClientStreamMethod`, `ServerStreamMethod` or `BidiStreamMethod` for each method;
+- `SERVICEService`, one property for each method, named after the proto method, of the port class that the role gives it: role=device `TopicPublisher`, `UnaryCallee`, `ClientStreamCallee`, ... role=host `TopicSubscriber`, `UnaryCaller`, ...; role=both the class of both sides (`TopicPort`, `UnaryPort`, ...). A caller or a port gets the deadline of the method (`METHOD_DEADLINE_MS.milliseconds`), a publisher or a port of an acknowledged topic its flag.
+
+The imports are the ones the file uses, sorted as ktlint wants (`kotlin.` last), and the table object is imported only when it is in another package. A declaration is one line when it is at most 110 characters wide, else it is broken by the rules of `src/emit/kotlin_service_fmt.rs`; the descriptors of the codecs class always have one argument on each line. The docs of the three declarations say what the numbers are; the proto comment of a method is in the KDoc of its constants. The check of two payload types with one simple name, and of a member that has the name of a codec parameter, also covers the payloads of streams under api=service.
+
+The golden cases are `starter`, `two_services_one_package` and `two_services_two_packages` (role both), `kotlin_acme` (the starter and the Device of generator.md 12.11, table acme, packages as there; `link.lock` of the starter as input, so that the ids are 32 to 35 as in the document) and `kotlin_stream` (the Pump of every shape), the last two also for role=device and role=host. runtime-kotlin compiles every one of them with ktlint and detekt (`link/tests/generated`), and its `link/tests/services` holds the three files of `kotlin_acme` and runs the two programs of 12.11 on them. tests/kotlin_service.rs checks the files against `model::members` for each role.
+
 ## Streaming methods
 
 A client-streaming, server-streaming or bidirectional method is a model item (`Item.shape`: unary, client_stream, server_stream, bidi_stream). Its lock entry has the kind word `client_stream`, `server_stream` or `bidi_stream`, so the shape is part of the entry hash and a method that changes shape gets a new id (a warning says so). It is an acknowledged call: `kind: topic` on it is the error "a streaming method cannot be a topic", `delivery: best_effort` the error of any call, `deadline_ms` is the deadline of the whole call. `input` and `output` are the types of the request and of the reply, or of each item; both are checked against `max_message`. A stream that shares its channel with another live method gets a warning (a stream holds the in-flight position of its channel, spec.md 7.7).
 
-What api=flat writes for a stream (generator.md is silent; this is the plugin's choice): C the macro `PREFIX_ID_NAME` and the `..._MAX_SIZE` macros of its two payloads, C++ the constant `kNameId` and the `k..MaxSize` constants, Kotlin `NAME_ID` and the largest sizes per direction. No wrapper, no handler, no codec, no dispatch case: the C dispatch answers the id UNKNOWN_ID. The service API (the later emitters) will write the stream members.
+What api=flat writes for a stream (generator.md is silent; this is the plugin's choice): C the macro `PREFIX_ID_NAME` and the `..._MAX_SIZE` macros of its two payloads, C++ the constant `kNameId` and the `k..MaxSize` constants, Kotlin `NAME_ID` and the largest sizes per direction. No wrapper, no handler, no codec, no dispatch case: the C dispatch answers the id UNKNOWN_ID. The service API writes the stream members (the Kotlin one is described below).
 
 ## A topic's reply
 
@@ -154,7 +166,7 @@ Lint (tests/lint.rs): every case of tests/cases passes `kiln -D warnings` with n
 tests/not_linted.txt, which gives the reason of each. A case in neither set, a listed case that no longer exists and a
 listed case that now passes all fail the test. Add a new case with a proto that passes lint, or list it with a reason.
 
-A case may have a `lib/` directory of protos that are only imported (never generated), for the refusal of an imported-only service. The cases of the service API (starter, two_services_one_package, two_services_two_packages, each also as `_device` and `_host` with the C++ table unit that depends on the role) have `api=service` in their params; tests/starter.rs keeps the copies of the starter byte for byte those of examples/starter; tests/order.rs runs a multi-service case with the files in the other order; tests/table.rs compares the table unit with the service files. Kotlin goldens that runtime-kotlin does not list yet are named in `WAITING` of tests/kotlin.rs (the list only shrinks).
+A case may have a `lib/` directory of protos that are only imported (never generated), for the refusal of an imported-only service. The cases of the service API (starter, two_services_one_package, two_services_two_packages, each also as `_device` and `_host` with the C++ table unit that depends on the role) have `api=service` in their params; tests/starter.rs keeps the copies of the starter byte for byte those of examples/starter; tests/order.rs runs a multi-service case with the files in the other order; tests/table.rs compares the table unit with the service files (the Kotlin one with the C table unit). Every Kotlin golden is listed in runtime-kotlin; a new case that it does not list yet is named in `WAITING` of tests/kotlin.rs (the list only shrinks, and it is empty now).
 
 The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //link/tests/generated/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 
