@@ -1,7 +1,7 @@
 //! The service class of NAME.service.hpp (generator.md 12.6): Use, status, Fits, kHandlersNeeded and one accessor for every method,
 //! of the port class that the role gives it (TopicPublisher, UnaryCaller, ..., or TopicPort, UnaryPort, ... for role=both).
 
-use super::cpp_service::doc;
+use super::cpp_service::{doc, largest, streaming};
 use super::{Ctx, line as p};
 use crate::model::Item;
 use crate::model::members::{Member, Op, members};
@@ -115,6 +115,11 @@ pub fn class(ctx: &Ctx, codecs: &str) -> String {
     let mut o = doc("", &format!("The service {n} on a link that the caller owns."), &s.doc);
     p(&mut o, format!("class {n} {{\n public:"));
     p(&mut o, format!("  using Codecs = {codecs};  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time."));
+    o.push_str(&doc("  ", "The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.", ""));
+    p(&mut o, format!("  static constexpr std::uint32_t kMaxMessage = {};", largest(ctx)));
+    let window = u32::from(s.items.iter().any(Item::streams));
+    o.push_str(&doc("  ", &format!("The stream window that this service needs: {}.", streaming(ctx)), ""));
+    p(&mut o, format!("  static constexpr std::uint32_t kStreamWindowNeeded = {window};"));
     let r = format!("{role:?}").to_lowercase();
     let need = format!(
         "Handler table entries this service takes on the link: role={r}, {sum}. The retired ids are counted once, in the table unit."

@@ -36,8 +36,8 @@ pub fn largest(ctx: &Ctx) -> u64 {
     ctx.svc.items.iter().map(|i| i.input.max_size.max(if i.kind == "topic" { 0 } else { i.output.max_size })).max().unwrap_or(0)
 }
 
-/// The names of the methods that stream, for the comment of kStreamWindowNeeded.
-fn streaming(ctx: &Ctx) -> String {
+/// The names of the methods that stream, for the comment of kStreamWindowNeeded of the service class.
+pub fn streaming(ctx: &Ctx) -> String {
     let v: Vec<&str> = ctx.svc.items.iter().filter(|i| i.streams()).map(|i| i.proto_name.as_str()).collect();
     match v.len() {
         0 => "no method streams".into(),
@@ -46,15 +46,12 @@ fn streaming(ctx: &Ctx) -> String {
     }
 }
 
-/// The size constants, kMaxMessage and kStreamWindowNeeded.
+/// The size constants of the payloads (kMaxMessage and kStreamWindowNeeded are members of the service class).
 fn numbers(ctx: &Ctx, o: &mut String) {
     for m in size_msgs(ctx.svc).iter().filter(|m| m.full_name != "google.protobuf.Empty") {
         let n = short(&m.full_name, &m.package);
         p(o, format!("inline constexpr std::size_t k{n}MaxSize = {};  ///< The largest {n}, in bytes.", m.max_size));
     }
-    p(o, format!("inline constexpr std::uint32_t kMaxMessage = {};  ///< The largest payload of this service.", largest(ctx)));
-    let window = u32::from(ctx.svc.items.iter().any(Item::streams));
-    p(o, format!("inline constexpr std::uint32_t kStreamWindowNeeded = {window};  ///< Of this service: {}.", streaming(ctx)));
 }
 
 /// The descriptor of an item and, for a call or a stream, its default deadline.

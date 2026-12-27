@@ -11,8 +11,6 @@ namespace acme::stream::v1::link {
 inline constexpr std::size_t kItemMaxSize = 6;  ///< The largest Item, in bytes.
 inline constexpr std::size_t kDoneMaxSize = 6;  ///< The largest Done, in bytes.
 inline constexpr std::size_t kPullRequestMaxSize = 6;  ///< The largest PullRequest, in bytes.
-inline constexpr std::uint32_t kMaxMessage = 6;  ///< The largest payload of this service.
-inline constexpr std::uint32_t kStreamWindowNeeded = 1;  ///< Of this service: 1, Push, Pull and Chat stream.
 
 /// Call Ping: host to device, channel 2, acknowledged.
 /// Sends one item and gets the count back.
@@ -41,6 +39,10 @@ struct PumpCodecs {
 class Pump {
  public:
   using Codecs = PumpCodecs;  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time.
+  /// The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.
+  static constexpr std::uint32_t kMaxMessage = 6;
+  /// The stream window that this service needs: 1, Push, Pull and Chat stream.
+  static constexpr std::uint32_t kStreamWindowNeeded = 1;
   /// Handler table entries this service takes on the link: role=both, 4 serve. The retired ids are counted once, in the table unit.
   static constexpr std::uint32_t kHandlersNeeded = 4;
   /// True when limits are enough for this service: channels, max_message and stream_window (the handlers: kHandlersNeeded of the table unit).

@@ -53,4 +53,4 @@ constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = acme_table::
                          .tx_slots = 2, .max_calls = 3, .handlers = acme_table::kHandlersNeeded, .stream_window = 2};
 static_assert(acme_table::Fits(kLimits) && tl::Thermometer::Fits(kLimits) && dl::Device::Fits(kLimits));
 static_assert(!tl::Thermometer::Fits(Limits{.channels = 1, .max_message = 256, .stream_window = 2}));
-static_assert(tl::kMaxMessage == 30 && tl::kStreamWindowNeeded == 1 && dl::kStreamWindowNeeded == 0 && tl::kReplayReadings.id == 34);
+static_assert(tl::Thermometer::kMaxMessage == 30 && tl::Thermometer::kStreamWindowNeeded == 1 && dl::Device::kStreamWindowNeeded == 0 && tl::kReplayReadings.id == 34);
