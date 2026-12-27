@@ -2114,7 +2114,7 @@ What the driver states (section 1.4): BOUNDARIES, INTEGRITY and ORDERED; RELIABL
 | keep-alive | seconds; the broker may override it (Server Keep Alive) | 60 |
 | TLS | the caller's configuration, never built by Link: a TLS configuration of the runtime (Go: `*tls.Config`), the TLS setup of the application's client (C), an `SSLContext` or socket factory (Kotlin); certificates are read by the caller | none (plain TCP unless the scheme says tls or wss) |
 | credentials | user name and password or enhanced authentication: passed to the client and not kept by Link | none |
-| unit size | C of spec.md 4.7 (the unit is min(this, 65535, the broker's limit minus the header)) | 1100 (a message of the default max_message of 1024 and its largest header, 1041, is not fragmented) |
+| unit size | C of spec.md 4.7 (the unit is min(this, 65535, the broker's limit minus the header)); below 20 the Connect refuses to start with INVALID_ARGUMENT | 1100 (a message of the default max_message of 1024 and its largest header, 1041, is not fragmented) |
 | in-flight limit | N of spec.md 4.7, at most 64 | 16 |
 | reconnect | the shortest and the longest wait between attempts | 1 s and 60 s |
 
