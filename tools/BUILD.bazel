@@ -39,7 +39,10 @@ sh_test(
     size = "small",
     srcs = ["check_vectors.sh"],
     args = ["$(rootpaths //vectors)"],
-    data = ["//vectors"],
+    data = [
+        "check_vectors_can.awk",
+        "//vectors",
+    ],
 )
 
 # The Noise test vectors (data of another project, unchanged: hash and protocol name; needs jq on the host).
