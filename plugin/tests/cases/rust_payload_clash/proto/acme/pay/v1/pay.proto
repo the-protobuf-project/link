@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package acme.pay.v1;
+
+// A service whose two requests are two messages that prost-build writes as one type.
+service Pay {
+  // Reads a value.
+  rpc GetValue(Foo_Bar) returns (GetValueResponse);
+
+  // Reads another value.
+  rpc GetOther(FooBar) returns (GetOtherResponse);
+}
+
+message Foo_Bar {
+  int32 value = 1;
+}
+
+message FooBar {
+  int32 value = 1;
+}
+
+message GetValueResponse {
+  int32 value = 1;
+}
+
+message GetOtherResponse {
+  int32 value = 1;
+}

@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package acme.thermo.v1;
+
+option go_package = "example.test/gen/acme/thermo/v1;thermov1";
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "ThermoProto";
+option java_package = "com.acme.thermo.v1";
+
+// A thermometer on a device. The device measures and publishes readings, keeps the last ones, and the host sets how
+// often it reports. Over Link the three methods are one topic (PublishReading, device to host), one call
+// (ConfigureReporting, host to device) and one server stream (ReplayReadings, host to device); link.yaml says which.
+// The google.api.http bindings exist for the API rules only: nothing serves HTTP.
+service Thermometer {
+  // Publishes one temperature reading. The device sends it; the host gets no answer.
+  rpc PublishReading(PublishReadingRequest) returns (PublishReadingResponse) {
+    option (google.api.http) = {
+      post: "/v1/readings:publishReading"
+      body: "*"
+    };
+  }
+
+  // Sets how often the device publishes a reading.
+  rpc ConfigureReporting(ConfigureReportingRequest) returns (ConfigureReportingResponse) {
+    option (google.api.http) = {
+      post: "/v1/thermometer:configureReporting"
+      body: "*"
+    };
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Sends the last stored readings, oldest first, one message each.
+  rpc ReplayReadings(ReplayReadingsRequest) returns (stream ReplayReadingsResponse) {
+    option (google.api.http) = {
+      post: "/v1/readings:replay"
+      body: "*"
+    };
+  }
+}
+
+// One temperature measurement.
+message Reading {
+  // Temperature in hundredths of a degree Celsius (2150 is 21.50 degrees).
+  sint32 centi_celsius = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).sint32 = {gte: -5000, lte: 15000}
+  ];
+
+  // Time since the device started, when the reading was taken. The device has no wall clock.
+  google.protobuf.Duration uptime = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The request to publish a reading.
+message PublishReadingRequest {
+  // The reading to publish.
+  Reading reading = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The reply of PublishReading. It has no fields and is never sent: a topic has no reply on the wire.
+message PublishReadingResponse {}
+
+// The request to change the reporting interval.
+message ConfigureReportingRequest {
+  // The new interval between two readings, from 100 ms to 60 s.
+  google.protobuf.Duration interval = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).duration = {gte: {nanos: 100000000}, lte: {seconds: 60}}
+  ];
+}
+
+// The reporting interval the device uses after the change.
+message ConfigureReportingResponse {
+  // The interval now in use, which may be longer than asked if the device cannot sample that fast.
+  google.protobuf.Duration interval = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to replay stored readings.
+message ReplayReadingsRequest {
+  // How many of the most recent readings to send, from 1 to 60.
+  int32 count = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 60}
+  ];
+}
+
+// One stored reading of a replay.
+message ReplayReadingsResponse {
+  // The stored reading.
+  Reading reading = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

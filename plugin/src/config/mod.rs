@@ -2,6 +2,7 @@
 
 mod go;
 mod read;
+mod rust;
 mod service;
 
 pub use service::{Removed, ServiceRule, TableRule};
@@ -74,6 +75,10 @@ pub struct Config {
     pub methods: Vec<MethodRule>,
     /// go_packages: the go_package value (path and optional ;name) of each proto file that has no option go_package.
     pub go_packages: Vec<(String, String, usize)>,
+    /// rust_crate: the module path in front of the modules of the payload types; None is crate.
+    pub rust_crate: Option<String>,
+    /// rust_paths: the Rust module path of the messages of a proto package.
+    pub rust_paths: Vec<(String, String, usize)>,
 }
 
 impl Default for Config {
@@ -90,6 +95,8 @@ impl Default for Config {
             removed: vec![],
             methods: vec![],
             go_packages: vec![],
+            rust_crate: None,
+            rust_paths: vec![],
         }
     }
 }
@@ -107,7 +114,19 @@ fn kind_defaults(n: Option<&Node>, d: &mut KindDefaults, ctx: &str) -> Result<()
 /// Reads link.yaml text.
 pub fn parse(src: &str) -> Result<Config, String> {
     let root = yaml(src).map_err(|e| format!("link.yaml {e}"))?;
-    let top = ["version", "max_message", "codec", "defaults", "services", "table", "removed_services", "methods", "go_packages"];
+    let top = [
+        "version",
+        "max_message",
+        "codec",
+        "defaults",
+        "services",
+        "table",
+        "removed_services",
+        "methods",
+        "go_packages",
+        "rust_crate",
+        "rust_paths",
+    ];
     keys(&root, &top, "the top level")?;
     if root.get("version").and_then(Node::str) != Some("v1") {
         return Err("link.yaml: version must be v1".into());
@@ -132,6 +151,8 @@ pub fn parse(src: &str) -> Result<Config, String> {
     c.table = service::table(root.get("table"))?;
     c.removed = service::removed(root.get("removed_services"))?;
     c.go_packages = go::packages(root.get("go_packages"))?;
+    c.rust_crate = rust::krate(&root)?;
+    c.rust_paths = rust::paths(root.get("rust_paths"))?;
     for (i, m) in list("methods").iter().enumerate() {
         let ctx = format!("methods[{i}]");
         keys(m, &["match", "kind", "direction", "channel", "delivery", "deadline_ms", "renamed_from"], &ctx)?;

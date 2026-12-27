@@ -25,6 +25,8 @@ pub struct Table {
     pub go_package: String,
     /// Go package name of the table unit: the name after the semicolon of table.go_package, else the last element of its path.
     pub go_pkg: String,
+    /// Directory of the Rust table unit: the path of table.rust_dir, empty for the output root.
+    pub rust_dir: String,
     /// The proto files of the services of the run, sorted and each once: the Source of the generated header.
     pub sources: Vec<String>,
     /// The number of table entries, removed ones included (n).
@@ -76,6 +78,7 @@ pub fn build(
         kotlin_name: rule.kotlin_name.clone().unwrap_or(format!("{}Table", upper_camel(&name))),
         go_package: crate::names_go::split(&go_spec).0.to_string(),
         go_pkg: crate::names_go::package_name(&go_spec),
+        rust_dir: rule.rust_dir.clone().unwrap_or_default(),
         name,
         sources,
         count: entries.len() as u32,
@@ -90,6 +93,10 @@ pub fn build(
 }
 
 impl Model {
+    /// The output path of the Rust table unit: the directory of table.rust_dir, then NAME_table.rs.
+    pub fn table_rust_path(&self) -> String {
+        super::rust::join(&self.table.rust_dir, &format!("{}_table.rs", self.table.name))
+    }
     /// The output path of the Go table unit: the directory of table.go_package, then NAME.table.go.
     pub fn table_go_path(&self) -> String {
         format!("{}/{}.table.go", self.table.go_package, self.table.name)

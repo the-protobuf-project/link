@@ -52,3 +52,9 @@ cases/go_stream | The Pump of kotlin_stream with the Go target: the Go service A
 cases/go_names_clash | Error case: methods Foo and FooID, so that the port type of one is the id constant of the other; AIP wants verb and noun and named request and response messages.
 e2e | The protos of the Go end-to-end test (tests/e2e/go): one service with every shape of method and a second service, so that one program covers them; AIP wants resources and standard methods.
 cases/go_topics | A service of topics only, with comments that say time and context, for the imports of the Go file; AIP wants resources and standard methods.
+cases/rust_names_clash | Error case: two methods written Foo_Bar and Foo__Bar, which prost-build writes as one member; AIP refuses the names.
+cases/rust_payload_clash | Error case: two requests written Foo_Bar and FooBar, which prost-build writes as one type; AIP wants a request named after the RPC.
+cases/rust_paths | Methods named Type, Match, Self and Loop (Rust keywords, for the member names), requests that are nested messages and google.protobuf messages, and an Empty reply; AIP wants a resource and a request named after the RPC.
+cases/rust_bad_paths | Error case: a rust_paths value that is not a module path, with the protos of rust_paths; AIP refuses the same things.
+cases/rust_stream | The Pump of kotlin_stream with the Rust target: the Rust service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
+cases/rust_topics | A service of topics only, with comments that say time and context, for the imports of the Rust file; AIP wants resources and standard methods.

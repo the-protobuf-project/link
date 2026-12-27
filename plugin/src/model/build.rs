@@ -121,5 +121,6 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
     }
     super::kotlin::finish(&mut model, cfg, opts)?;
     super::go::finish(&mut model, req, cfg, opts)?;
+    super::rust::finish(&mut model, cfg, opts)?;
     Ok(model)
 }

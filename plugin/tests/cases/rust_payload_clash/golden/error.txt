@@ -1,0 +1,1 @@
+--link_out: acme.pay.v1.FooBar and acme.pay.v1.Foo_Bar: both are the Rust type FooBar of the module crate::acme::pay::v1; rename one of the messages in the proto, or name one of the packages in rust_paths in link.yaml

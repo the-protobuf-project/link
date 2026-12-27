@@ -17,6 +17,7 @@ pub mod lock;
 pub mod model;
 pub mod names;
 pub mod names_go;
+pub mod names_rust;
 pub mod opts;
 pub mod request;
 pub mod rules;

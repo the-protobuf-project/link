@@ -1,0 +1,1 @@
+--link_out: acme.a.v1.Thermometer and acme.b.v1.Thermometer: both write the file acme/thermometer_link.rs; set services[].rust_dir or services[].rust_name in link.yaml
