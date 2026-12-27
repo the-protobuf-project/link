@@ -20,7 +20,8 @@ static struct { thermo_link_call_ctx cx; uint32_t at, end; int active; } g_repla
 /* The application's own events. The hub calls it last, after the services, once for every event (12.13.5). */
 static void on_event(void *user, const tpp_link_event *e) {
     (void)user;
-    if (e->code == TPP_LINK_EV_OPEN) R.dev_open++;
+    if (e->code == TPP_LINK_EV_OPEN) R.dev_open++, R.dev_agreed = e->arg;
+    if (e->code == TPP_LINK_EV_NAMES_DIFFER) R.dev_differ++;
     if (e->code == TPP_LINK_EV_CALL_CANCELLED) R.dev_cancelled++;
     if (e->code == TPP_LINK_EV_LOST) R.dev_lost++;
 }

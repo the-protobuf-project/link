@@ -7,6 +7,7 @@
 /** What the programs record, read by main.c. */
 typedef struct results {
     int dev_open, host_open, dev_cancelled, dev_lost, host_lost;   /* events of the application's hooks, one count each */
+    int dev_agreed, dev_differ;                                    /* device: the id count of the latest OPEN, and the NAMES_DIFFER events */
     int readings, last_reading;                                    /* host: topic messages */
     int configure_done, configure_status;                          /* host: the unary call to the Thermometer */
     uint64_t configure_ms, device_interval_ms;

@@ -45,7 +45,7 @@ fn two_services_of_c_device_and_host_run_over_the_memory_wire() {
     }
     objs.push(cc(&work, &e2e.join("device.c"), &[&dev, &rt, &e2e], "device"));
     objs.push(cc(&work, &e2e.join("host.c"), &[&host, &rt, &e2e, &work], "host"));
-    objs.push(cc(&work, &e2e.join("main.c"), &[&rt, &e2e], "main"));
+    objs.push(cc(&work, &e2e.join("main.c"), &[&dev, &host, &rt, &e2e], "main"));
     let out = link_and_run(&work, objs, "service_e2e");
     assert!(out.contains("service e2e ok"), "{out}");
     println!("{out}");

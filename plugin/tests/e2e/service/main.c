@@ -2,7 +2,13 @@
    Every member of both services is used; a reply stream runs with a slow consumer; a cancel and a lost session reach the served stream as "ended";
    the hooks of the application see every event once, after the services. */
 #include <stdio.h>
+#include <string.h>
+#include "htab.table.h"
+#include "link.table.h"
 #include "programs.h"
+
+/* The tables of the device and of the host are equal: the count, the names digest, the schema digest (here) and every prefix digest (in main). */
+_Static_assert(LINK_TABLE_N == H_TABLE_N && LINK_TABLE_NAMES_DIGEST == H_TABLE_NAMES_DIGEST && LINK_TABLE_SCHEMA_DIGEST == H_TABLE_SCHEMA_DIGEST, "tables of both sides");
 
 results R;
 static wire g_w;
@@ -32,6 +38,8 @@ int main(void) {
     for (i = 0; i < 2000 && !(device_open() && host_open()); i++) tick();
     CHECK(device_open() && host_open());
     CHECK(R.dev_open == 1 && R.host_open == 1);                  /* two services each saw OPEN; the hook of each side saw it once */
+    CHECK(memcmp(link_table_prefix_digests, h_table_prefix_digests, sizeof link_table_prefix_digests) == 0);
+    CHECK(R.dev_agreed == (int)LINK_TABLE_N && R.dev_differ == 0);   /* all four names agreed: the tables are equal */
 
     for (i = 0; i < 300 && R.readings < 3; i++) tick();           /* topic: publish_reading at the device, on_publish_reading at the host */
     CHECK(R.readings >= 3 && R.last_reading == 2150);
