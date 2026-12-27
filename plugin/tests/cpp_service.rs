@@ -29,7 +29,11 @@ fn runtime() -> Option<PathBuf> {
     if rt.join(".git").exists() {
         return Some(rt);
     }
-    assert!(env::var("LINK_E2E_SKIP").is_ok_and(|v| v == "1"), "no runtime checkout at {}: set LINK_RUNTIME_CPP or LINK_E2E_SKIP=1", rt.display());
+    assert!(
+        env::var("LINK_E2E_SKIP").is_ok_and(|v| v == "1"),
+        "no runtime checkout at {}: set LINK_RUNTIME_CPP or LINK_E2E_SKIP=1",
+        rt.display()
+    );
     None
 }
 
@@ -39,7 +43,8 @@ fn extract(name: &str) -> Option<(PathBuf, Scratch)> {
     let work = env::temp_dir().join(format!("link-cpp-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(work.join("rt")).unwrap();
-    let archive = format!("git -C '{}' archive HEAD link/include link/src link/hub link/drivers link/platforms link/tests/service", rt.display());
+    let archive =
+        format!("git -C '{}' archive HEAD link/include link/src link/hub link/drivers link/platforms link/tests/service", rt.display());
     sh(&work, "sh", &s(&["-c", &format!("{archive} | tar -x -C '{}'", work.join("rt").display())]));
     // The copies of the generated headers are not used here: the headers of the golden folder are.
     for f in ["acme.table.hpp", "acme/thermo/v1/Thermometer.service.hpp", "acme/device/v1/Device.service.hpp"] {
@@ -58,10 +63,13 @@ fn headers(case: &str, protos: &[&str], role: &str) -> Vec<(Vec<Member>, u32, St
         _ => Role::Both,
     };
     let g = golden(&format!("{case}{}", if role == "both" { String::new() } else { format!("_{role}") }));
-    m.services.iter().map(|s| {
-        let ms = members(s, r);
-        (ms.members, ms.handlers_needed, fs::read_to_string(g.join(format!("{}.service.hpp", s.file_stem))).unwrap())
-    }).collect()
+    m.services
+        .iter()
+        .map(|s| {
+            let ms = members(s, r);
+            (ms.members, ms.handlers_needed, fs::read_to_string(g.join(format!("{}.service.hpp", s.file_stem))).unwrap())
+        })
+        .collect()
 }
 
 #[test]
@@ -71,9 +79,19 @@ fn the_header_of_a_role_has_the_ports_of_its_side_and_the_handlers_of_the_model(
             for (ms, handlers, text) in headers(case, protos, role) {
                 for m in &ms {
                     let both = role == "both";
-                    let port = if both { m.port().replace("Publisher", "Port").replace("Subscriber", "Port").replace("Caller", "Port").replace("Callee", "Port") } else { m.port() };
+                    let port = if both {
+                        m.port()
+                            .replace("Publisher", "Port")
+                            .replace("Subscriber", "Port")
+                            .replace("Caller", "Port")
+                            .replace("Callee", "Port")
+                    } else {
+                        m.port()
+                    };
                     let line = format!("tpp::link::{port}<");
-                    let at = text.find(&format!("> {}() const", m.proto_name)).unwrap_or_else(|| panic!("{case} {role}: no accessor {}", m.proto_name));
+                    let at = text
+                        .find(&format!("> {}() const", m.proto_name))
+                        .unwrap_or_else(|| panic!("{case} {role}: no accessor {}", m.proto_name));
                     assert!(text[..at].rsplit('\n').next().unwrap().contains(&line), "{case} {role}: {} is a {port}", m.proto_name);
                 }
                 assert!(text.contains(&format!("kHandlersNeeded = {handlers};")), "{case} {role}: kHandlersNeeded");
@@ -99,7 +117,11 @@ fn the_service_headers_of_the_runtime_tests_are_the_golden_files() {
         ("acme/device/v1/Device.service.hpp", "acme/device/v1/Device.service.hpp"),
     ] {
         let copy = sh(&rt, "git", &s(&["show", &format!("HEAD:link/tests/service/{to}")]));
-        assert_eq!(copy, fs::read_to_string(golden("cpp_acme").join(from)).unwrap(), "{to} of runtime-cpp is not the golden file of cpp_acme");
+        assert_eq!(
+            copy,
+            fs::read_to_string(golden("cpp_acme").join(from)).unwrap(),
+            "{to} of runtime-cpp is not the golden file of cpp_acme"
+        );
     }
 }
 
@@ -107,7 +129,13 @@ fn the_service_headers_of_the_runtime_tests_are_the_golden_files() {
 fn cxx(rt: &Path, headers: &Path, extra: &[&str]) -> Vec<String> {
     let mut a = s(&["-std=c++20", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-fno-exceptions", "-fno-rtti"]);
     a.extend(s(extra));
-    for d in [headers.to_path_buf(), rt.join("link/include"), rt.join("link/tests/service"), rt.to_path_buf(), rt.join("link/platforms/boards/host")] {
+    for d in [
+        headers.to_path_buf(),
+        rt.join("link/include"),
+        rt.join("link/tests/service"),
+        rt.to_path_buf(),
+        rt.join("link/platforms/boards/host"),
+    ] {
         a.extend(["-I".to_string(), d.display().to_string()]);
     }
     a
@@ -127,7 +155,14 @@ fn each_role_compiles_its_operations_and_refuses_the_operations_of_the_other_sid
 /// Compiles the C sources of the runtime that the memory driver needs; returns the objects.
 fn objects(work: &Path) -> Vec<String> {
     let rt = work.join("rt");
-    let list = sh(work, "sh", &s(&["-c", "cd rt && find link/src link/hub link/drivers/conn link/drivers/shared link/drivers/memory link/platforms/boards/host link/platforms/os/posix -name '*.c' | sort"]));
+    let list = sh(
+        work,
+        "sh",
+        &s(&[
+            "-c",
+            "cd rt && find link/src link/hub link/drivers/conn link/drivers/shared link/drivers/memory link/platforms/boards/host link/platforms/os/posix -name '*.c' | sort",
+        ]),
+    );
     let mut objs = vec![];
     for (n, c) in list.lines().enumerate() {
         let o = work.join(format!("c{n}.o")).display().to_string();
