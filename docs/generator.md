@@ -946,16 +946,16 @@ The names of the starter (12.2). A role writes only the rows of its side; role=b
 
 | Member (kind, direction) | Side | Kotlin | C++ | C |
 | --- | --- | --- | --- | --- |
-| PublishReading (topic, device to host) | publisher (device) | `thermometer.publishReading(request)`, a `TopicPublisher` | `thermometer.PublishReading().Send(request, now)` | `thermo_link_publish_reading(&thermometer, &request, now)` |
+| PublishReading (topic, device to host) | publisher (device) | `thermometer.publishReading(request)`, a `TopicPublisher` | `thermometer.PublishReading().Send(request, now)` | `thermo_link_publish_reading(&thermometer, &request, now_ms)` |
 | | subscriber (host) | `thermometer.publishReading.subscribe()`, a `Flow` | `thermometer.PublishReading().Subscribe(handler)` | `thermo_link_on_publish_reading(&thermometer, handler, user)` |
-| ConfigureReporting (call, host to device) | caller (host) | `thermometer.configureReporting(request, timeout = default)` | `thermometer.ConfigureReporting().Call(request, on_reply, now)` | `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, now)` |
-| | callee (device) | `thermometer.configureReporting.serve { request -> response }` | `thermometer.ConfigureReporting().Serve(handler)` | `thermo_link_serve_configure_reporting(&thermometer, handler, user)`, and the answer `thermo_link_reply_configure_reporting(cx, status, &response, now)` |
-| ReplayReadings (server stream, host to device) | caller (host) | `thermometer.replayReadings(request)`, a `Flow` | `thermometer.ReplayReadings().Call(request, on_item, on_done, now)` | `thermo_link_replay_readings(&thermometer, &request, on_item, on_done, user, &call_id, now)` |
-| | callee (device) | `thermometer.replayReadings.serve { request -> flow }` | `thermometer.ReplayReadings().Serve(handler)` | `thermo_link_serve_replay_readings(&thermometer, &steps, user)`, then `thermo_link_send_replay_readings(cx, &item, now)` for each item, and `thermo_link_finish_replay_readings(cx, now)` or `thermo_link_fail_replay_readings(cx, status, now)` |
-| ReportUptime of Device (call, host to device) | caller (host) | `device.reportUptime(request)` | `device.ReportUptime().Call(request, on_reply, now)` | `device_link_report_uptime(&device, &request, on_reply, user, now)` |
-| | callee (device) | `device.reportUptime.serve { request -> response }` | `device.ReportUptime().Serve(handler)` | `device_link_serve_report_uptime(&device, handler, user)`, `device_link_reply_report_uptime(cx, status, &response, now)` |
+| ConfigureReporting (call, host to device) | caller (host) | `thermometer.configureReporting(request, timeout = default)` | `thermometer.ConfigureReporting().Call(request, on_reply, now)` | `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, deadline_ms, &call_id, now_ms)`, and `thermo_link_cancel_configure_reporting(&thermometer, call_id, now_ms)` |
+| | callee (device) | `thermometer.configureReporting.serve { request -> response }` | `thermometer.ConfigureReporting().Serve(handler)` | `thermo_link_serve_configure_reporting(&thermometer, handler, user)`, and the answer `thermo_link_reply_configure_reporting(cx, status, &response, now_ms)` |
+| ReplayReadings (server stream, host to device) | caller (host) | `thermometer.replayReadings(request)`, a `Flow` | `thermometer.ReplayReadings().Call(request, on_item, on_done, now)` | `thermo_link_replay_readings(&thermometer, &request, on_item, on_done, user, deadline_ms, &call_id, now_ms)`, and `thermo_link_cancel_replay_readings(&thermometer, call_id, now_ms)` |
+| | callee (device) | `thermometer.replayReadings.serve { request -> flow }` | `thermometer.ReplayReadings().Serve(handler)` | `thermo_link_serve_replay_readings(&thermometer, &steps, user)`, then `thermo_link_send_replay_readings(cx, &item, now_ms)` for each item, and `thermo_link_finish_replay_readings(cx, now_ms)` or `thermo_link_fail_replay_readings(cx, status, now_ms)` |
+| ReportUptime of Device (call, host to device) | caller (host) | `device.reportUptime(request)` | `device.ReportUptime().Call(request, on_reply, now)` | `device_link_report_uptime(&device, &request, on_reply, user, deadline_ms, &call_id, now_ms)`, and `device_link_cancel_report_uptime(&device, call_id, now_ms)` |
+| | callee (device) | `device.reportUptime.serve { request -> response }` | `device.ReportUptime().Serve(handler)` | `device_link_serve_report_uptime(&device, handler, user)`, `device_link_reply_report_uptime(cx, status, &response, now_ms)` |
 
-The types of the Kotlin members, by role: role=device `TopicPublisher`, `UnaryCallee`, `ServerStreamCallee`; role=host `TopicSubscriber`, `UnaryCaller`, `ServerStreamCaller`; role=both the Port of the shape, which has the operations of both sides (12.5). The Kotlin and C++ publisher sends the request message of the topic (PublishReadingRequest), not the message inside it. The C finish and fail of a served reply stream: finish ends it with status OK and no payload; fail ends it with a status other than OK (fail with the status 0 returns INVALID_ARGUMENT). For the shapes the starter has no method of, the C functions are `PREFIX_METHOD` to start a call (the caller of a client or bidi stream gets `PREFIX_put_METHOD(svc, call_id, &item, now)` and `PREFIX_end_METHOD(svc, call_id, now)` for its request items), `PREFIX_serve_METHOD`, `PREFIX_reply_METHOD` (a unary or client stream reply) and `PREFIX_send_METHOD`, `PREFIX_finish_METHOD`, `PREFIX_fail_METHOD` (a served reply stream). The caller's request items are not `send_`, because a bidi method in role=both would then have two functions of one name.
+The types of the Kotlin members, by role: role=device `TopicPublisher`, `UnaryCallee`, `ServerStreamCallee`; role=host `TopicSubscriber`, `UnaryCaller`, `ServerStreamCaller`; role=both the Port of the shape, which has the operations of both sides (12.5). The Kotlin and C++ publisher sends the request message of the topic (PublishReadingRequest), not the message inside it. The C finish and fail of a served reply stream: finish ends it with status OK and no payload; fail ends it with a status other than OK (fail with the status 0 sends nothing and returns INVALID_ARGUMENT). For the shapes the starter has no method of, the C functions are `PREFIX_METHOD` to start a call (the caller of a client or bidi stream gets `PREFIX_put_METHOD(svc, call_id, &item, now_ms)` and `PREFIX_end_METHOD(svc, call_id, now_ms)` for its request items), `PREFIX_serve_METHOD`, `PREFIX_reply_METHOD` (a unary or client stream reply), `PREFIX_cancel_METHOD` (the caller ends its own call) and `PREFIX_send_METHOD`, `PREFIX_finish_METHOD`, `PREFIX_fail_METHOD` (a served reply stream). The caller's request items are not `send_`, because a bidi method in role=both would then have two functions of one name.
 
 In C++ the operation `Call` has the name of the type `tpp::link::Call`. Inside a generated port class a member function named Call that returns `Result<Call>` changes the meaning of Call, and GCC rejects it. So the return types of the ports are written qualified: `tpp::link::Call`, `tpp::link::RequestStreamCall<...>` (12.6). The same holds for the generated code of the service class, which writes every type of the runtime with its namespace.
 
@@ -963,7 +963,7 @@ Clashes of this scheme. A scheme that adds no suffix can make two names one. The
 
 | Where | What meets | Example | What happens |
 | --- | --- | --- | --- |
-| C, inside one service | a name of the form PREFIX + snake(method) and one of the form PREFIX + word + snake(method) (word: on, serve, reply, send, finish, fail, put, end, done), or two of the second form | methods PublishReading and OnPublishReading: the subscriber of the first and the publisher of the second are both `thermo_link_on_publish_reading`; ReplayReadings and SendReplayReadings: `thermo_link_send_replay_readings` | refused, with the text of 12.13.4 (5) (case clash_c_methods) |
+| C, inside one service | a name of the form PREFIX + snake(method) and one of the form PREFIX + word + snake(method) (word: on, serve, reply, send, finish, fail, put, end, done, cancel), or two of the second form | methods PublishReading and OnPublishReading: the subscriber of the first and the publisher of the second are both `thermo_link_on_publish_reading`; ReplayReadings and SendReplayReadings: `thermo_link_send_replay_readings` | refused, with the text of 12.13.4 (5) (case clash_c_methods) |
 | C, the names kept from the flat layer | the service output keeps `PREFIX_reply_METHOD`, `PREFIX_call_ctx` and `PREFIX_codecs` (7.2), and writes `PREFIX_attach`, `PREFIX_use`, `PREFIX_poll` and the types `PREFIX_METHOD_steps` | a method named ReplyConfigureReporting meets the answer function of ConfigureReporting; a method named Attach, Use, Poll, CallCtx or Codecs meets the function or the type of that name; Pull and PullSteps meet in the steps type | refused, with the text of 12.13.4 (5) (case clash_c_reserved) |
 | C, the flat wrappers of 7.2 | the flat output writes `PREFIX_publish_METHOD` and `PREFIX_call_METHOD` (api=flat only). With the scheme of this section the service name of PublishReading, `thermo_link_publish_reading`, is the flat name of a method called Reading, and the flat name of PublishReading is `thermo_link_publish_publish_reading` | a run writes one layer, so the two never meet in one file | nothing to do; two runs with one prefix in one program are the clash of 12.13.4 (3) |
 | C, two spellings of one snake case | GetURL and GetUrl are `get_url`; also two methods of two services that have one C prefix | the check of section 3, "Two methods, same C name" (the text "PREFIX_NAME: produced by A and B"), which stays | refused as today |
@@ -1116,7 +1116,7 @@ Built (2026-12-27); the untested parts are in "Not done yet". No heap. The servi
 
 The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: a node of the hub (two pointers: the next service of the hub and the function table of this service, 12.13.3), the link, the codecs, one handler pointer and one user pointer for each member that the role receives, and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side, and it is keyed by two values together: the side (caller, for a call this side issued; callee, for a call it serves) and the call id. The two call tables of the core number their calls separately, so the same call id can be open at once as an issued call and as a served call, and an item carries only its call id and no method id (`tpp_link_item`): a search by call id alone could find the slot of the other side. The generated `on_item` (an ITEM reaches a callee) looks up (callee, call id), `on_ritem` (an RITEM reaches a caller) looks up (caller, call id), the slot names the member, and the poll of the service hands the side of the slot to `tpp_link_consume`. A slot holds, for a call issued, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session. The slots of one service are its own: a service with no free slot does not take one from another service of the link (12.13.3).
 
-Kept replies (built 2026-12-27; plugin commits b37aa1d to 2dc8cf6, src/emit/c_service_keep.rs and c_service_step.rs; tests plugin/tests/twoway_e2e.rs, pump_e2e.rs, service_nostream.rs and cpp_pump.rs, see 12.13.6). The core refuses a reply with WOULD_BLOCK while the position of its channel holds this side's own message, or when no tx slot is free (spec.md 6.7). The service does not give that refusal to the handler: `PREFIX_reply_METHOD`, `PREFIX_finish_METHOD` and `PREFIX_fail_METHOD` try the core, and on WOULD_BLOCK they keep the encoded reply (at most `PREFIX_REPLY_MAX_SIZE` bytes, the largest reply that this side serves with one reply) in a slot of the service: the slot of the served stream, or, for a unary call, a free one of `PREFIX_SLOTS`, which the calls issued by this side use as well. The function returns TPP_LINK_OK for a reply that was kept. `PREFIX_poll` sends the kept replies after TPP_LINK_EV_CAN_SEND, oldest first. A kept reply that the core refuses again holds back the newer ones of its channel, and a reply given later on that channel goes behind it, never ahead. `PREFIX_poll` reports progress, so that the loop steps again, only for a reply that the core accepted: a refusal does not keep the loop spinning. A call that ends before its reply is sent (cancel, deadline, loss of the session) drops the kept reply, which is never sent, and a served stream whose finish or fail is kept gets no `ended` step. The function returns TPP_LINK_E_NOT_FOUND for a call that is over or whose reply is kept already, and TPP_LINK_E_WOULD_BLOCK, with nothing kept, when no slot is free or the reply is longer than `PREFIX_REPLY_MAX_SIZE`: then the handler keeps the reply itself (12.8, rule 2). The storage, as measured on a 64-bit machine: a slot grows from 40 to 80 bytes (`reply` is 24 bytes in the starter, the other new fields 16), and with the 8 slots of the default the device object of the starter grows from 384 to 712 bytes; a service that serves nothing (role host) does not change. Define `PREFIX_SLOTS` before the include to lower it, as long as the issued calls, the served streams and the replies that can be kept at once fit. The file-level helpers of the service file (`PREFIX_over`, `_waiting`, `_keep`, `_offer`, `_answer`, `_step`, `_on_event`, `_owns`, `_poll`) and the macros `PREFIX_REPLY_MAX_SIZE` and `PREFIX_STEP_*` are in the list of names of src/model/c_names.rs, so a method named Keep, Offer or Answer is refused (case clash_c_reserved); tests/c_clash_names.rs fails when the generated C writes a file-level name that the list does not have.
+Kept replies (built 2026-12-27; plugin commits b37aa1d to 2dc8cf6, src/emit/c_service_keep.rs and c_service_step.rs; tests plugin/tests/twoway_e2e.rs, pump_e2e.rs, service_nostream.rs and cpp_pump.rs, see 12.13.6). The core refuses a reply with WOULD_BLOCK while the position of its channel holds this side's own message, or when no tx slot is free (spec.md 6.7). The service does not give that refusal to the handler: `PREFIX_reply_METHOD`, `PREFIX_finish_METHOD` and `PREFIX_fail_METHOD` try the core, and on WOULD_BLOCK they keep the encoded reply (at most `PREFIX_REPLY_MAX_SIZE` bytes, the largest reply that this side serves with one reply) in a slot of the service: the slot of the served stream, or, for a unary call, a free one of `PREFIX_SLOTS`, which the calls issued by this side use as well. The function returns TPP_LINK_OK for a reply that was kept. `PREFIX_poll` sends the kept replies after TPP_LINK_EV_CAN_SEND, oldest first. A kept reply that the core refuses again holds back the newer ones of its channel, and a reply given later on that channel goes behind it, never ahead. `PREFIX_poll` reports progress, so that the loop steps again, only for a reply that the core accepted: a refusal does not keep the loop spinning. A call that ends before its reply is sent (cancel, deadline, loss of the session) drops the kept reply, which is never sent, and a served stream whose finish or fail is kept gets no `ended` step. The function returns TPP_LINK_E_NOT_FOUND for a call that is over or whose reply is kept already, and TPP_LINK_E_WOULD_BLOCK, with nothing kept, when no slot is free or the reply is longer than `PREFIX_REPLY_MAX_SIZE`: then the handler keeps the reply itself (12.8, rule 2). The storage, as measured on a 64-bit machine: a slot grows from 40 to 80 bytes (`reply` is 24 bytes in the starter, the other new fields 16; the `blocked` mark of the ready step fits in the padding that was there, so the numbers did not change with it), and with the 8 slots of the default the device object of the starter grows from 384 to 712 bytes; a service that serves nothing (role host) does not change. Define `PREFIX_SLOTS` before the include to lower it, as long as the issued calls, the served streams and the replies that can be kept at once fit. The file-level helpers of the service file (`PREFIX_over`, `_waiting`, `_keep`, `_offer`, `_answer`, `_step`, `_ready`, `_on_event`, `_owns`, `_poll`) and the functions `PREFIX_cancel_METHOD` (a method named like `cancel_x` of another is refused the same way) and the macros `PREFIX_REPLY_MAX_SIZE` and `PREFIX_STEP_*` are in the list of names of src/model/c_names.rs, so a method named Keep, Offer or Answer is refused (case clash_c_reserved); tests/c_clash_names.rs fails when the generated C writes a file-level name that the list does not have.
 
 Setup takes four steps, because tpp_link_config holds the callbacks and the core copies it at init. Two services or ten, the steps are the same:
 
@@ -1140,22 +1140,22 @@ A service has no public poll: `tpp_link_hub_poll(&hub, now_ms)` runs the poll of
 
 Several services on one link. The hub is the only owner of the callbacks of the config: `tpp_link_hub_fill` refuses (INVALID_ARGUMENT, config untouched) a config that already has an `on_message`, `on_request`, `on_item`, `on_ritem`, `on_event` or `user`, so nothing is replaced silently, and it routes every message, call, item and event to the service that owns it (12.13.3). This replaces the earlier rule of one service for each config: the updates capability puts its updater next to the application's own service on one link.
 
-The members, with role=both. Types are those of the payload header; `done` functions get the status of the call (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, which is valid until the function returns and is NULL unless the status is 0:
+The members, with role=both. Types are those of the payload header. Every callback that the service calls ends with `uint64_t now_ms`, the time of the call into the runtime that led to it (below, "Time"); `done` functions get the status of the call (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, which is valid until the function returns and is NULL unless the status is 0. Every function that starts a call takes `deadline_ms` (0 means `PREFIX_METHOD_DEFAULT_DEADLINE_MS`, the deadline of link.yaml) and gives the id of the call in `*call_id` (NULL is allowed); every call has a cancel function:
 
 | Member | Function |
 | --- | --- |
-| topic, publisher | `int32_t thermo_link_publish_reading(thermo_link*, const PublishReadingRequest *m, uint64_t now)` |
-| topic, subscriber | `int32_t thermo_link_on_publish_reading(thermo_link*, int32_t (*fn)(void *user, const PublishReadingRequest *m), void *user)` |
-| unary, caller | `int32_t thermo_link_configure_reporting(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep), void *user, uint64_t now)` (default deadline) |
-| unary, callee | `int32_t thermo_link_serve_configure_reporting(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req), void *user)`; answer with `thermo_link_reply_configure_reporting` |
-| server_stream, caller | `thermo_link_replay_readings(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now)` (call_id may be NULL) |
-| server_stream, callee | `thermo_link_serve_replay_readings(thermo_link*, const thermo_link_replay_readings_steps *steps, void *user)`; the steps are `start(user, cx, req)`, `failed(user, cx, status)` (optional) and `ended(user, cx, status)` (optional; below); then `thermo_link_send_replay_readings(cx, &item, now)` for each item, and `thermo_link_finish_replay_readings(cx, now)` for the REPLY with status OK (no payload) or `thermo_link_fail_replay_readings(cx, status, now)` for a status other than OK |
-| client_stream, caller | `thermo_link_upload_samples(thermo_link*, done(user, status, rep), user, uint32_t *call_id, now)`, then `thermo_link_put_upload_samples(thermo_link*, call_id, &item, now)` and `thermo_link_end_upload_samples(thermo_link*, call_id, now)` |
-| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`, `ended`; the handler answers `end` with `thermo_link_reply_upload_samples(cx, status, &rep, now)` |
-| bidi_stream, caller | `thermo_link_exchange_samples(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_put_exchange_samples`, `thermo_link_end_exchange_samples` |
-| bidi_stream, callee | steps as client_stream (`ended` included), and `thermo_link_send_exchange_samples(cx, ...)` for each reply item, `thermo_link_finish_exchange_samples(cx, now)` and `thermo_link_fail_exchange_samples(cx, status, now)` |
+| topic, publisher | `int32_t thermo_link_publish_reading(thermo_link*, const PublishReadingRequest *m, uint64_t now_ms)` |
+| topic, subscriber | `int32_t thermo_link_on_publish_reading(thermo_link*, int32_t (*fn)(void *user, const PublishReadingRequest *m, uint64_t now_ms), void *user)` |
+| unary, caller | `int32_t thermo_link_configure_reporting(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms)` and `int32_t thermo_link_cancel_configure_reporting(thermo_link*, uint32_t call_id, uint64_t now_ms)` |
+| unary, callee | `int32_t thermo_link_serve_configure_reporting(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req, uint64_t now_ms), void *user)`; answer with `thermo_link_reply_configure_reporting(cx, status, &rep, now_ms)` |
+| server_stream, caller | `thermo_link_replay_readings(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item, uint64_t now_ms), void (*done)(void *user, int32_t status, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms)` and `thermo_link_cancel_replay_readings(thermo_link*, call_id, now_ms)` |
+| server_stream, callee | `thermo_link_serve_replay_readings(thermo_link*, const thermo_link_replay_readings_steps *steps, void *user)`; the steps are `start(user, cx, req, now_ms)`, `failed(user, cx, status, now_ms)` (optional), `ended(user, cx, status, now_ms)` (optional; below) and `ready(user, cx, now_ms)` (optional; below); then `thermo_link_send_replay_readings(cx, &item, now_ms)` for each item, and `thermo_link_finish_replay_readings(cx, now_ms)` for the REPLY with status OK (no payload) or `thermo_link_fail_replay_readings(cx, status, now_ms)` for a status other than OK |
+| client_stream, caller | `thermo_link_upload_samples(thermo_link*, done(user, status, rep, now_ms), ready(user, call_id, now_ms), user, deadline_ms, uint32_t *call_id, now_ms)`, then `thermo_link_put_upload_samples(thermo_link*, call_id, &item, now_ms)`, `thermo_link_end_upload_samples(thermo_link*, call_id, now_ms)` and `thermo_link_cancel_upload_samples(thermo_link*, call_id, now_ms)`; `ready` may be NULL |
+| client_stream, callee | steps `start(user, cx, now_ms)`, `item(user, cx, const Item*, now_ms)`, `end(user, cx, now_ms)`, `failed`, `ended`; the handler answers `end` with `thermo_link_reply_upload_samples(cx, status, &rep, now_ms)` |
+| bidi_stream, caller | `thermo_link_exchange_samples(thermo_link*, on_item(user, call_id, item, now_ms), done(user, status, now_ms), ready(user, call_id, now_ms), user, deadline_ms, uint32_t *call_id, now_ms)`, `thermo_link_put_exchange_samples`, `thermo_link_end_exchange_samples`, `thermo_link_cancel_exchange_samples` |
+| bidi_stream, callee | steps as client_stream (`ended` included) and `ready(user, cx, now_ms)`, and `thermo_link_send_exchange_samples(cx, ...)` for each reply item, `thermo_link_finish_exchange_samples(cx, now_ms)` and `thermo_link_fail_exchange_samples(cx, status, now_ms)` |
 
-(Return type int32_t where none is written. UploadSamples and ExchangeSamples are not in the starter; they stand for a client_stream method and a bidi_stream method, as ReplayReadings stands for server_stream.) With a role, only the functions of its side are written. The words are those of 12.4: no word for the side that publishes or starts a call, `on_` for a subscriber, `serve_`, `reply_`, `send_`, `finish_`, `fail_`, and `put_` and `end_` for the request items of a caller (not `send_`, which a bidi method would then have twice); two names that meet are refused (12.4, 12.13.4 (5)). A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The own window needs no check: `tpp_link_hub_fill` raises it to what the services need. The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
+(Return type int32_t where none is written. UploadSamples and ExchangeSamples are not in the starter; they stand for a client_stream method and a bidi_stream method, as ReplayReadings stands for server_stream.) The arguments of a function that starts a call are in one order for every shape: the service, the request (unary and server stream), the callbacks (`on_item`, `done`, `ready`, those the shape has), `user`, `deadline_ms`, `call_id`, `now_ms`. With a role, only the functions of its side are written. The words are those of 12.4: no word for the side that publishes or starts a call, `on_` for a subscriber, `serve_`, `reply_`, `send_`, `finish_`, `fail_`, `cancel_` for the caller that ends its own call, and `put_` and `end_` for the request items of a caller (not `send_`, which a bidi method would then have twice); two names that meet are refused (12.4, 12.13.4 (5)). A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The own window needs no check: `tpp_link_hub_fill` raises it to what the services need.
 
 What the code does where the first design said otherwise (2026-12-27; the golden files of plugin/tests/cases/stream_service and starter are the exact text):
 - `failed` returns void and is not retried; only the END of a request stream is, by the poll, after CAN_SEND, when the handler answered BUSY.
@@ -1164,7 +1164,14 @@ What the code does where the first design said otherwise (2026-12-27; the golden
 - `PREFIX_attach` and `PREFIX_use` are the two setup functions of the service; the hub's `tpp_link_hub_attach` is called by the first, never by the application (12.13.3).
 - With the build option `--//link:streaming=false` the hub leaves the item callbacks and the window alone (12.13.3); the generated C builds and runs in that build with the topic and the unary members, and a stream method is refused with UNSUPPORTED (plugin/tests/service_nostream.rs).
 
-Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer has the matching `Step::Ended` (12.6): implemented in runtime-cpp. The C service layer has the same step (plugin/tests/e2e/service runs the cancel and the loss of the session; the deadline reaching `ended` has no test yet).
+Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status, now_ms)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer has the matching `Step::Ended` (12.6): implemented in runtime-cpp. The C service layer has the same step (plugin/tests/e2e/service runs the cancel and the loss of the session; the deadline reaching `ended` has no test yet).
+
+Time, deadline, cancel, ready and fail (built 2026-12-27, plugin commits a67b2fc, 6636250 and 0ba6ba7, runtime-cpp c7d0fcf for `tpp_link_now_ms`, src/emit/c_service_sig_call.rs and c_service_ready.rs; the golden files of stream_service, starter, twoway and two_services_one_package are the exact text). These four points came from the starter device, whose author found the first design awkward; the C++ and Kotlin layers have most of them already (the table in 12.8).
+
+- Time. A handler used to get no time, although `reply_`, `send_`, `finish_` and `fail_` need one. Now every callback that the generated layer calls ends with `uint64_t now_ms`: the handler of a topic, the handler of a unary call, every step of a served stream (`start`, `item`, `end`, `failed`, `ended`, `ready`), and `on_item`, `done` and `ready` of a caller. The value is the now_ms of the call of the application into the runtime that led to the callback: the receive that delivered the message, request or item, the tick or the cancel that ended the call, the step that raised the event. The core's own callbacks carry no time, so the generated dispatch functions read it with `tpp_link_now_ms(link)`, the one function that was added to the core for this (api.md section 2, functions.h; ABI 1.2, because the repository's rule is that a new function raises the minor number, api.md section 4 rule 8; no struct changed and the wire is the same). The core records the time at every entry point, never lets it go back (spec.md section 1), and the callbacks run inside the entry point, so the value is the time the core itself works at. A step that the poll runs (`ready`, and the END step that is run again after CAN_SEND) gets the now_ms of the `tpp_link_hub_poll` that ran it. A handler gives its now_ms to `reply_`, `send_`, `finish_`, `fail_`, `put_`, `end_` and `cancel_`, and needs no clock of its own; a program that wants the time outside a handler (the device, to take a reading) keeps its own, as the starter does.
+- The calls of the host. Every function that starts a call (unary and the three stream shapes) takes `uint32_t deadline_ms`: 0 is the default of the method (`PREFIX_METHOD_DEFAULT_DEADLINE_MS`, from link.yaml), any other value is the deadline of this call, for the whole call, the stream included, counted from the call; a value above 2097151 ms (TPP_LINK_MAX_DEADLINE_MS) is INVALID_ARGUMENT from the core, with nothing sent and the slot freed. It gives the id of the call in `*call_id` (NULL is allowed), for the unary call too. `PREFIX_cancel_METHOD(svc, call_id, now_ms)` cancels an open call of that method that this side issued: `tpp_link_cancel` runs the `done` function inside it with CANCELLED (the slot is free after), and the device's served call gets its `ended` step with CANCELLED when the CANCEL arrives. NOT_FOUND for an id that is not an open call of this method (already ended, never issued, or the call of another method: the function does not cancel a call it does not own); INVALID_ARGUMENT for a NULL service; NOT_OPEN before `PREFIX_use`. Cancel from inside `done` finds the call over: NOT_FOUND.
+- Ready. A sender that is told WOULD_BLOCK for lack of credit, of the channel's position or of a transmit slot is told when it can try again, once, and never when nothing was blocked. The senders are the `send_` of a served reply stream and the `put_` and `end_` of a caller. A refusal marks the slot of the call as blocked. The core raises TPP_LINK_EV_CAN_SEND once for the refusals since the last one (spec.md 6.7); the event function of the service, which already had it for the kept replies, turns every blocked slot into a due one, and the next `PREFIX_poll` clears the mark and runs the `ready` step of the member once for each: `ready(user, cx, now_ms)` in the steps of a served stream, `ready(user, call_id, now_ms)` that the caller gave to the call function (NULL for none). `ready` is a signal to try again, not a promise: a send in it can answer WOULD_BLOCK again, and then `ready` runs again after the next CAN_SEND. It does not run for a call that is over, for a served stream whose finish or fail is kept (the call has ended for its handler), or after a refusal that the service keeps itself (a reply, finish or fail: the poll offers them after CAN_SEND, as before). A start function that answers WOULD_BLOCK (no slot is free) has no call to mark, and the application asks again at its own turn (12.8, rule 1). `PREFIX_poll` returns non-zero when it ran a `ready` step, so the loop steps the link again. The starter device sends its replay from `start` and from `ready` and has no periodic retry.
+- Fail and reply with a status that makes no sense. `PREFIX_fail_METHOD(cx, status, now_ms)` with status OK (0) sends nothing and returns TPP_LINK_E_INVALID_ARGUMENT: a fail with OK would be a finish, and the function that ends a call with OK is `finish_` (the doc comment of the function says so; plugin/tests/service_e2e.rs runs it, with a fail of 17 and a reply of 17 and of -1). A status outside 0..16 is INVALID_ARGUMENT for `fail_` and for `reply_`, and nothing is sent. What the reply function of a unary call (and of a request stream) does with the statuses that look odd, found in c_service_keep.rs: status 0 with rep NULL answers OK with an empty payload, the message with every field at its default, which is a valid reply and is not refused; a status other than 0 ignores rep, since a REPLY with an error has no payload (the core accepts an optional detail, the service does not send one). Neither case changed.
 
 An item handler, and the on_item of a caller, returns `TPP_LINK_OK` for an item it has taken, or `TPP_LINK_E_BUSY` to have it sent again, as on_message does. The steps and the handlers get the item decoded into a local message of the payload type (zeroed first, as the dispatch of 7.2 does), valid until they return.
 
@@ -1184,6 +1191,17 @@ Where the three kinds of failure reach the application. A local rejection means 
 | The handler cannot take it now | not applicable (a coroutine) | `Status::Busy`: the peer sends it again | `TPP_LINK_E_BUSY` |
 | A set-up that is refused: a second serve of an id, a link or a service of another table, a frozen hub (12.13.3) | `IllegalArgumentException` from `serve` or `use` (a programming error, not a LinkException) | `Status::InvalidArgument` from `Serve`, and in `status()` after `Use` (also `BufferTooSmall` for a handler table that is too small, `BadState` for a closed Connection) | `TPP_LINK_E_INVALID_ARGUMENT` from `attach`, `tpp_link_hub_fill`, `tpp_link_hub_on_event`, `use` or a second `serve_`; `fill` leaves the config untouched (`TPP_LINK_E_ABI_MISMATCH` for a config of another version) |
 | The session is lost | `CallFailed(UNAVAILABLE)`; the flows throw it | done with `Rpc::Unavailable`; a served stream gets `Step::Ended` with Unavailable (12.6) | done with status UNAVAILABLE (14); a served stream gets its `ended` step with 14; the slots are freed |
+
+Abilities of the three layers (2026-12-27). What each language gives a program for the calls of one method, with the member that offers it, read from the sources: C++ runtime-cpp link/include/tpp/link/cpp (ports_unary.hpp, ports_stream.hpp, call.hpp, stream_call.hpp) and Kotlin runtime-kotlin link/src/main/kotlin/dev/tpp/link (ports, Sends.kt, Served.kt, LinkException.kt). MISSING means that the layer has no such ability; the runtimes are not changed by this work, and the smallest change that would fill each missing cell is in the report of the work (and in the list "Not done yet").
+
+| Ability | C (generated service, 12.7) | C++ | Kotlin |
+| --- | --- | --- | --- |
+| A handler knows the time | every callback ends with `uint64_t now_ms` (topic handler, unary handler, each step, `on_item`, `done`, `ready`) | offered without a value: `Reply::ok(rep)`, `StreamReply::send/finish/fail`, `Call::cancel()`, `RequestStreamCall::send(v)/end()` use the time of the latest entry point (`LinkBase::now_`, private); a handler cannot read it, and none needs it | not needed and not offered: the handler is a coroutine, and every send reads the clock of the Link (`clock.nowMs()` in Sends.kt and Submitter.kt) |
+| The caller sets a deadline | `deadline_ms` argument of every call function, 0 is the default of the method | `Call(..., now, std::chrono::milliseconds deadline)` of every Caller port | `timeout: Duration = deadline` of `invoke` of every Caller |
+| The caller cancels | `PREFIX_cancel_METHOD(svc, call_id, now_ms)` | `Call::cancel()` and `cancel(now)` of the handle that the call returns; the destructor cancels too | cancelling the coroutine that calls, or the collector of the flow (`callStream` cancels the call in the core); no member named cancel |
+| The caller learns the call id | `*call_id` of every call function | `Call::id()` | MISSING: `invoke` and the flows show no id |
+| A sender is told when it can send again | the `ready` step (served stream) and the `ready` callback of the call function (caller), run by `PREFIX_poll` once for each blocked sender | MISSING for one sender: `send` answers `WouldBlock` and the program waits for the `Ev::CanSend` of the Link's event handler (for all senders); only the End and Failed steps are run again by the Link itself | by suspension: `send` and the flow collect wait in the queue of the Link (Sends.kt) until there is room; no step and no callback is needed |
+| Failing with OK is refused | `PREFIX_fail_METHOD(cx, 0, now_ms)` sends nothing and returns `TPP_LINK_E_INVALID_ARGUMENT` | MISSING: `StreamReply::fail(Rpc::Ok)` and `Reply::fail(Rpc::Ok)` send a REPLY with status Ok and no payload, as `finish` does | MISSING: a handler that throws `CallFailed(LinkStatus.OK)` gets a REPLY with status OK (Served.kt, `replyTo(request, failure.status, failure.detail)`) |
 
 Two rules about WouldBlock that tests found (2026-12-27). Both are the specification at work (spec.md 6.7 and 7.4), not a defect of a layer, and the programs of 12.11 follow them.
 
@@ -1214,7 +1232,7 @@ Kept replies (a reply that the core refuses with WOULD_BLOCK; 12.8, rule 2):
 
 The core keeps nothing: it answers WOULD_BLOCK. When there is no room left, the C and C++ reply functions return WOULD_BLOCK and the handler keeps the reply itself.
 
-A send that finds no credit, no transmit slot or the channel's position taken is `WouldBlock` in C and C++, and a suspension in Kotlin; the two rules of 12.8 say when a program meets it with calls and with replies.
+A send that finds no credit, no transmit slot or the channel's position taken is `WouldBlock` in C and C++, and a suspension in Kotlin. C also tells the sender when to try again: the `ready` step or callback, run once by `PREFIX_poll` after the CAN_SEND that follows the refusal (12.7, "Time, deadline, cancel, ready and fail"), so no program has to poll for credit; the two rules of 12.8 say when a program meets it with calls and with replies.
 
 Why the C loop steps again after poll. `tpp_link_consume` does not send anything: it queues the GRANT, and only the next `tpp_link_conn_step` hands it to the transport. The time `next_ms` that the last step returned was computed before `tpp_link_hub_poll` ran, and it does not know about the new GRANT. A loop that does step, poll, wait then sleeps until its timer, the peer sends nothing more because it has no credit, and a reply stream stalls until its deadline. So `tpp_link_hub_poll` returns non-zero when any service consumed or retried something, and the documented loop runs the step again while it does (`do { step } while (tpp_link_hub_poll(...) != 0)`, the function `turn` of 12.11) and waits with the `next_ms` of the last step. The poll that finds nothing to do returns 0, so the loop ends after at most one extra step in the common case. C++ has no such loop: its runtime layer consumes inside `receive` (flush_consumes of base_core.hpp) and the same `pump` sends afterwards (12.6).
 
@@ -1862,20 +1880,31 @@ static void on_event(void *user, const tpp_link_event *e) {
     (void)user;
     if (e->code == TPP_LINK_EV_LOST) g_lost++;
 }
-static int32_t on_configure_reporting(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ConfigureReportingRequest *req) {
+static int32_t on_configure_reporting(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ConfigureReportingRequest *req, uint64_t now_ms) {
     acme_thermo_v1_ConfigureReportingResponse rep = { .interval = req->interval };
     (void)user;
-    if (thermo_link_reply_configure_reporting(cx, 0, &rep, tpp_os_now_ms()) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
+    if (thermo_link_reply_configure_reporting(cx, 0, &rep, now_ms) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
     g_interval_ms = millis(&req->interval);
     return TPP_LINK_OK;
 }
-static int32_t on_report_uptime(void *user, const device_link_call_ctx *cx, const acme_device_v1_ReportUptimeRequest *req) {
-    uint64_t now = tpp_os_now_ms();
-    acme_device_v1_ReportUptimeResponse rep = { .uptime = from_ms(now) };
+static int32_t on_report_uptime(void *user, const device_link_call_ctx *cx, const acme_device_v1_ReportUptimeRequest *req, uint64_t now_ms) {
+    acme_device_v1_ReportUptimeResponse rep = { .uptime = from_ms(now_ms) };
     (void)user; (void)req;
-    return device_link_reply_report_uptime(cx, 0, &rep, now) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
+    return device_link_reply_report_uptime(cx, 0, &rep, now_ms) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
 }
-static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ReplayReadingsRequest *req) {
+/* The items as far as the credit goes, then the end of the call. WOULD_BLOCK: the ready step goes on once the host has room; NOT_FOUND: the call ended without us. */
+static void replay_pump(uint64_t now_ms) {
+    int32_t rc = TPP_LINK_OK;
+    while (g_replay.at < g_replay.end) {
+        acme_thermo_v1_ReplayReadingsResponse item = { .reading = g_store[g_replay.at] };
+        rc = thermo_link_send_replay_readings(&g_replay.cx, &item, now_ms);
+        if (rc != TPP_LINK_OK) break;
+        g_replay.at++;
+    }
+    if (rc == TPP_LINK_OK) rc = thermo_link_finish_replay_readings(&g_replay.cx, now_ms);
+    if (rc != TPP_LINK_E_WOULD_BLOCK) g_replay.active = 0;
+}
+static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ReplayReadingsRequest *req, uint64_t now_ms) {
     uint32_t n = (uint32_t)req->count < g_stored ? (uint32_t)req->count : g_stored;
     (void)user;
     if (g_replay.active) return TPP_LINK_E_BUSY;           /* one replay at a time: the host sends the REQUEST again */
@@ -1883,17 +1912,22 @@ static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const
     g_replay.at = g_stored - n;
     g_replay.end = g_stored;
     g_replay.active = 1;
+    replay_pump(now_ms);
     return TPP_LINK_OK;
 }
-static void on_replay_failed(void *user, const thermo_link_call_ctx *cx, int32_t status) {
-    (void)user; (void)cx; (void)status;
+static void on_replay_ready(void *user, const thermo_link_call_ctx *cx, uint64_t now_ms) {   /* once after each send that found no room, when the room is back */
+    (void)user; (void)cx;
+    if (g_replay.active) replay_pump(now_ms);
+}
+static void on_replay_failed(void *user, const thermo_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
+    (void)user; (void)cx; (void)status; (void)now_ms;
     g_replay.active = 0;                                    /* a reply item failed for the host: the application decides */
 }
-static void on_replay_ended(void *user, const thermo_link_call_ctx *cx, int32_t status) {
-    (void)user; (void)cx; (void)status;
+static void on_replay_ended(void *user, const thermo_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
+    (void)user; (void)cx; (void)status; (void)now_ms;
     g_replay.active = 0;                                    /* cancelled, expired or session lost: free the state, or every later request is BUSY */
 }
-static const thermo_link_replay_readings_steps g_replay_steps = { .start = on_replay_start, .failed = on_replay_failed, .ended = on_replay_ended };
+static const thermo_link_replay_readings_steps g_replay_steps = { .start = on_replay_start, .failed = on_replay_failed, .ended = on_replay_ended, .ready = on_replay_ready };
 
 /* One turn of the loop: step, then poll every service, and step again while a poll did something (its GRANTs and retries are sent by a step). 1 when the link ended. */
 static int turn(uint64_t now, uint64_t *next_ms) {
@@ -1925,16 +1959,6 @@ int main(void) {
             if (g_stored < 16) g_store[g_stored++] = pr.reading;
             next_reading = now + (thermo_link_publish_reading(&g_thermometer, &pr, now) == TPP_LINK_OK ? g_interval_ms : 50u);
         }
-        if (g_replay.active) {                              /* credit: a send says WOULD_BLOCK when the host has no room */
-            int32_t rc = TPP_LINK_OK;
-            if (g_replay.at < g_replay.end) {
-                acme_thermo_v1_ReplayReadingsResponse item = { .reading = g_store[g_replay.at] };
-                rc = thermo_link_send_replay_readings(&g_replay.cx, &item, now);
-                if (rc == TPP_LINK_OK) g_replay.at++;
-            }
-            if (rc == TPP_LINK_OK && g_replay.at == g_replay.end) rc = thermo_link_finish_replay_readings(&g_replay.cx, now);
-            if (rc == TPP_LINK_E_NOT_FOUND || (rc == TPP_LINK_OK && g_replay.at == g_replay.end)) g_replay.active = 0;   /* NOT_FOUND: the call ended without us */
-        }
         if (turn(now, &next_ms)) break;                     /* step; the hub polls every service; step again while a poll did something */
         tpp_link_conn_wait(&g_conn, next_ms < next_reading ? next_ms : next_reading);
     }
@@ -1961,25 +1985,28 @@ static void on_event(void *user, const tpp_link_event *e) {   /* the application
     (void)user;
     if (e->code == TPP_LINK_EV_OPEN) printf("open, %d names agreed\n", (int)e->arg);
 }
-static int32_t on_reading(void *user, const acme_thermo_v1_PublishReadingRequest *m) {
-    (void)user;
+static int32_t on_reading(void *user, const acme_thermo_v1_PublishReadingRequest *m, uint64_t now_ms) {
+    (void)user; (void)now_ms;
     printf("%d\n", (int)m->reading.centi_celsius);
     return TPP_LINK_OK;
 }
-static void on_reporting(void *user, int32_t status, const acme_thermo_v1_ConfigureReportingResponse *rep) {
+static void on_reporting(void *user, int32_t status, const acme_thermo_v1_ConfigureReportingResponse *rep, uint64_t now_ms) {
+    (void)now_ms;
     printf("reporting: status %d, %llu ms\n", (int)status, rep != NULL ? (unsigned long long)millis(&rep->interval) : 0ull);   /* rep is NULL unless status is 0 */
     *(int *)user = 1;
 }
-static void on_uptime(void *user, int32_t status, const acme_device_v1_ReportUptimeResponse *rep) {
+static void on_uptime(void *user, int32_t status, const acme_device_v1_ReportUptimeResponse *rep, uint64_t now_ms) {
+    (void)now_ms;
     printf("uptime: status %d, %llu ms\n", (int)status, rep != NULL ? (unsigned long long)millis(&rep->uptime) : 0ull);
     *(int *)user = 1;
 }
-static int32_t on_old(void *user, uint32_t call_id, const acme_thermo_v1_ReplayReadingsResponse *item) {
-    (void)user; (void)call_id;
+static int32_t on_old(void *user, uint32_t call_id, const acme_thermo_v1_ReplayReadingsResponse *item, uint64_t now_ms) {
+    (void)user; (void)call_id; (void)now_ms;
     printf("old %d\n", (int)item->reading.centi_celsius);
     return TPP_LINK_OK;                                     /* taken: the poll of the service consumes it and the credit flows back */
 }
-static void on_replay_done(void *user, int32_t status) {
+static void on_replay_done(void *user, int32_t status, uint64_t now_ms) {
+    (void)now_ms;
     printf("replay ended: status %d\n", (int)status);
     *(int *)user = 1;
 }
@@ -2012,11 +2039,11 @@ int main(void) {
             acme_thermo_v1_ReplayReadingsRequest rr = { .count = 5 };
             acme_device_v1_ReportUptimeRequest ur = { 0 };
             if (!asked_configure)
-                asked_configure = thermo_link_configure_reporting(&g_thermometer, &cr, on_reporting, &configure_done, now) == TPP_LINK_OK;
+                asked_configure = thermo_link_configure_reporting(&g_thermometer, &cr, on_reporting, &configure_done, 0u, NULL, now) == TPP_LINK_OK;
             if (!asked_replay)
-                asked_replay = thermo_link_replay_readings(&g_thermometer, &rr, on_old, on_replay_done, &replay_done, NULL, now) == TPP_LINK_OK;
+                asked_replay = thermo_link_replay_readings(&g_thermometer, &rr, on_old, on_replay_done, &replay_done, 0u, NULL, now) == TPP_LINK_OK;   /* 0u: the default deadline; NULL: no call id wanted (thermo_link_cancel_replay_readings needs it) */
             if (!asked_uptime)
-                asked_uptime = device_link_report_uptime(&g_device, &ur, on_uptime, &uptime_done, now) == TPP_LINK_OK;
+                asked_uptime = device_link_report_uptime(&g_device, &ur, on_uptime, &uptime_done, 0u, NULL, now) == TPP_LINK_OK;
         }
         if (turn(now, &next_ms)) break;                     /* without the second step the GRANT of a consumed item waits for next_ms: the stream stalls */
         tpp_link_conn_wait(&g_conn, next_ms);
@@ -2557,11 +2584,7 @@ What is design only, and what has no test, after the work of 2026-12-27. Everyth
 - The docs target (section 14): no code. `target=docs` is refused as an unknown target, and the case starter_docs of 14.7 does not exist.
 - The nanopb adapter of 13.3 and 13.5 (runtime-cpp/link/adapters/nanopb): not approved to be added, so C and C++ write their codecs by hand. The Kotlin adapter (runtime-kotlin/link/adapters/protobuf) is built; its dependency is protobuf-java 4.36.1, because the Java of protoc 37.0 needs 4.37.0, which is not on this machine.
 - The refusals of 12.4 and 12.13.4 (5) are done for C, C++ and Kotlin, each with a case; no case runs a refusal with role=device or role=host. The C names are checked against the starter's golden service files (plugin/tests/c_clash_names.rs); the C++ and Kotlin names have no such test.
-- Open design points of the generated C API, reported by the author of the starter device as awkward; they are not defects, and none is decided:
-  - A handler receives no time, although `PREFIX_reply_METHOD`, `send` and `finish` need `now_ms`; the handler keeps the time of the last poll itself.
-  - The stream call of the host has no deadline argument (it takes the default of the method) and there is no function to cancel it; the unary call returns no call id, so it cannot be cancelled either.
-  - Nothing wakes the application when stream credit returns: the device polls, and `send` returns WOULD_BLOCK until it has.
-  - `PREFIX_fail_METHOD` treats status 0 (OK) as INVALID_ARGUMENT, because a fail with OK would be a finish.
+- Open point of the C++ and Kotlin layers, found while the C layer got time, deadline, cancel, ready and fail with 0 (12.7, parity table in 12.8): the cells that say MISSING there (no per-sender ready step in C++, `fail(OK)` not refused in C++ and Kotlin, no call id handle in Kotlin) are not built; the runtimes were not to change. The smallest change for each is in 12.8.
   - One observation that is not explained: in the C++ stream tests (plugin/tests/cpp_pump.rs) a hand-written send loop after a cancel stayed at WouldBlock for 5000 ms, while the shared Drive helper of the test did the same at once. The cause was not found; it may be the test and not the generator.
 - Tests that do not exist:
   - Kotlin golden files with role=device and role=host for the two-service cases (two_services_one_package and two_services_two_packages): their _device and _host cases hold C and C++ files only.
