@@ -32,6 +32,7 @@ runtime must pass, and the plugin. The code that runs is in the runtimes.
 | [`docs/vectors.md`](docs/vectors.md), [`vectors/`](vectors) | The test vectors and their format. |
 | [`docs/interop.md`](docs/interop.md) | The test that runs two runtimes against each other. |
 | [`docs/nanopb.md`](docs/nanopb.md) | From a proto to nanopb's messages and Link's codecs: the commands, the files, the builds and the sizes. |
+| [`docs/updates/`](docs/updates/README.md) | Design of a firmware update capability above Link: the service, the device state machine, the platform interfaces, rollout, threats, tests. Design only. |
 | [`plugin/`](plugin) | `protoc-gen-link`, in Rust. |
 
 | Runtime | Transports |
