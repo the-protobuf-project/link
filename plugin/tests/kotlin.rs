@@ -104,7 +104,11 @@ fn kotlin_numbers_are_the_numbers_of_the_c_target() {
                 let h = fs::read_to_string(format!("{stem}.link.h")).unwrap();
                 c.push(from_c(&h, &fs::read_to_string(f).unwrap()));
             } else if name.ends_with(".kt") {
-                k.push(from_kotlin(&fs::read_to_string(f).unwrap()));
+                let text = fs::read_to_string(f).unwrap();
+                // The table unit of api=service has the numbers of the whole link, not of a service: tests/table.rs compares it.
+                if !text.contains("public fun check(link: Link)") {
+                    k.push(from_kotlin(&text));
+                }
             }
         }
         c.sort();

@@ -97,6 +97,11 @@ pub fn constants(ctx: &Ctx) -> Vec<String> {
 
 /// The config function of the table object.
 pub fn config() -> String {
+    config_with(&[])
+}
+
+/// The config function with more settings than the flat object has; each of extra is one more argument of copy.
+pub fn config_with(extra: &[&str]) -> String {
     let docs = "[base] with the settings that depend on this table: channels, largest payload, names and schema digests, codec. The caller sets the rest (packet size, timers, slots).";
     let body = [
         "channels = maxOf(base.channels, CHANNELS_NEEDED)",
@@ -106,7 +111,7 @@ pub fn config() -> String {
         "schemaDigest = SCHEMA_DIGEST",
         "codecs = listOf(1)",
     ];
-    let args: Vec<String> = body.iter().map(|b| format!("            {b},")).collect();
+    let args: Vec<String> = body.iter().chain(extra).map(|b| format!("            {b},")).collect();
     member(
         docs,
         &format!("public fun config(base: LinkConfig = LinkConfig()): LinkConfig =\n        base.copy(\n{}\n        )", args.join("\n")),

@@ -6,7 +6,7 @@ use crate::config::Config;
 use crate::emit::codec_msgs;
 use crate::model::Item;
 use crate::names::{is_kt_keyword, lower_camel, short};
-use crate::opts::Opts;
+use crate::opts::{Api, Opts};
 use std::collections::BTreeMap;
 
 /// The largest payload that LinkConfig.maxMessage accepts.
@@ -41,6 +41,15 @@ pub fn finish(m: &mut Model, cfg: &Config, opts: &Opts) -> Result<(), Vec<String
     }
     let mut errs = vec![];
     let mut files = BTreeMap::<String, String>::new();
+    if opts.api == Api::Service {
+        let t = &m.table;
+        if let Some(k) = t.kotlin_package.split('.').chain([t.kotlin_name.as_str()]).find(|w| is_kt_keyword(w)) {
+            errs.push(format!(
+                "the table unit: kotlin: \"{k}\" is a Kotlin keyword and cannot be part of a package or a name; set table.kotlin_package or table.kotlin_name in link.yaml"
+            ));
+        }
+        files.insert(format!("{}/{}.kt", t.kotlin_package.replace('.', "/"), t.kotlin_name), "the table unit".into());
+    }
     for s in &mut m.services {
         let rule = cfg.service(&s.full_name);
         let default = if s.package.is_empty() { "link".to_string() } else { format!("{}.link", s.package) };

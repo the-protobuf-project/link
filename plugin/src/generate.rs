@@ -1,7 +1,7 @@
 //! The whole run: request in, response out.
 
 use crate::config::{self, Config};
-use crate::emit::{Ctx, c_header, c_source, contract, cpp, kotlin};
+use crate::emit::{Ctx, c_header, c_source, contract, cpp, kotlin, table_c, table_cpp, table_kotlin};
 use crate::facts::{self, Facts};
 use crate::model;
 use crate::opts::{self, LockMode};
@@ -56,9 +56,30 @@ pub fn model(input: &[u8]) -> Result<model::Model, Vec<String>> {
     }
 }
 
+/// The files of the table unit (generator.md 12.13.2), one set for the whole run, in the order of the targets.
+fn table_unit(m: &model::Model, o: &opts::Opts) -> Vec<(String, String)> {
+    let name = &m.table.name;
+    let mut files = vec![];
+    for t in &o.targets {
+        match t.as_str() {
+            "c" => {
+                files.push((format!("{name}.table.h"), table_c::header(m)));
+                files.push((format!("{name}.table.c"), table_c::source(m, name)));
+            }
+            "cpp" => files.push((format!("{name}.table.hpp"), table_cpp::header(m, o.role))),
+            "kotlin" => files.push((m.table_kotlin_path(), table_kotlin::file(m))),
+            _ => {}
+        }
+    }
+    files
+}
+
 fn run(req: &request::Request) -> Result<Done, Vec<String>> {
     let (o, m) = build_model(req)?;
     let mut files = vec![];
+    if o.api == opts::Api::Service {
+        files.extend(table_unit(&m, &o));
+    }
     let single = m.services.len() == 1;
     for (n, s) in m.services.iter().enumerate() {
         let stem = s.file_stem.clone();

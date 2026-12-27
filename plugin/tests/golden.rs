@@ -106,5 +106,7 @@ cases!(stream_shapes, stream_errors);
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter);
 cases!(two_services_one_package, two_services_two_packages);
+cases!(starter_device, starter_host, two_services_one_package_device, two_services_one_package_host);
+cases!(two_services_two_packages_device, two_services_two_packages_host);
 cases!(subset_run, subset_run_check, imported_only, removed_service_ok, removed_service_live);
 cases!(clash_names, clash_macro, clash_cpp);

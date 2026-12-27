@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The cases that hold a copy of examples/starter.
-const COPIES: &[&str] = &["starter"];
+const COPIES: &[&str] = &["starter", "starter_device", "starter_host"];
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {

@@ -211,5 +211,6 @@
       "name": "thermometer",
       "package": "acme.b.v1"
     }
-  ]
+  ],
+  "stream_window_needed": 1
 }

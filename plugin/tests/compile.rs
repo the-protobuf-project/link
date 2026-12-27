@@ -110,7 +110,9 @@ fn every_golden_file_compiles_with_strict_flags() {
             for (cc, lang, object) in runs(ext) {
                 let mut a: Vec<String> = s(&lang);
                 a.extend(s(&WARN));
-                for d in [root.as_path(), inc.as_path(), &snap.join("src")] {
+                // The stand-in of tpp/link_hub.h comes last: a runtime that has the header wins.
+                let standin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/standin");
+                for d in [root.as_path(), inc.as_path(), &snap.join("src"), standin.as_path()] {
                     a.extend(["-I".to_string(), d.display().to_string()]);
                 }
                 let out = work.join("out.o").display().to_string();

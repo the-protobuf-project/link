@@ -76,9 +76,14 @@ pub fn contract(ctx: &Ctx) -> String {
         format!("    {{\n      \"c_prefix\": {},\n      \"cpp_namespace\": {},\n      \"doc\": {},\n      \"file\": {},\n      \"full_name\": {},\n      \"items\": [\n{}\n      ],\n      \"name\": {},\n      \"package\": {}\n    }}",
             q(&s.c_prefix), q(&s.cpp_namespace), q(&s.doc), q(&s.file), q(&s.full_name), items.join(",\n"), q(&s.name), q(&s.package))
     }).collect();
+    let window = if ctx.opts.api == crate::opts::Api::Service {
+        format!(",\n  \"stream_window_needed\": {}", m.table.stream_window_needed)
+    } else {
+        String::new()
+    };
     let list = |v: Vec<String>, pad: &str| if v.is_empty() { "[]".to_string() } else { format!("[\n{}\n{pad}]", v.join(",\n")) };
     format!(
-        "{{\n  \"channels_needed\": {},\n  \"digests\": {},\n  \"entries\": {},\n  \"facts\": {},\n  \"max_message\": {},\n  \"schema_digest\": {{\"hex\": {}, \"u32\": {}}},\n  \"services\": {}\n}}\n",
+        "{{\n  \"channels_needed\": {},\n  \"digests\": {},\n  \"entries\": {},\n  \"facts\": {},\n  \"max_message\": {},\n  \"schema_digest\": {{\"hex\": {}, \"u32\": {}}},\n  \"services\": {}{}\n}}\n",
         m.channels_needed,
         list(digests, "  "),
         list(entries, "  "),
@@ -86,6 +91,7 @@ pub fn contract(ctx: &Ctx) -> String {
         m.max_message,
         q(&hex(m.schema)),
         as_u32(m.schema),
-        list(svcs, "  ")
+        list(svcs, "  "),
+        window
     )
 }

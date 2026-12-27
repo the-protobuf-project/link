@@ -5,7 +5,7 @@ use super::{Item, Service};
 use crate::config::Config;
 use crate::lock::Entry;
 use crate::names::short;
-use crate::opts::Opts;
+use crate::opts::{Api, Opts};
 use crate::request::Request;
 use std::collections::BTreeMap;
 
@@ -35,11 +35,33 @@ fn cpp_constants(items: &[&Item]) -> Vec<String> {
     v
 }
 
+/// The errors of a service whose C prefix is the C prefix of the table unit (the table unit has the same check against every
+/// service, generator.md 12.13.4): under api=service with the target c. The Kotlin file of the table unit is checked in model/kotlin.rs.
+fn table_clashes(svcs: &[Service], cfg: &Config, opts: &Opts) -> Vec<String> {
+    if opts.api != Api::Service || !on(opts, &["c"]) {
+        return vec![];
+    }
+    let name = cfg.table.name.clone().unwrap_or_else(|| "link".into());
+    let prefix = cfg.table.c_prefix.clone().unwrap_or(format!("{name}_table"));
+    let fix = "set services[].c_prefix for the service, or table.c_prefix, in link.yaml";
+    let mut errs = vec![];
+    for s in svcs {
+        let who = format!("{} and the table unit", s.full_name);
+        if s.c_prefix == prefix {
+            errs.push(format!("{who}: both have the C prefix {prefix}; {fix}"));
+        } else if s.c_prefix.to_uppercase() == prefix.to_uppercase() {
+            let (ps, mac) = (&s.c_prefix, prefix.to_uppercase());
+            errs.push(format!("{who}: the C prefixes {ps} and {prefix} give the same macro prefix {mac}; {fix}"));
+        }
+    }
+    errs
+}
+
 /// The errors of two services whose output would clash, for each pair in the order of the model; items holds the live items of
 /// each service, in the same order. A check runs only when a target that writes the clashing output is on; the Kotlin files are
 /// checked in model/kotlin.rs.
-pub fn clashes(svcs: &[Service], items: &[Vec<&Item>], opts: &Opts) -> Vec<String> {
-    let mut errs = vec![];
+pub fn clashes(svcs: &[Service], items: &[Vec<&Item>], cfg: &Config, opts: &Opts) -> Vec<String> {
+    let mut errs = table_clashes(svcs, cfg, opts);
     for (n, b) in svcs.iter().enumerate() {
         for (m, a) in svcs[..n].iter().enumerate() {
             let who = format!("{} and {}", a.full_name, b.full_name);

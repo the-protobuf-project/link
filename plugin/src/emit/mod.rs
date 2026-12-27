@@ -6,6 +6,9 @@ pub mod contract;
 pub mod cpp;
 pub mod kotlin;
 pub mod kotlin_table;
+pub mod table_c;
+pub mod table_cpp;
+pub mod table_kotlin;
 
 use crate::model::{Item, MessageRef, Service};
 use crate::opts::{Opts, Role};
