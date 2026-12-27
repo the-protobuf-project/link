@@ -1884,8 +1884,8 @@ need the kernel or the Zephyr tree, the toolchain and qemu-system-arm named in t
 
 Licences. BTstack and the radio driver of the Pico SDK are never part of this runtime's source, no line of either is copied
 here, and their targets (tpp_link_btstack, tpp_link_udp) are optional and off the default, so that nothing else of Link depends
-on them; their licence terms limit where and how they may be used (the radio driver's to the boards that its licence names),
-so read both before you ship.
+on them; their licence terms limit where and how they may be used (the radio driver's to Raspberry Pi chips, as its LICENSE.RP says;
+the files and what each says are in link/platforms/README.md, "Licences"), so read both before you ship.
 
 Departures from the design that this section was before the code, and why:
 - tpp_uart is 32 bytes, not 64, because the driver's state with one of them must fit the 64-byte slot of a conn.
@@ -1923,7 +1923,7 @@ Departures from the design that this section was before the code, and why:
   Memory and factories need the binding's size and its transport half, os_error needs the stack's code, and the port
   needs the unit it offers.
 - On the nRF52840 DK "encrypted" answers UNSUPPORTED, because pairing needs SMP, which needs PSA crypto that this build lacks.
-- A platforms README, "How to add a board", is not written; a new board starts from the nearest board folder.
+- The platforms README of runtime-cpp, "Add a board" (link/platforms/README.md), is a draft: it says which parts a fourth board needs and what was verified (nothing on hardware); a new board still starts from the nearest board folder.
 
 Deliberately absent: a lock in the contract; a vtable (a port is chosen at link time, so none is half-installed); a thread
 or task made by Link (a stack makes its own); an allocation by Link; QNX (not built, not listed).
