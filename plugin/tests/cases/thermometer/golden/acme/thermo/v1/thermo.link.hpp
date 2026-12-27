@@ -7,20 +7,30 @@
 #include <tpp/link.hpp>
 #include "acme/thermo/v1/thermo.pb.h"
 namespace acme::thermo::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 3;
+/// The digest d(3) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x14bbbe7fu;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0xbca9afe5u;
+/// The digests d(0)..d(3) of the first 0 to 3 names of the table.
 inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x09e263a3u, 0x38efee64u, 0x14bbbe7fu};
-inline constexpr std::array<std::uint32_t, 1> kRetired{34};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 1> kRetired{34};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
+/// The largest encoded acme.thermo.v1.Reading, in bytes.
 inline constexpr std::size_t kReadingMaxSize = 10;
+/// The largest encoded acme.thermo.v1.SetIntervalRequest, in bytes.
 inline constexpr std::size_t kSetIntervalRequestMaxSize = 4;
+/// The largest encoded acme.thermo.v1.SetIntervalResponse, in bytes.
 inline constexpr std::size_t kSetIntervalResponseMaxSize = 4;
 
-// Topic Reading: device to host, channel 1, best effort.
+/// Topic Reading: device to host, channel 1, best effort.
 inline constexpr tpp::link::Topic<::acme::thermo::v1::Reading> kReading{.id = 32, .channel = 1};
 
-// Call SetInterval: host to device, channel 2, acknowledged.
+/// Call SetInterval: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> kSetInterval{.id = 33, .channel = 2};
+/// The deadline of SetInterval, the whole call.
 inline constexpr std::chrono::milliseconds kSetIntervalDeadline{2000};
 }  // namespace acme::thermo::v1::link

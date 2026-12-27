@@ -4,19 +4,30 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/thermo/v1/thermo.pb.h"
-#define THERMO_LINK_N 3u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define THERMO_LINK_N 3u
+/** The id of Reading. */
 #define THERMO_LINK_ID_READING 32u
+/** The id of SetInterval. */
 #define THERMO_LINK_ID_SET_INTERVAL 33u
+/** The number of channels this table needs. */
 #define THERMO_LINK_CHANNELS_NEEDED 3u
+/** The largest encoded acme.thermo.v1.Reading, in bytes. */
 #define THERMO_LINK_READING_MAX_SIZE 10u
+/** The largest encoded acme.thermo.v1.SetIntervalRequest, in bytes. */
 #define THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE 4u
+/** The largest encoded acme.thermo.v1.SetIntervalResponse, in bytes. */
 #define THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE 4u
+/** The deadline of SetInterval, the whole call, in milliseconds. */
 #define THERMO_LINK_SET_INTERVAL_DEFAULT_DEADLINE_MS 2000u
-#define THERMO_LINK_NAMES_DIGEST 0x14bbbe7fu   /* d(3) */
+/** The digest d(3) of all names of the table. */
+#define THERMO_LINK_NAMES_DIGEST 0x14bbbe7fu
+/** The digest of the schema of the payload messages. */
 #define THERMO_LINK_SCHEMA_DIGEST 0xbca9afe5u
-extern const uint32_t thermo_link_prefix_digests[THERMO_LINK_N + 1u];  /* d(0)..d(3) */
+/** The digests d(0)..d(3) of the first 0 to 3 names of the table. */
+extern const uint32_t thermo_link_prefix_digests[THERMO_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void thermo_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = THERMO_LINK_N;
     cfg->names_digest = THERMO_LINK_NAMES_DIGEST;
@@ -24,22 +35,27 @@ static inline void thermo_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = THERMO_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct thermo_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec reading; /* acme.thermo.v1.Reading */
-    tpp_link_codec set_interval_request; /* acme.thermo.v1.SetIntervalRequest */
-    tpp_link_codec set_interval_response; /* acme.thermo.v1.SetIntervalResponse */
+    tpp_link_codec reading; /**< acme.thermo.v1.Reading */
+    tpp_link_codec set_interval_request; /**< acme.thermo.v1.SetIntervalRequest */
+    tpp_link_codec set_interval_response; /**< acme.thermo.v1.SetIntervalResponse */
 } thermo_link_codecs;
+/** The initialiser of the codec of acme.thermo.v1.Reading. */
 #define THERMO_LINK_READING_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = THERMO_LINK_READING_MAX_SIZE }
+/** The initialiser of the codec of acme.thermo.v1.SetIntervalRequest. */
 #define THERMO_LINK_SET_INTERVAL_REQUEST_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE }
+/** The initialiser of the codec of acme.thermo.v1.SetIntervalResponse. */
 #define THERMO_LINK_SET_INTERVAL_RESPONSE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE }
 
-/* Topic Reading: device to host, channel 1, best effort. */
-/* Publishes a temperature reading. */
+/**
+ * Topic Reading: device to host, channel 1, best effort.
+ * Publishes a temperature reading.
+ */
 static inline int32_t thermo_link_publish_reading(
         tpp_link *l, const thermo_link_codecs *c, const acme_thermo_v1_Reading *m, uint64_t now_ms) {
     uint8_t scratch[THERMO_LINK_READING_MAX_SIZE];
@@ -47,9 +63,11 @@ static inline int32_t thermo_link_publish_reading(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Call SetInterval: host to device, channel 2, acknowledged. */
-/* Sets the reporting interval. */
-/* The result payload is decoded by the caller with c->set_interval_response.decode. */
+/**
+ * Call SetInterval: host to device, channel 2, acknowledged.
+ * Sets the reporting interval.
+ * The result payload is decoded by the caller with c->set_interval_response.decode.
+ */
 static inline int32_t thermo_link_call_set_interval(
         tpp_link *l, const thermo_link_codecs *c, const acme_thermo_v1_SetIntervalRequest *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -59,14 +77,14 @@ static inline int32_t thermo_link_call_set_interval(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct thermo_link_call_ctx {
     tpp_link *link;
     const thermo_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } thermo_link_call_ctx;
 
-/* Answer SetInterval through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer SetInterval through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t thermo_link_reply_set_interval(
         const thermo_link_call_ctx *cx, int32_t status, const acme_thermo_v1_SetIntervalResponse *rep, uint64_t now_ms) {
     uint8_t scratch[THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE];
@@ -74,16 +92,17 @@ static inline int32_t thermo_link_reply_set_interval(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct thermo_link_handlers {
     uint32_t struct_size;
     const thermo_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*reading)(void *user, const acme_thermo_v1_Reading *m);
     int32_t (*set_interval)(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_SetIntervalRequest *req);
 } thermo_link_handlers;
 
-/* Set cfg->user to a thermo_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a thermo_link_handlers and cfg->on_message to this function. */
 int32_t thermo_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a thermo_link_handlers. */
 int32_t thermo_link_on_request(void *user, const tpp_link_request *r);
 #endif

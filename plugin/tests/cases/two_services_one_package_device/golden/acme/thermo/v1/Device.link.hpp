@@ -7,16 +7,25 @@
 #include <tpp/link.hpp>
 #include "acme/thermo/v1/device.pb.h"
 namespace acme::thermo::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 4;
+/// The digest d(4) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0xc57c532cu;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0xbf42331bu;
+/// The digests d(0)..d(4) of the first 0 to 4 names of the table.
 inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x5b758f8fu, 0x02ef73f0u, 0xc1c3928eu, 0xc57c532cu};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 5;
+/// The largest encoded acme.thermo.v1.ReportUptimeRequest, in bytes.
 inline constexpr std::size_t kReportUptimeRequestMaxSize = 0;
+/// The largest encoded acme.thermo.v1.ReportUptimeResponse, in bytes.
 inline constexpr std::size_t kReportUptimeResponseMaxSize = 24;
 
-// Call ReportUptime: host to device, channel 4, acknowledged.
+/// Call ReportUptime: host to device, channel 4, acknowledged.
 inline constexpr tpp::link::Method<::acme::thermo::v1::ReportUptimeRequest, ::acme::thermo::v1::ReportUptimeResponse> kReportUptime{.id = 32, .channel = 4};
+/// The deadline of ReportUptime, the whole call.
 inline constexpr std::chrono::milliseconds kReportUptimeDeadline{5000};
 }  // namespace acme::thermo::v1::link

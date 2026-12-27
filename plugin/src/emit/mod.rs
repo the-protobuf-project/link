@@ -1,6 +1,7 @@
 //! The emitters, one per target: c, cpp, contract and kotlin. They only spell names; the Model decided everything else.
 
 pub mod c_header;
+pub mod c_header_calls;
 pub mod c_service;
 pub mod c_service_calls;
 pub mod c_service_event;

@@ -5,20 +5,32 @@
 #include <tpp/link_typed.h>
 #include "bounds/v1/bounds.pb.h"
 #include "google/protobuf/empty.pb.h"
-#define SIZES_LINK_N 3u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define SIZES_LINK_N 3u
+/** The id of Push. */
 #define SIZES_LINK_ID_PUSH 34u
+/** The id of Ask. */
 #define SIZES_LINK_ID_ASK 32u
+/** The id of Fetch. */
 #define SIZES_LINK_ID_FETCH 33u
+/** The number of channels this table needs. */
 #define SIZES_LINK_CHANNELS_NEEDED 4u
+/** The largest encoded bounds.v1.Packet, in bytes. */
 #define SIZES_LINK_PACKET_MAX_SIZE 286u
+/** The largest encoded google.protobuf.Empty, in bytes. */
 #define SIZES_LINK_EMPTY_MAX_SIZE 0u
+/** The deadline of Ask, the whole call, in milliseconds. */
 #define SIZES_LINK_ASK_DEFAULT_DEADLINE_MS 5000u
+/** The deadline of Fetch, the whole call, in milliseconds. */
 #define SIZES_LINK_FETCH_DEFAULT_DEADLINE_MS 5000u
-#define SIZES_LINK_NAMES_DIGEST 0x330ca283u   /* d(3) */
+/** The digest d(3) of all names of the table. */
+#define SIZES_LINK_NAMES_DIGEST 0x330ca283u
+/** The digest of the schema of the payload messages. */
 #define SIZES_LINK_SCHEMA_DIGEST 0x5f2271c5u
-extern const uint32_t sizes_link_prefix_digests[SIZES_LINK_N + 1u];  /* d(0)..d(3) */
+/** The digests d(0)..d(3) of the first 0 to 3 names of the table. */
+extern const uint32_t sizes_link_prefix_digests[SIZES_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void sizes_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = SIZES_LINK_N;
     cfg->names_digest = SIZES_LINK_NAMES_DIGEST;
@@ -26,18 +38,22 @@ static inline void sizes_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = SIZES_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct sizes_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec packet; /* bounds.v1.Packet */
-    tpp_link_codec empty; /* google.protobuf.Empty */
+    tpp_link_codec packet; /**< bounds.v1.Packet */
+    tpp_link_codec empty; /**< google.protobuf.Empty */
 } sizes_link_codecs;
+/** The initialiser of the codec of bounds.v1.Packet. */
 #define SIZES_LINK_PACKET_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = SIZES_LINK_PACKET_MAX_SIZE }
+/** The initialiser of the codec of google.protobuf.Empty. */
 #define SIZES_LINK_EMPTY_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = SIZES_LINK_EMPTY_MAX_SIZE }
 
-/* Topic Push: device to host, channel 3, acknowledged. */
+/**
+ * Topic Push: device to host, channel 3, acknowledged.
+ */
 static inline int32_t sizes_link_publish_push(
         tpp_link *l, const sizes_link_codecs *c, const bounds_v1_Packet *m, uint64_t now_ms) {
     uint8_t scratch[SIZES_LINK_PACKET_MAX_SIZE];
@@ -45,14 +61,14 @@ static inline int32_t sizes_link_publish_push(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct sizes_link_call_ctx {
     tpp_link *link;
     const sizes_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } sizes_link_call_ctx;
 
-/* Answer Ask through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Ask through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t sizes_link_reply_ask(
         const sizes_link_call_ctx *cx, int32_t status, const bounds_v1_Packet *rep, uint64_t now_ms) {
     uint8_t scratch[SIZES_LINK_PACKET_MAX_SIZE];
@@ -60,7 +76,7 @@ static inline int32_t sizes_link_reply_ask(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Answer Fetch through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Fetch through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t sizes_link_reply_fetch(
         const sizes_link_call_ctx *cx, int32_t status, const bounds_v1_Packet *rep, uint64_t now_ms) {
     uint8_t scratch[SIZES_LINK_PACKET_MAX_SIZE];
@@ -68,16 +84,17 @@ static inline int32_t sizes_link_reply_fetch(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct sizes_link_handlers {
     uint32_t struct_size;
     const sizes_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*ask)(void *user, const sizes_link_call_ctx *cx, const bounds_v1_Packet *req);
     int32_t (*fetch)(void *user, const sizes_link_call_ctx *cx, const google_protobuf_Empty *req);
 } sizes_link_handlers;
 
-/* Set cfg->user to a sizes_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a sizes_link_handlers and cfg->on_message to this function. */
 int32_t sizes_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a sizes_link_handlers. */
 int32_t sizes_link_on_request(void *user, const tpp_link_request *r);
 #endif

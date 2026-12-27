@@ -3,22 +3,36 @@
 #define ACME_RECORDER_V1_RECORDER_LINK_H
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
-#define RECORDER_LINK_N 3u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define RECORDER_LINK_N 3u
+/** The id of UploadReadings. */
 #define RECORDER_LINK_ID_UPLOAD_READINGS 34u
+/** The id of ReplayReadings. */
 #define RECORDER_LINK_ID_REPLAY_READINGS 33u
+/** The id of ExchangeReadings. */
 #define RECORDER_LINK_ID_EXCHANGE_READINGS 32u
+/** The number of channels this table needs. */
 #define RECORDER_LINK_CHANNELS_NEEDED 4u
+/** The largest encoded acme.recorder.v1.UploadReadingsRequest, in bytes. */
 #define RECORDER_LINK_UPLOAD_READINGS_REQUEST_MAX_SIZE 30u
+/** The largest encoded acme.recorder.v1.UploadReadingsResponse, in bytes. */
 #define RECORDER_LINK_UPLOAD_READINGS_RESPONSE_MAX_SIZE 3u
+/** The largest encoded acme.recorder.v1.ReplayReadingsRequest, in bytes. */
 #define RECORDER_LINK_REPLAY_READINGS_REQUEST_MAX_SIZE 2u
+/** The largest encoded acme.recorder.v1.ReplayReadingsResponse, in bytes. */
 #define RECORDER_LINK_REPLAY_READINGS_RESPONSE_MAX_SIZE 30u
+/** The largest encoded acme.recorder.v1.ExchangeReadingsRequest, in bytes. */
 #define RECORDER_LINK_EXCHANGE_READINGS_REQUEST_MAX_SIZE 30u
+/** The largest encoded acme.recorder.v1.ExchangeReadingsResponse, in bytes. */
 #define RECORDER_LINK_EXCHANGE_READINGS_RESPONSE_MAX_SIZE 30u
-#define RECORDER_LINK_NAMES_DIGEST 0x917dd5dbu   /* d(3) */
+/** The digest d(3) of all names of the table. */
+#define RECORDER_LINK_NAMES_DIGEST 0x917dd5dbu
+/** The digest of the schema of the payload messages. */
 #define RECORDER_LINK_SCHEMA_DIGEST 0xfab6d5b8u
-extern const uint32_t recorder_link_prefix_digests[RECORDER_LINK_N + 1u];  /* d(0)..d(3) */
+/** The digests d(0)..d(3) of the first 0 to 3 names of the table. */
+extern const uint32_t recorder_link_prefix_digests[RECORDER_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void recorder_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = RECORDER_LINK_N;
     cfg->names_digest = RECORDER_LINK_NAMES_DIGEST;
@@ -26,19 +40,20 @@ static inline void recorder_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = RECORDER_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct recorder_link_codecs {
     uint32_t struct_size;
 } recorder_link_codecs;
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct recorder_link_handlers {
     uint32_t struct_size;
     const recorder_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
 } recorder_link_handlers;
 
-/* Set cfg->user to a recorder_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a recorder_link_handlers and cfg->on_message to this function. */
 int32_t recorder_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a recorder_link_handlers. */
 int32_t recorder_link_on_request(void *user, const tpp_link_request *r);
 #endif

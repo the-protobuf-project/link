@@ -7,26 +7,36 @@
 #include <tpp/link.hpp>
 #include "acme/stream/v1/stream.pb.h"
 namespace acme::stream::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 4;
+/// The digest d(4) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0xe1e9b7d8u;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x1c1bc160u;
+/// The digests d(0)..d(4) of the first 0 to 4 names of the table.
 inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x72a530f4u, 0xa8eeb518u, 0x6cf34be8u, 0xe1e9b7d8u};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 6;
+/// The largest encoded acme.stream.v1.Item, in bytes.
 inline constexpr std::size_t kItemMaxSize = 6;
+/// The largest encoded acme.stream.v1.Done, in bytes.
 inline constexpr std::size_t kDoneMaxSize = 6;
+/// The largest encoded acme.stream.v1.PullRequest, in bytes.
 inline constexpr std::size_t kPullRequestMaxSize = 6;
 
-// Call Ping: host to device, channel 2, acknowledged.
+/// Call Ping: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::stream::v1::Item, ::acme::stream::v1::Done> kPing{.id = 33, .channel = 2};
+/// The deadline of Ping, the whole call.
 inline constexpr std::chrono::milliseconds kPingDeadline{5000};
 
-// Stream Push (client_stream): only the id; the flat layer has no stream descriptor.
+/// Stream Push (client_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kPushId = 35;
 
-// Stream Pull (server_stream): only the id; the flat layer has no stream descriptor.
+/// Stream Pull (server_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kPullId = 34;
 
-// Stream Chat (bidi_stream): only the id; the flat layer has no stream descriptor.
+/// Stream Chat (bidi_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kChatId = 32;
 }  // namespace acme::stream::v1::link

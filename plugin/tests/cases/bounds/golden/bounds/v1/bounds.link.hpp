@@ -8,22 +8,31 @@
 #include "bounds/v1/bounds.pb.h"
 #include "google/protobuf/empty.pb.h"
 namespace bounds::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 3;
+/// The digest d(3) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x330ca283u;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x5f2271c5u;
+/// The digests d(0)..d(3) of the first 0 to 3 names of the table.
 inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x5d97b4e9u, 0xe46ba6a2u, 0x330ca283u};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 4;
+/// The largest encoded bounds.v1.Packet, in bytes.
 inline constexpr std::size_t kPacketMaxSize = 286;
 
-// Topic Push: device to host, channel 3, acknowledged.
+/// Topic Push: device to host, channel 3, acknowledged.
 inline constexpr tpp::link::Topic<::bounds::v1::Packet> kPush{.id = 34, .channel = 3, .acknowledged = true};
 
-// Call Ask: host to device, channel 2, acknowledged.
+/// Call Ask: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::bounds::v1::Packet, ::bounds::v1::Packet> kAsk{.id = 32, .channel = 2};
+/// The deadline of Ask, the whole call.
 inline constexpr std::chrono::milliseconds kAskDeadline{5000};
 
-// Call Fetch: host to device, channel 2, acknowledged.
+/// Call Fetch: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::google::protobuf::Empty, ::bounds::v1::Packet> kFetch{.id = 33, .channel = 2};
+/// The deadline of Fetch, the whole call.
 inline constexpr std::chrono::milliseconds kFetchDeadline{5000};
 }  // namespace bounds::v1::link

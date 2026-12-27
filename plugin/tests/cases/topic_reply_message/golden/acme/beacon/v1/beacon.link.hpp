@@ -7,14 +7,21 @@
 #include <tpp/link.hpp>
 #include "acme/beacon/v1/beacon.pb.h"
 namespace acme::beacon::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 1;
+/// The digest d(1) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x7984346eu;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x96618388u;
+/// The digests d(0)..d(1) of the first 0 to 1 names of the table.
 inline constexpr std::array<std::uint32_t, 2> kPrefixDigests{0x00000000u, 0x7984346eu};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 2;
+/// The largest encoded acme.beacon.v1.Pulse, in bytes.
 inline constexpr std::size_t kPulseMaxSize = 6;
 
-// Topic Blink: device to host, channel 1, best effort.
+/// Topic Blink: device to host, channel 1, best effort.
 inline constexpr tpp::link::Topic<::acme::beacon::v1::Pulse> kBlink{.id = 32, .channel = 1};
 }  // namespace acme::beacon::v1::link

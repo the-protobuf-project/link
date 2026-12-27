@@ -4,17 +4,26 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/thermo/v1/device.pb.h"
-#define DEVICE_LINK_N 4u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define DEVICE_LINK_N 4u
+/** The id of ReportUptime. */
 #define DEVICE_LINK_ID_REPORT_UPTIME 32u
+/** The number of channels this table needs. */
 #define DEVICE_LINK_CHANNELS_NEEDED 5u
+/** The largest encoded acme.thermo.v1.ReportUptimeRequest, in bytes. */
 #define DEVICE_LINK_REPORT_UPTIME_REQUEST_MAX_SIZE 0u
+/** The largest encoded acme.thermo.v1.ReportUptimeResponse, in bytes. */
 #define DEVICE_LINK_REPORT_UPTIME_RESPONSE_MAX_SIZE 24u
+/** The deadline of ReportUptime, the whole call, in milliseconds. */
 #define DEVICE_LINK_REPORT_UPTIME_DEFAULT_DEADLINE_MS 5000u
-#define DEVICE_LINK_NAMES_DIGEST 0xc57c532cu   /* d(4) */
+/** The digest d(4) of all names of the table. */
+#define DEVICE_LINK_NAMES_DIGEST 0xc57c532cu
+/** The digest of the schema of the payload messages. */
 #define DEVICE_LINK_SCHEMA_DIGEST 0xbf42331bu
-extern const uint32_t device_link_prefix_digests[DEVICE_LINK_N + 1u];  /* d(0)..d(4) */
+/** The digests d(0)..d(4) of the first 0 to 4 names of the table. */
+extern const uint32_t device_link_prefix_digests[DEVICE_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void device_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = DEVICE_LINK_N;
     cfg->names_digest = DEVICE_LINK_NAMES_DIGEST;
@@ -22,25 +31,27 @@ static inline void device_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = DEVICE_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct device_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec report_uptime_request; /* acme.thermo.v1.ReportUptimeRequest */
-    tpp_link_codec report_uptime_response; /* acme.thermo.v1.ReportUptimeResponse */
+    tpp_link_codec report_uptime_request; /**< acme.thermo.v1.ReportUptimeRequest */
+    tpp_link_codec report_uptime_response; /**< acme.thermo.v1.ReportUptimeResponse */
 } device_link_codecs;
+/** The initialiser of the codec of acme.thermo.v1.ReportUptimeRequest. */
 #define DEVICE_LINK_REPORT_UPTIME_REQUEST_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = DEVICE_LINK_REPORT_UPTIME_REQUEST_MAX_SIZE }
+/** The initialiser of the codec of acme.thermo.v1.ReportUptimeResponse. */
 #define DEVICE_LINK_REPORT_UPTIME_RESPONSE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = DEVICE_LINK_REPORT_UPTIME_RESPONSE_MAX_SIZE }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct device_link_call_ctx {
     tpp_link *link;
     const device_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } device_link_call_ctx;
 
-/* Answer ReportUptime through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer ReportUptime through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t device_link_reply_report_uptime(
         const device_link_call_ctx *cx, int32_t status, const acme_thermo_v1_ReportUptimeResponse *rep, uint64_t now_ms) {
     uint8_t scratch[DEVICE_LINK_REPORT_UPTIME_RESPONSE_MAX_SIZE];
@@ -48,15 +59,16 @@ static inline int32_t device_link_reply_report_uptime(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct device_link_handlers {
     uint32_t struct_size;
     const device_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*report_uptime)(void *user, const device_link_call_ctx *cx, const acme_thermo_v1_ReportUptimeRequest *req);
 } device_link_handlers;
 
-/* Set cfg->user to a device_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a device_link_handlers and cfg->on_message to this function. */
 int32_t device_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a device_link_handlers. */
 int32_t device_link_on_request(void *user, const tpp_link_request *r);
 #endif

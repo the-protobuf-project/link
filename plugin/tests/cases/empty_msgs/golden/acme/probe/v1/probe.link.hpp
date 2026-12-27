@@ -8,30 +8,41 @@
 #include "acme/probe/v1/probe.pb.h"
 #include "google/protobuf/empty.pb.h"
 namespace acme::probe::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 5;
+/// The digest d(5) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x8e209bcau;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0xcf57e27cu;
+/// The digests d(0)..d(5) of the first 0 to 5 names of the table.
 inline constexpr std::array<std::uint32_t, 6> kPrefixDigests{0x00000000u, 0x33904d1au, 0xd86e989fu, 0x6579d7c6u, 0x1afd3294u, 0x8e209bcau};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
+/// The largest encoded acme.probe.v1.Value, in bytes.
 inline constexpr std::size_t kValueMaxSize = 6;
+/// The largest encoded acme.probe.v1.Nothing, in bytes.
 inline constexpr std::size_t kNothingMaxSize = 0;
 
-// Topic Tick: device to host, channel 1, best effort.
+/// Topic Tick: device to host, channel 1, best effort.
 inline constexpr tpp::link::Topic<::google::protobuf::Empty> kTick{.id = 36, .channel = 1};
 
-// Topic Sample: device to host, channel 1, best effort.
+/// Topic Sample: device to host, channel 1, best effort.
 inline constexpr tpp::link::Topic<::acme::probe::v1::Value> kSample{.id = 35, .channel = 1};
 
-// Call Info: host to device, channel 2, acknowledged.
+/// Call Info: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::google::protobuf::Empty, ::acme::probe::v1::Value> kInfo{.id = 33, .channel = 2};
+/// The deadline of Info, the whole call.
 inline constexpr std::chrono::milliseconds kInfoDeadline{5000};
 
-// Call Clear: host to device, channel 2, acknowledged.
+/// Call Clear: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::probe::v1::Value, ::google::protobuf::Empty> kClear{.id = 32, .channel = 2};
+/// The deadline of Clear, the whole call.
 inline constexpr std::chrono::milliseconds kClearDeadline{5000};
 
-// Call Nop: host to device, channel 2, acknowledged.
+/// Call Nop: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::probe::v1::Nothing, ::acme::probe::v1::Nothing> kNop{.id = 34, .channel = 2};
+/// The deadline of Nop, the whole call.
 inline constexpr std::chrono::milliseconds kNopDeadline{5000};
 }  // namespace acme::probe::v1::link

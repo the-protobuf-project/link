@@ -7,16 +7,25 @@
 #include <tpp/link.hpp>
 #include "acme/lamp/v1/frame.pb.h"
 namespace acme::lamp::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 1;
+/// The digest d(1) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x3a0e9f12u;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x0cbfbe0bu;
+/// The digests d(0)..d(1) of the first 0 to 1 names of the table.
 inline constexpr std::array<std::uint32_t, 2> kPrefixDigests{0x00000000u, 0x3a0e9f12u};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
+/// The largest encoded acme.lamp.v1.PushFrameRequest, in bytes.
 inline constexpr std::size_t kPushFrameRequestMaxSize = 8;
+/// The largest encoded acme.lamp.v1.PushFrameResponse, in bytes.
 inline constexpr std::size_t kPushFrameResponseMaxSize = 2;
 
-// Call PushFrame: host to device, channel 2, acknowledged.
+/// Call PushFrame: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::lamp::v1::PushFrameRequest, ::acme::lamp::v1::PushFrameResponse> kPushFrame{.id = 32, .channel = 2};
+/// The deadline of PushFrame, the whole call.
 inline constexpr std::chrono::milliseconds kPushFrameDeadline{5000};
 }  // namespace acme::lamp::v1::link

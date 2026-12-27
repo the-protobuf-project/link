@@ -13,47 +13,83 @@ pub fn header(ctx: &Ctx) -> String {
     p(&mut o, "#pragma once\n#include <array>\n#include <chrono>\n#include <cstddef>\n#include <cstdint>\n#include <tpp/link.hpp>");
     headers(ctx).iter().for_each(|h| p(&mut o, format!("#include \"{h}\"")));
     p(&mut o, format!("namespace {} {{", s.cpp_namespace));
-    p(&mut o, format!("inline constexpr std::size_t kTableSize = {n};"));
-    p(&mut o, format!("inline constexpr std::uint32_t kNamesDigest = {};", lit(as_u32(m.digests[n]))));
-    p(&mut o, format!("inline constexpr std::uint32_t kSchemaDigest = {};", lit(as_u32(m.schema))));
+    p(&mut o, format!("/// The number of table entries, removed ones included.\ninline constexpr std::size_t kTableSize = {n};"));
+    p(
+        &mut o,
+        format!(
+            "/// The digest d({n}) of all names of the table.\ninline constexpr std::uint32_t kNamesDigest = {};",
+            lit(as_u32(m.digests[n]))
+        ),
+    );
+    p(
+        &mut o,
+        format!(
+            "/// The digest of the schema of the payload messages.\ninline constexpr std::uint32_t kSchemaDigest = {};",
+            lit(as_u32(m.schema))
+        ),
+    );
     let ds: Vec<String> = m.digests.iter().map(|d| lit(as_u32(*d))).collect();
-    p(&mut o, format!("inline constexpr std::array<std::uint32_t, {}> kPrefixDigests{{{}}};", n + 1, ds.join(", ")));
+    p(
+        &mut o,
+        format!(
+            "/// The digests d(0)..d({n}) of the first 0 to {n} names of the table.\ninline constexpr std::array<std::uint32_t, {}> kPrefixDigests{{{}}};",
+            n + 1,
+            ds.join(", ")
+        ),
+    );
     let ret: Vec<String> = m.entries.iter().filter(|e| e.removed).map(|e| e.id.to_string()).collect();
     p(
         &mut o,
         format!(
-            "inline constexpr std::array<std::uint32_t, {}> kRetired{{{}}};   // removed ids: pass each to link.retire",
+            "/// The removed ids: pass each to link.retire.\ninline constexpr std::array<std::uint32_t, {}> kRetired{{{}}};",
             ret.len(),
             ret.join(", ")
         ),
     );
-    p(&mut o, format!("inline constexpr std::uint32_t kChannelsNeeded = {};", m.channels_needed));
+    p(
+        &mut o,
+        format!("/// The number of channels this table needs.\ninline constexpr std::uint32_t kChannelsNeeded = {};", m.channels_needed),
+    );
     let mut seen = vec![];
     for i in &s.items {
         for r in [Some(&i.input), (i.kind != "topic").then_some(&i.output)].into_iter().flatten() {
             if r.full_name != "google.protobuf.Empty" && !seen.contains(&r.full_name) {
                 seen.push(r.full_name.clone());
-                p(&mut o, format!("inline constexpr std::size_t k{}MaxSize = {};", short(&r.full_name, &r.package), r.max_size));
+                p(
+                    &mut o,
+                    format!(
+                        "/// The largest encoded {}, in bytes.\ninline constexpr std::size_t k{}MaxSize = {};",
+                        r.full_name,
+                        short(&r.full_name, &r.package),
+                        r.max_size
+                    ),
+                );
             }
         }
     }
     for i in &s.items {
         if i.streams() {
-            p(&mut o, format!("\n// Stream {} ({}): only the id; the flat layer has no stream descriptor.", i.proto_name, i.kind));
+            p(&mut o, format!("\n/// Stream {} ({}): only the id; the flat layer has no stream descriptor.", i.proto_name, i.kind));
             p(&mut o, format!("inline constexpr std::uint32_t k{}Id = {};", i.proto_name, i.id));
             continue;
         }
         let (n, t) = (&i.proto_name, cpp_type(&i.input.full_name, &i.input.package));
         let d = if i.delivery == "acknowledged" { "acknowledged" } else { "best effort" };
         let kind = if i.kind == "topic" { "Topic" } else { "Call" };
-        p(&mut o, format!("\n// {kind} {n}: {}, channel {}, {d}.", words(&i.direction), i.channel));
+        p(&mut o, format!("\n/// {kind} {n}: {}, channel {}, {d}.", words(&i.direction), i.channel));
         if i.kind == "topic" {
             let ack = if i.delivery == "acknowledged" { ", .acknowledged = true" } else { "" };
             p(&mut o, format!("inline constexpr tpp::link::Topic<{t}> k{n}{{.id = {}, .channel = {}{ack}}};", i.id, i.channel));
         } else {
             let out = cpp_type(&i.output.full_name, &i.output.package);
             p(&mut o, format!("inline constexpr tpp::link::Method<{t}, {out}> k{n}{{.id = {}, .channel = {}}};", i.id, i.channel));
-            p(&mut o, format!("inline constexpr std::chrono::milliseconds k{n}Deadline{{{}}};", i.deadline_ms));
+            p(
+                &mut o,
+                format!(
+                    "/// The deadline of {n}, the whole call.\ninline constexpr std::chrono::milliseconds k{n}Deadline{{{}}};",
+                    i.deadline_ms
+                ),
+            );
         }
     }
     p(&mut o, format!("}}  // namespace {}", s.cpp_namespace));

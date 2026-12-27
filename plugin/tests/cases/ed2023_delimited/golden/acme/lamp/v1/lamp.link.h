@@ -4,17 +4,26 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/lamp/v1/frame.pb.h"
-#define LAMP_LINK_N 1u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define LAMP_LINK_N 1u
+/** The id of PushFrame. */
 #define LAMP_LINK_ID_PUSH_FRAME 32u
+/** The number of channels this table needs. */
 #define LAMP_LINK_CHANNELS_NEEDED 3u
+/** The largest encoded acme.lamp.v1.PushFrameRequest, in bytes. */
 #define LAMP_LINK_PUSH_FRAME_REQUEST_MAX_SIZE 64u
+/** The largest encoded acme.lamp.v1.PushFrameResponse, in bytes. */
 #define LAMP_LINK_PUSH_FRAME_RESPONSE_MAX_SIZE 2u
+/** The deadline of PushFrame, the whole call, in milliseconds. */
 #define LAMP_LINK_PUSH_FRAME_DEFAULT_DEADLINE_MS 5000u
-#define LAMP_LINK_NAMES_DIGEST 0x3a0e9f12u   /* d(1) */
+/** The digest d(1) of all names of the table. */
+#define LAMP_LINK_NAMES_DIGEST 0x3a0e9f12u
+/** The digest of the schema of the payload messages. */
 #define LAMP_LINK_SCHEMA_DIGEST 0xbaeefee7u
-extern const uint32_t lamp_link_prefix_digests[LAMP_LINK_N + 1u];  /* d(0)..d(1) */
+/** The digests d(0)..d(1) of the first 0 to 1 names of the table. */
+extern const uint32_t lamp_link_prefix_digests[LAMP_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void lamp_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = LAMP_LINK_N;
     cfg->names_digest = LAMP_LINK_NAMES_DIGEST;
@@ -22,21 +31,25 @@ static inline void lamp_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = LAMP_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct lamp_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec push_frame_request; /* acme.lamp.v1.PushFrameRequest */
-    tpp_link_codec push_frame_response; /* acme.lamp.v1.PushFrameResponse */
+    tpp_link_codec push_frame_request; /**< acme.lamp.v1.PushFrameRequest */
+    tpp_link_codec push_frame_response; /**< acme.lamp.v1.PushFrameResponse */
 } lamp_link_codecs;
+/** The initialiser of the codec of acme.lamp.v1.PushFrameRequest. */
 #define LAMP_LINK_PUSH_FRAME_REQUEST_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = LAMP_LINK_PUSH_FRAME_REQUEST_MAX_SIZE }
+/** The initialiser of the codec of acme.lamp.v1.PushFrameResponse. */
 #define LAMP_LINK_PUSH_FRAME_RESPONSE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = LAMP_LINK_PUSH_FRAME_RESPONSE_MAX_SIZE }
 
-/* Call PushFrame: host to device, channel 2, acknowledged. */
-/* Pushes one frame to the lamp. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->push_frame_response.decode. */
+/**
+ * Call PushFrame: host to device, channel 2, acknowledged.
+ * Pushes one frame to the lamp.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->push_frame_response.decode.
+ */
 static inline int32_t lamp_link_call_push_frame(
         tpp_link *l, const lamp_link_codecs *c, const acme_lamp_v1_PushFrameRequest *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -46,14 +59,14 @@ static inline int32_t lamp_link_call_push_frame(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct lamp_link_call_ctx {
     tpp_link *link;
     const lamp_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } lamp_link_call_ctx;
 
-/* Answer PushFrame through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer PushFrame through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t lamp_link_reply_push_frame(
         const lamp_link_call_ctx *cx, int32_t status, const acme_lamp_v1_PushFrameResponse *rep, uint64_t now_ms) {
     uint8_t scratch[LAMP_LINK_PUSH_FRAME_RESPONSE_MAX_SIZE];
@@ -61,15 +74,16 @@ static inline int32_t lamp_link_reply_push_frame(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct lamp_link_handlers {
     uint32_t struct_size;
     const lamp_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*push_frame)(void *user, const lamp_link_call_ctx *cx, const acme_lamp_v1_PushFrameRequest *req);
 } lamp_link_handlers;
 
-/* Set cfg->user to a lamp_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a lamp_link_handlers and cfg->on_message to this function. */
 int32_t lamp_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a lamp_link_handlers. */
 int32_t lamp_link_on_request(void *user, const tpp_link_request *r);
 #endif

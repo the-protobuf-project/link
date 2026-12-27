@@ -8,23 +8,33 @@
 #include "acme/sensor/v1/sensor.pb.h"
 #include "google/protobuf/empty.pb.h"
 namespace acme::sensor::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 3;
+/// The digest d(3) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0xa28ecd8cu;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x0b95ec7fu;
+/// The digests d(0)..d(3) of the first 0 to 3 names of the table.
 inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x30659145u, 0xc6ea300cu, 0xa28ecd8cu};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
+/// The largest encoded acme.sensor.v1.Sample, in bytes.
 inline constexpr std::size_t kSampleMaxSize = 6;
 
-// Call Reading: host to device, channel 2, acknowledged.
+/// Call Reading: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::sensor::v1::Sample, ::google::protobuf::Empty> kReading{.id = 32, .channel = 2};
+/// The deadline of Reading, the whole call.
 inline constexpr std::chrono::milliseconds kReadingDeadline{5000};
 
-// Call Reset: host to device, channel 2, acknowledged.
+/// Call Reset: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::google::protobuf::Empty, ::google::protobuf::Empty> kReset{.id = 33, .channel = 2};
+/// The deadline of Reset, the whole call.
 inline constexpr std::chrono::milliseconds kResetDeadline{5000};
 
-// Call SetRate: host to device, channel 2, acknowledged.
+/// Call SetRate: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::acme::sensor::v1::Sample, ::acme::sensor::v1::Sample> kSetRate{.id = 34, .channel = 2};
+/// The deadline of SetRate, the whole call.
 inline constexpr std::chrono::milliseconds kSetRateDeadline{5000};
 }  // namespace acme::sensor::v1::link

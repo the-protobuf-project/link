@@ -5,24 +5,40 @@
 #include <tpp/link_typed.h>
 #include "acme/probe/v1/probe.pb.h"
 #include "google/protobuf/empty.pb.h"
-#define PROBE_LINK_N 5u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define PROBE_LINK_N 5u
+/** The id of Tick. */
 #define PROBE_LINK_ID_TICK 36u
+/** The id of Sample. */
 #define PROBE_LINK_ID_SAMPLE 35u
+/** The id of Info. */
 #define PROBE_LINK_ID_INFO 33u
+/** The id of Clear. */
 #define PROBE_LINK_ID_CLEAR 32u
+/** The id of Nop. */
 #define PROBE_LINK_ID_NOP 34u
+/** The number of channels this table needs. */
 #define PROBE_LINK_CHANNELS_NEEDED 3u
+/** The largest encoded google.protobuf.Empty, in bytes. */
 #define PROBE_LINK_EMPTY_MAX_SIZE 0u
+/** The largest encoded acme.probe.v1.Value, in bytes. */
 #define PROBE_LINK_VALUE_MAX_SIZE 6u
+/** The largest encoded acme.probe.v1.Nothing, in bytes. */
 #define PROBE_LINK_NOTHING_MAX_SIZE 0u
+/** The deadline of Info, the whole call, in milliseconds. */
 #define PROBE_LINK_INFO_DEFAULT_DEADLINE_MS 5000u
+/** The deadline of Clear, the whole call, in milliseconds. */
 #define PROBE_LINK_CLEAR_DEFAULT_DEADLINE_MS 5000u
+/** The deadline of Nop, the whole call, in milliseconds. */
 #define PROBE_LINK_NOP_DEFAULT_DEADLINE_MS 5000u
-#define PROBE_LINK_NAMES_DIGEST 0x8e209bcau   /* d(5) */
+/** The digest d(5) of all names of the table. */
+#define PROBE_LINK_NAMES_DIGEST 0x8e209bcau
+/** The digest of the schema of the payload messages. */
 #define PROBE_LINK_SCHEMA_DIGEST 0xcf57e27cu
-extern const uint32_t probe_link_prefix_digests[PROBE_LINK_N + 1u];  /* d(0)..d(5) */
+/** The digests d(0)..d(5) of the first 0 to 5 names of the table. */
+extern const uint32_t probe_link_prefix_digests[PROBE_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void probe_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = PROBE_LINK_N;
     cfg->names_digest = PROBE_LINK_NAMES_DIGEST;
@@ -30,22 +46,27 @@ static inline void probe_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = PROBE_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct probe_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec empty; /* google.protobuf.Empty */
-    tpp_link_codec value; /* acme.probe.v1.Value */
-    tpp_link_codec nothing; /* acme.probe.v1.Nothing */
+    tpp_link_codec empty; /**< google.protobuf.Empty */
+    tpp_link_codec value; /**< acme.probe.v1.Value */
+    tpp_link_codec nothing; /**< acme.probe.v1.Nothing */
 } probe_link_codecs;
+/** The initialiser of the codec of google.protobuf.Empty. */
 #define PROBE_LINK_EMPTY_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = PROBE_LINK_EMPTY_MAX_SIZE }
+/** The initialiser of the codec of acme.probe.v1.Value. */
 #define PROBE_LINK_VALUE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = PROBE_LINK_VALUE_MAX_SIZE }
+/** The initialiser of the codec of acme.probe.v1.Nothing. */
 #define PROBE_LINK_NOTHING_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = PROBE_LINK_NOTHING_MAX_SIZE }
 
-/* Topic Tick: device to host, channel 1, best effort. */
-/* A topic that takes Empty. */
+/**
+ * Topic Tick: device to host, channel 1, best effort.
+ * A topic that takes Empty.
+ */
 static inline int32_t probe_link_publish_tick(
         tpp_link *l, const probe_link_codecs *c, const google_protobuf_Empty *m, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -53,8 +74,10 @@ static inline int32_t probe_link_publish_tick(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Topic Sample: device to host, channel 1, best effort. */
-/* A topic that returns Empty, as every topic does. */
+/**
+ * Topic Sample: device to host, channel 1, best effort.
+ * A topic that returns Empty, as every topic does.
+ */
 static inline int32_t probe_link_publish_sample(
         tpp_link *l, const probe_link_codecs *c, const acme_probe_v1_Value *m, uint64_t now_ms) {
     uint8_t scratch[PROBE_LINK_VALUE_MAX_SIZE];
@@ -62,10 +85,12 @@ static inline int32_t probe_link_publish_sample(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Call Info: host to device, channel 2, acknowledged. */
-/* A call that takes Empty. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->value.decode. */
+/**
+ * Call Info: host to device, channel 2, acknowledged.
+ * A call that takes Empty.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->value.decode.
+ */
 static inline int32_t probe_link_call_info(
         tpp_link *l, const probe_link_codecs *c, const google_protobuf_Empty *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -75,10 +100,12 @@ static inline int32_t probe_link_call_info(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* Call Clear: host to device, channel 2, acknowledged. */
-/* A call that returns Empty. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->empty.decode. */
+/**
+ * Call Clear: host to device, channel 2, acknowledged.
+ * A call that returns Empty.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->empty.decode.
+ */
 static inline int32_t probe_link_call_clear(
         tpp_link *l, const probe_link_codecs *c, const acme_probe_v1_Value *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -88,10 +115,12 @@ static inline int32_t probe_link_call_clear(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* Call Nop: host to device, channel 2, acknowledged. */
-/* A call whose messages have no fields. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->nothing.decode. */
+/**
+ * Call Nop: host to device, channel 2, acknowledged.
+ * A call whose messages have no fields.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->nothing.decode.
+ */
 static inline int32_t probe_link_call_nop(
         tpp_link *l, const probe_link_codecs *c, const acme_probe_v1_Nothing *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -101,14 +130,14 @@ static inline int32_t probe_link_call_nop(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct probe_link_call_ctx {
     tpp_link *link;
     const probe_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } probe_link_call_ctx;
 
-/* Answer Info through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Info through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t probe_link_reply_info(
         const probe_link_call_ctx *cx, int32_t status, const acme_probe_v1_Value *rep, uint64_t now_ms) {
     uint8_t scratch[PROBE_LINK_VALUE_MAX_SIZE];
@@ -116,7 +145,7 @@ static inline int32_t probe_link_reply_info(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Answer Clear through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Clear through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t probe_link_reply_clear(
         const probe_link_call_ctx *cx, int32_t status, const google_protobuf_Empty *rep, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -124,7 +153,7 @@ static inline int32_t probe_link_reply_clear(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Answer Nop through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Nop through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t probe_link_reply_nop(
         const probe_link_call_ctx *cx, int32_t status, const acme_probe_v1_Nothing *rep, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -132,11 +161,11 @@ static inline int32_t probe_link_reply_nop(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct probe_link_handlers {
     uint32_t struct_size;
     const probe_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*tick)(void *user, const google_protobuf_Empty *m);
     int32_t (*sample)(void *user, const acme_probe_v1_Value *m);
     int32_t (*info)(void *user, const probe_link_call_ctx *cx, const google_protobuf_Empty *req);
@@ -144,7 +173,8 @@ typedef struct probe_link_handlers {
     int32_t (*nop)(void *user, const probe_link_call_ctx *cx, const acme_probe_v1_Nothing *req);
 } probe_link_handlers;
 
-/* Set cfg->user to a probe_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a probe_link_handlers and cfg->on_message to this function. */
 int32_t probe_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a probe_link_handlers. */
 int32_t probe_link_on_request(void *user, const tpp_link_request *r);
 #endif

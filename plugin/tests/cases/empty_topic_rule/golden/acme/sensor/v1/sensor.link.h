@@ -5,19 +5,30 @@
 #include <tpp/link_typed.h>
 #include "acme/sensor/v1/sensor.pb.h"
 #include "google/protobuf/empty.pb.h"
-#define SENSOR_LINK_N 3u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define SENSOR_LINK_N 3u
+/** The id of Reading. */
 #define SENSOR_LINK_ID_READING 32u
+/** The id of Reset. */
 #define SENSOR_LINK_ID_RESET 33u
+/** The id of SetRate. */
 #define SENSOR_LINK_ID_SET_RATE 34u
+/** The number of channels this table needs. */
 #define SENSOR_LINK_CHANNELS_NEEDED 3u
+/** The largest encoded acme.sensor.v1.Sample, in bytes. */
 #define SENSOR_LINK_SAMPLE_MAX_SIZE 6u
+/** The largest encoded google.protobuf.Empty, in bytes. */
 #define SENSOR_LINK_EMPTY_MAX_SIZE 0u
+/** The deadline of SetRate, the whole call, in milliseconds. */
 #define SENSOR_LINK_SET_RATE_DEFAULT_DEADLINE_MS 5000u
-#define SENSOR_LINK_NAMES_DIGEST 0x4455333au   /* d(3) */
+/** The digest d(3) of all names of the table. */
+#define SENSOR_LINK_NAMES_DIGEST 0x4455333au
+/** The digest of the schema of the payload messages. */
 #define SENSOR_LINK_SCHEMA_DIGEST 0x0b95ec7fu
-extern const uint32_t sensor_link_prefix_digests[SENSOR_LINK_N + 1u];  /* d(0)..d(3) */
+/** The digests d(0)..d(3) of the first 0 to 3 names of the table. */
+extern const uint32_t sensor_link_prefix_digests[SENSOR_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void sensor_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = SENSOR_LINK_N;
     cfg->names_digest = SENSOR_LINK_NAMES_DIGEST;
@@ -25,19 +36,23 @@ static inline void sensor_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = SENSOR_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct sensor_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec sample; /* acme.sensor.v1.Sample */
-    tpp_link_codec empty; /* google.protobuf.Empty */
+    tpp_link_codec sample; /**< acme.sensor.v1.Sample */
+    tpp_link_codec empty; /**< google.protobuf.Empty */
 } sensor_link_codecs;
+/** The initialiser of the codec of acme.sensor.v1.Sample. */
 #define SENSOR_LINK_SAMPLE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = SENSOR_LINK_SAMPLE_MAX_SIZE }
+/** The initialiser of the codec of google.protobuf.Empty. */
 #define SENSOR_LINK_EMPTY_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = SENSOR_LINK_EMPTY_MAX_SIZE }
 
-/* Topic Reading: device to host, channel 1, best effort. */
-/* A reading the device sends. */
+/**
+ * Topic Reading: device to host, channel 1, best effort.
+ * A reading the device sends.
+ */
 static inline int32_t sensor_link_publish_reading(
         tpp_link *l, const sensor_link_codecs *c, const acme_sensor_v1_Sample *m, uint64_t now_ms) {
     uint8_t scratch[SENSOR_LINK_SAMPLE_MAX_SIZE];
@@ -45,8 +60,10 @@ static inline int32_t sensor_link_publish_reading(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Topic Reset: device to host, channel 1, best effort. */
-/* Resets the sensor. */
+/**
+ * Topic Reset: device to host, channel 1, best effort.
+ * Resets the sensor.
+ */
 static inline int32_t sensor_link_publish_reset(
         tpp_link *l, const sensor_link_codecs *c, const google_protobuf_Empty *m, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -54,10 +71,12 @@ static inline int32_t sensor_link_publish_reset(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Call SetRate: host to device, channel 2, acknowledged. */
-/* Sets the rate. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->sample.decode. */
+/**
+ * Call SetRate: host to device, channel 2, acknowledged.
+ * Sets the rate.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->sample.decode.
+ */
 static inline int32_t sensor_link_call_set_rate(
         tpp_link *l, const sensor_link_codecs *c, const acme_sensor_v1_Sample *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -67,14 +86,14 @@ static inline int32_t sensor_link_call_set_rate(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct sensor_link_call_ctx {
     tpp_link *link;
     const sensor_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } sensor_link_call_ctx;
 
-/* Answer SetRate through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer SetRate through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t sensor_link_reply_set_rate(
         const sensor_link_call_ctx *cx, int32_t status, const acme_sensor_v1_Sample *rep, uint64_t now_ms) {
     uint8_t scratch[SENSOR_LINK_SAMPLE_MAX_SIZE];
@@ -82,17 +101,18 @@ static inline int32_t sensor_link_reply_set_rate(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct sensor_link_handlers {
     uint32_t struct_size;
     const sensor_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*reading)(void *user, const acme_sensor_v1_Sample *m);
     int32_t (*reset)(void *user, const google_protobuf_Empty *m);
     int32_t (*set_rate)(void *user, const sensor_link_call_ctx *cx, const acme_sensor_v1_Sample *req);
 } sensor_link_handlers;
 
-/* Set cfg->user to a sensor_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a sensor_link_handlers and cfg->on_message to this function. */
 int32_t sensor_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a sensor_link_handlers. */
 int32_t sensor_link_on_request(void *user, const tpp_link_request *r);
 #endif

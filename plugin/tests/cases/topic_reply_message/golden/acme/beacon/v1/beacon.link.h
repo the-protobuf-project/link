@@ -4,15 +4,22 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/beacon/v1/beacon.pb.h"
-#define BEACON_LINK_N 1u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define BEACON_LINK_N 1u
+/** The id of Blink. */
 #define BEACON_LINK_ID_BLINK 32u
+/** The number of channels this table needs. */
 #define BEACON_LINK_CHANNELS_NEEDED 2u
+/** The largest encoded acme.beacon.v1.Pulse, in bytes. */
 #define BEACON_LINK_PULSE_MAX_SIZE 6u
-#define BEACON_LINK_NAMES_DIGEST 0x7984346eu   /* d(1) */
+/** The digest d(1) of all names of the table. */
+#define BEACON_LINK_NAMES_DIGEST 0x7984346eu
+/** The digest of the schema of the payload messages. */
 #define BEACON_LINK_SCHEMA_DIGEST 0x96618388u
-extern const uint32_t beacon_link_prefix_digests[BEACON_LINK_N + 1u];  /* d(0)..d(1) */
+/** The digests d(0)..d(1) of the first 0 to 1 names of the table. */
+extern const uint32_t beacon_link_prefix_digests[BEACON_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void beacon_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = BEACON_LINK_N;
     cfg->names_digest = BEACON_LINK_NAMES_DIGEST;
@@ -20,16 +27,19 @@ static inline void beacon_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = BEACON_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct beacon_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec pulse; /* acme.beacon.v1.Pulse */
+    tpp_link_codec pulse; /**< acme.beacon.v1.Pulse */
 } beacon_link_codecs;
+/** The initialiser of the codec of acme.beacon.v1.Pulse. */
 #define BEACON_LINK_PULSE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = BEACON_LINK_PULSE_MAX_SIZE }
 
-/* Topic Blink: device to host, channel 1, best effort. */
-/* The device announces a blink. */
+/**
+ * Topic Blink: device to host, channel 1, best effort.
+ * The device announces a blink.
+ */
 static inline int32_t beacon_link_publish_blink(
         tpp_link *l, const beacon_link_codecs *c, const acme_beacon_v1_Pulse *m, uint64_t now_ms) {
     uint8_t scratch[BEACON_LINK_PULSE_MAX_SIZE];
@@ -37,15 +47,16 @@ static inline int32_t beacon_link_publish_blink(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct beacon_link_handlers {
     uint32_t struct_size;
     const beacon_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*blink)(void *user, const acme_beacon_v1_Pulse *m);
 } beacon_link_handlers;
 
-/* Set cfg->user to a beacon_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a beacon_link_handlers and cfg->on_message to this function. */
 int32_t beacon_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a beacon_link_handlers. */
 int32_t beacon_link_on_request(void *user, const tpp_link_request *r);
 #endif

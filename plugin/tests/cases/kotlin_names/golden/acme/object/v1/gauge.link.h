@@ -5,20 +5,32 @@
 #include <tpp/link_typed.h>
 #include "acme/object/v1/names.pb.h"
 #include "google/protobuf/empty.pb.h"
-#define GAUGE_LINK_N 4u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define GAUGE_LINK_N 4u
+/** The id of Level. */
 #define GAUGE_LINK_ID_LEVEL 32u
+/** The id of Reset. */
 #define GAUGE_LINK_ID_RESET 34u
+/** The id of Object. */
 #define GAUGE_LINK_ID_OBJECT 33u
+/** The number of channels this table needs. */
 #define GAUGE_LINK_CHANNELS_NEEDED 3u
+/** The largest encoded acme.object.v1.Outer.Inner, in bytes. */
 #define GAUGE_LINK_OUTER_INNER_MAX_SIZE 3u
+/** The largest encoded google.protobuf.Empty, in bytes. */
 #define GAUGE_LINK_EMPTY_MAX_SIZE 0u
+/** The deadline of Reset, the whole call, in milliseconds. */
 #define GAUGE_LINK_RESET_DEFAULT_DEADLINE_MS 5000u
+/** The deadline of Object, the whole call, in milliseconds. */
 #define GAUGE_LINK_OBJECT_DEFAULT_DEADLINE_MS 5000u
-#define GAUGE_LINK_NAMES_DIGEST 0x57ed8091u   /* d(4) */
+/** The digest d(4) of all names of the table. */
+#define GAUGE_LINK_NAMES_DIGEST 0x57ed8091u
+/** The digest of the schema of the payload messages. */
 #define GAUGE_LINK_SCHEMA_DIGEST 0x4327be51u
-extern const uint32_t gauge_link_prefix_digests[GAUGE_LINK_N + 1u];  /* d(0)..d(4) */
+/** The digests d(0)..d(4) of the first 0 to 4 names of the table. */
+extern const uint32_t gauge_link_prefix_digests[GAUGE_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void gauge_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = GAUGE_LINK_N;
     cfg->names_digest = GAUGE_LINK_NAMES_DIGEST;
@@ -26,19 +38,23 @@ static inline void gauge_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = GAUGE_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct gauge_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec outer_inner; /* acme.object.v1.Outer.Inner */
-    tpp_link_codec empty; /* google.protobuf.Empty */
+    tpp_link_codec outer_inner; /**< acme.object.v1.Outer.Inner */
+    tpp_link_codec empty; /**< google.protobuf.Empty */
 } gauge_link_codecs;
+/** The initialiser of the codec of acme.object.v1.Outer.Inner. */
 #define GAUGE_LINK_OUTER_INNER_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = GAUGE_LINK_OUTER_INNER_MAX_SIZE }
+/** The initialiser of the codec of google.protobuf.Empty. */
 #define GAUGE_LINK_EMPTY_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = GAUGE_LINK_EMPTY_MAX_SIZE }
 
-/* Topic Level: device to host, channel 1, acknowledged. */
-/* Publishes a level, and the device waits for the acknowledgement. */
+/**
+ * Topic Level: device to host, channel 1, acknowledged.
+ * Publishes a level, and the device waits for the acknowledgement.
+ */
 static inline int32_t gauge_link_publish_level(
         tpp_link *l, const gauge_link_codecs *c, const acme_object_v1_Outer_Inner *m, uint64_t now_ms) {
     uint8_t scratch[GAUGE_LINK_OUTER_INNER_MAX_SIZE];
@@ -46,10 +62,12 @@ static inline int32_t gauge_link_publish_level(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* Call Reset: host to device, channel 2, acknowledged. */
-/* Resets the gauge. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->empty.decode. */
+/**
+ * Call Reset: host to device, channel 2, acknowledged.
+ * Resets the gauge.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->empty.decode.
+ */
 static inline int32_t gauge_link_call_reset(
         tpp_link *l, const gauge_link_codecs *c, const google_protobuf_Empty *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -59,9 +77,11 @@ static inline int32_t gauge_link_call_reset(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* Call Object: host to device, channel 2, acknowledged. */
-/* Not idempotent: do not retry above Link. */
-/* The result payload is decoded by the caller with c->outer_inner.decode. */
+/**
+ * Call Object: host to device, channel 2, acknowledged.
+ * Not idempotent: do not retry above Link.
+ * The result payload is decoded by the caller with c->outer_inner.decode.
+ */
 static inline int32_t gauge_link_call_object(
         tpp_link *l, const gauge_link_codecs *c, const acme_object_v1_Outer_Inner *req,
         uint32_t deadline_ms, void (*on_result)(void *user, const tpp_link_result *r), void *user,
@@ -71,14 +91,14 @@ static inline int32_t gauge_link_call_object(
                              scratch, sizeof scratch, on_result, user, call_id, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct gauge_link_call_ctx {
     tpp_link *link;
     const gauge_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } gauge_link_call_ctx;
 
-/* Answer Reset through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Reset through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t gauge_link_reply_reset(
         const gauge_link_call_ctx *cx, int32_t status, const google_protobuf_Empty *rep, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -86,7 +106,7 @@ static inline int32_t gauge_link_reply_reset(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Answer Object through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Object through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t gauge_link_reply_object(
         const gauge_link_call_ctx *cx, int32_t status, const acme_object_v1_Outer_Inner *rep, uint64_t now_ms) {
     uint8_t scratch[GAUGE_LINK_OUTER_INNER_MAX_SIZE];
@@ -94,17 +114,18 @@ static inline int32_t gauge_link_reply_object(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct gauge_link_handlers {
     uint32_t struct_size;
     const gauge_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*level)(void *user, const acme_object_v1_Outer_Inner *m);
     int32_t (*reset)(void *user, const gauge_link_call_ctx *cx, const google_protobuf_Empty *req);
     int32_t (*object)(void *user, const gauge_link_call_ctx *cx, const acme_object_v1_Outer_Inner *req);
 } gauge_link_handlers;
 
-/* Set cfg->user to a gauge_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a gauge_link_handlers and cfg->on_message to this function. */
 int32_t gauge_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a gauge_link_handlers. */
 int32_t gauge_link_on_request(void *user, const tpp_link_request *r);
 #endif

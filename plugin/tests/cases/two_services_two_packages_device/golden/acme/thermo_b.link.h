@@ -4,22 +4,36 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/b/v1/thermo.pb.h"
-#define B_THERMO_LINK_N 6u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define B_THERMO_LINK_N 6u
+/** The id of PublishReading. */
 #define B_THERMO_LINK_ID_PUBLISH_READING 36u
+/** The id of ConfigureReporting. */
 #define B_THERMO_LINK_ID_CONFIGURE_REPORTING 35u
+/** The id of ReplayReadings. */
 #define B_THERMO_LINK_ID_REPLAY_READINGS 37u
+/** The number of channels this table needs. */
 #define B_THERMO_LINK_CHANNELS_NEEDED 5u
+/** The largest encoded acme.b.v1.PublishReadingRequest, in bytes. */
 #define B_THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE 30u
+/** The largest encoded acme.b.v1.ConfigureReportingRequest, in bytes. */
 #define B_THERMO_LINK_CONFIGURE_REPORTING_REQUEST_MAX_SIZE 24u
+/** The largest encoded acme.b.v1.ConfigureReportingResponse, in bytes. */
 #define B_THERMO_LINK_CONFIGURE_REPORTING_RESPONSE_MAX_SIZE 24u
+/** The largest encoded acme.b.v1.ReplayReadingsRequest, in bytes. */
 #define B_THERMO_LINK_REPLAY_READINGS_REQUEST_MAX_SIZE 2u
+/** The largest encoded acme.b.v1.ReplayReadingsResponse, in bytes. */
 #define B_THERMO_LINK_REPLAY_READINGS_RESPONSE_MAX_SIZE 30u
+/** The deadline of ConfigureReporting, the whole call, in milliseconds. */
 #define B_THERMO_LINK_CONFIGURE_REPORTING_DEFAULT_DEADLINE_MS 2000u
-#define B_THERMO_LINK_NAMES_DIGEST 0x6ecc0a4eu   /* d(6) */
+/** The digest d(6) of all names of the table. */
+#define B_THERMO_LINK_NAMES_DIGEST 0x6ecc0a4eu
+/** The digest of the schema of the payload messages. */
 #define B_THERMO_LINK_SCHEMA_DIGEST 0x329f137bu
-extern const uint32_t b_thermo_link_prefix_digests[B_THERMO_LINK_N + 1u];  /* d(0)..d(6) */
+/** The digests d(0)..d(6) of the first 0 to 6 names of the table. */
+extern const uint32_t b_thermo_link_prefix_digests[B_THERMO_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void b_thermo_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = B_THERMO_LINK_N;
     cfg->names_digest = B_THERMO_LINK_NAMES_DIGEST;
@@ -27,22 +41,27 @@ static inline void b_thermo_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = B_THERMO_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct b_thermo_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec publish_reading_request; /* acme.b.v1.PublishReadingRequest */
-    tpp_link_codec configure_reporting_request; /* acme.b.v1.ConfigureReportingRequest */
-    tpp_link_codec configure_reporting_response; /* acme.b.v1.ConfigureReportingResponse */
+    tpp_link_codec publish_reading_request; /**< acme.b.v1.PublishReadingRequest */
+    tpp_link_codec configure_reporting_request; /**< acme.b.v1.ConfigureReportingRequest */
+    tpp_link_codec configure_reporting_response; /**< acme.b.v1.ConfigureReportingResponse */
 } b_thermo_link_codecs;
+/** The initialiser of the codec of acme.b.v1.PublishReadingRequest. */
 #define B_THERMO_LINK_PUBLISH_READING_REQUEST_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = B_THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE }
+/** The initialiser of the codec of acme.b.v1.ConfigureReportingRequest. */
 #define B_THERMO_LINK_CONFIGURE_REPORTING_REQUEST_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = B_THERMO_LINK_CONFIGURE_REPORTING_REQUEST_MAX_SIZE }
+/** The initialiser of the codec of acme.b.v1.ConfigureReportingResponse. */
 #define B_THERMO_LINK_CONFIGURE_REPORTING_RESPONSE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = B_THERMO_LINK_CONFIGURE_REPORTING_RESPONSE_MAX_SIZE }
 
-/* Topic PublishReading: device to host, channel 1, best effort. */
-/* Publishes one temperature reading. */
+/**
+ * Topic PublishReading: device to host, channel 1, best effort.
+ * Publishes one temperature reading.
+ */
 static inline int32_t b_thermo_link_publish_publish_reading(
         tpp_link *l, const b_thermo_link_codecs *c, const acme_b_v1_PublishReadingRequest *m, uint64_t now_ms) {
     uint8_t scratch[B_THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE];
@@ -50,14 +69,14 @@ static inline int32_t b_thermo_link_publish_publish_reading(
                                 scratch, sizeof scratch, now_ms);
 }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct b_thermo_link_call_ctx {
     tpp_link *link;
     const b_thermo_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } b_thermo_link_call_ctx;
 
-/* Answer ConfigureReporting through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer ConfigureReporting through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t b_thermo_link_reply_configure_reporting(
         const b_thermo_link_call_ctx *cx, int32_t status, const acme_b_v1_ConfigureReportingResponse *rep, uint64_t now_ms) {
     uint8_t scratch[B_THERMO_LINK_CONFIGURE_REPORTING_RESPONSE_MAX_SIZE];
@@ -65,15 +84,16 @@ static inline int32_t b_thermo_link_reply_configure_reporting(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct b_thermo_link_handlers {
     uint32_t struct_size;
     const b_thermo_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*configure_reporting)(void *user, const b_thermo_link_call_ctx *cx, const acme_b_v1_ConfigureReportingRequest *req);
 } b_thermo_link_handlers;
 
-/* Set cfg->user to a b_thermo_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a b_thermo_link_handlers and cfg->on_message to this function. */
 int32_t b_thermo_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a b_thermo_link_handlers. */
 int32_t b_thermo_link_on_request(void *user, const tpp_link_request *r);
 #endif

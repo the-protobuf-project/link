@@ -6,25 +6,37 @@
 #include <cstdint>
 #include <tpp/link.hpp>
 namespace acme::recorder::v1::link {
+/// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 3;
+/// The digest d(3) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0x917dd5dbu;
+/// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0xfab6d5b8u;
+/// The digests d(0)..d(3) of the first 0 to 3 names of the table.
 inline constexpr std::array<std::uint32_t, 4> kPrefixDigests{0x00000000u, 0x90203cc6u, 0xfe0e45e5u, 0x917dd5dbu};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: pass each to link.retire
+/// The removed ids: pass each to link.retire.
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
+/// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 4;
+/// The largest encoded acme.recorder.v1.UploadReadingsRequest, in bytes.
 inline constexpr std::size_t kUploadReadingsRequestMaxSize = 30;
+/// The largest encoded acme.recorder.v1.UploadReadingsResponse, in bytes.
 inline constexpr std::size_t kUploadReadingsResponseMaxSize = 3;
+/// The largest encoded acme.recorder.v1.ReplayReadingsRequest, in bytes.
 inline constexpr std::size_t kReplayReadingsRequestMaxSize = 2;
+/// The largest encoded acme.recorder.v1.ReplayReadingsResponse, in bytes.
 inline constexpr std::size_t kReplayReadingsResponseMaxSize = 30;
+/// The largest encoded acme.recorder.v1.ExchangeReadingsRequest, in bytes.
 inline constexpr std::size_t kExchangeReadingsRequestMaxSize = 30;
+/// The largest encoded acme.recorder.v1.ExchangeReadingsResponse, in bytes.
 inline constexpr std::size_t kExchangeReadingsResponseMaxSize = 30;
 
-// Stream UploadReadings (client_stream): only the id; the flat layer has no stream descriptor.
+/// Stream UploadReadings (client_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kUploadReadingsId = 34;
 
-// Stream ReplayReadings (server_stream): only the id; the flat layer has no stream descriptor.
+/// Stream ReplayReadings (server_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kReplayReadingsId = 33;
 
-// Stream ExchangeReadings (bidi_stream): only the id; the flat layer has no stream descriptor.
+/// Stream ExchangeReadings (bidi_stream): only the id; the flat layer has no stream descriptor.
 inline constexpr std::uint32_t kExchangeReadingsId = 32;
 }  // namespace acme::recorder::v1::link

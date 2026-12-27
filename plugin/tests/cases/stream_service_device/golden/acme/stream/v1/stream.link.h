@@ -4,21 +4,34 @@
 #include <tpp/link.h>
 #include <tpp/link_typed.h>
 #include "acme/stream/v1/stream.pb.h"
-#define PUMP_LINK_N 4u                       /* table entries, removed included */
+/** The number of table entries, removed ones included. */
+#define PUMP_LINK_N 4u
+/** The id of Ping. */
 #define PUMP_LINK_ID_PING 33u
+/** The id of Push. */
 #define PUMP_LINK_ID_PUSH 35u
+/** The id of Pull. */
 #define PUMP_LINK_ID_PULL 34u
+/** The id of Chat. */
 #define PUMP_LINK_ID_CHAT 32u
+/** The number of channels this table needs. */
 #define PUMP_LINK_CHANNELS_NEEDED 7u
+/** The largest encoded acme.stream.v1.Item, in bytes. */
 #define PUMP_LINK_ITEM_MAX_SIZE 6u
+/** The largest encoded acme.stream.v1.Done, in bytes. */
 #define PUMP_LINK_DONE_MAX_SIZE 6u
+/** The largest encoded acme.stream.v1.PullRequest, in bytes. */
 #define PUMP_LINK_PULL_REQUEST_MAX_SIZE 6u
+/** The deadline of Ping, the whole call, in milliseconds. */
 #define PUMP_LINK_PING_DEFAULT_DEADLINE_MS 5000u
-#define PUMP_LINK_NAMES_DIGEST 0xe1e9b7d8u   /* d(4) */
+/** The digest d(4) of all names of the table. */
+#define PUMP_LINK_NAMES_DIGEST 0xe1e9b7d8u
+/** The digest of the schema of the payload messages. */
 #define PUMP_LINK_SCHEMA_DIGEST 0x1c1bc160u
-extern const uint32_t pump_link_prefix_digests[PUMP_LINK_N + 1u];  /* d(0)..d(4) */
+/** The digests d(0)..d(4) of the first 0 to 4 names of the table. */
+extern const uint32_t pump_link_prefix_digests[PUMP_LINK_N + 1u];
 
-/* Gives the core the numbers of the table; the caller sets every other field. */
+/** Gives the core the numbers of the table; the caller sets every other field. */
 static inline void pump_link_fill_config(tpp_link_config *cfg) {
     cfg->names_count = PUMP_LINK_N;
     cfg->names_digest = PUMP_LINK_NAMES_DIGEST;
@@ -26,25 +39,27 @@ static inline void pump_link_fill_config(tpp_link_config *cfg) {
     cfg->schema_digest = PUMP_LINK_SCHEMA_DIGEST;
 }
 
-/* Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
+/** Codec hooks: filled once with nanopb or Buffers adapters; the macros set max_size. */
 typedef struct pump_link_codecs {
     uint32_t struct_size;
-    tpp_link_codec item; /* acme.stream.v1.Item */
-    tpp_link_codec done; /* acme.stream.v1.Done */
+    tpp_link_codec item; /**< acme.stream.v1.Item */
+    tpp_link_codec done; /**< acme.stream.v1.Done */
 } pump_link_codecs;
+/** The initialiser of the codec of acme.stream.v1.Item. */
 #define PUMP_LINK_ITEM_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = PUMP_LINK_ITEM_MAX_SIZE }
+/** The initialiser of the codec of acme.stream.v1.Done. */
 #define PUMP_LINK_DONE_CODEC(enc, dec) \
     { .encode = (enc), .decode = (dec), .max_size = PUMP_LINK_DONE_MAX_SIZE }
 
-/* A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
+/** A call being served: what its handler needs to answer, now or later. The dispatch fills it; a handler may copy it. */
 typedef struct pump_link_call_ctx {
     tpp_link *link;
     const pump_link_codecs *codecs;
-    uint32_t call_id, deadline_ms;               /* deadline_ms: what was left at delivery */
+    uint32_t call_id, deadline_ms;               /**< deadline_ms: what was left at delivery */
 } pump_link_call_ctx;
 
-/* Answer Ping through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
+/** Answer Ping through tpp_link_reply_msg: status 0 sends rep, another status sends no payload. */
 static inline int32_t pump_link_reply_ping(
         const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_DONE_MAX_SIZE];
@@ -52,15 +67,16 @@ static inline int32_t pump_link_reply_ping(
                               status == 0 ? rep : 0, scratch, sizeof scratch, now_ms);
 }
 
-/* Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
+/** Handlers of the side that receives; a NULL member means no handler (TPP_LINK_E_NO_HANDLER). */
 typedef struct pump_link_handlers {
     uint32_t struct_size;
     const pump_link_codecs *codecs;
-    void *user;                                  /* passed to the handlers */
+    void *user;                                  /**< passed to the handlers */
     int32_t (*ping)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req);
 } pump_link_handlers;
 
-/* Set cfg->user to a pump_link_handlers and cfg->on_message, cfg->on_request to these. */
+/** Set cfg->user to a pump_link_handlers and cfg->on_message to this function. */
 int32_t pump_link_on_message(void *user, const tpp_link_message *m);
+/** Set cfg->on_request to this function; cfg->user must be a pump_link_handlers. */
 int32_t pump_link_on_request(void *user, const tpp_link_request *r);
 #endif
