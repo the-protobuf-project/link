@@ -871,7 +871,7 @@ The order of the steps of the application: `X_attach(&hub, &service)` for each s
 - Routing: a message or a request goes to the service that owns the id; an id that no attached service owns, and a removed id, is answered UNKNOWN_ID. An item goes to the service whose slot holds the call (by the side and the call id); an item that no service holds is answered NO_HANDLER. A session event goes to every service, a call event to the service that owns the call.
 - `tpp_link_hub_on_event` keeps the application's own hook, because the config's `on_event` is the hub's: the hub calls it last, once for every event. Call it before `fill`.
 - `poll` runs the poll of every service, in the order of attach, and returns 1 when any consumed or retried something, or when the core took a kept reply (step the link again), else 0.
-- Kept replies (being implemented, 2026-12-27; generator.md 12.7): when the core refuses a reply of a served call with WOULD_BLOCK, the generated `PREFIX_reply_METHOD` (and `finish_` and `fail_` of a served stream) keeps the encoded reply in a slot of the service and returns OK; the poll sends it after `TPP_LINK_EV_CAN_SEND`, oldest first, and a call that ends first drops it. With no slot free the function returns WOULD_BLOCK and nothing was kept: the handler keeps the reply itself.
+- Kept replies (generator.md 12.7; a slot grows from 40 to 80 bytes on a 64-bit machine, 8 slots by default, so the starter device object grows from 384 to 712 bytes; `PREFIX_SLOTS` lowers it): when the core refuses a reply of a served call with WOULD_BLOCK, the generated `PREFIX_reply_METHOD` (and `finish_` and `fail_` of a served stream) keeps the encoded reply in a slot of the service and returns OK; the poll sends it after `TPP_LINK_EV_CAN_SEND`, oldest first, and a call that ends first drops it. With no slot free the function returns WOULD_BLOCK and nothing was kept: the handler keeps the reply itself.
 
 Cost: a message costs at most one dispatch call for each service, with nothing decoded until the owner is reached; no allocation, no lock. The tests are runtime-cpp link/tests/hub (attach, fill, route, events and an end-to-end run over a wire in memory).
 
@@ -1371,7 +1371,7 @@ is free, and call when the table of calls issued is full. Nothing is queued or l
 retries after TPP_LINK_EV_CAN_SEND (arg is 0) or the next tick. A best-effort message also holds a tx slot until
 the transport takes it, so a slow transport shows as WOULD_BLOCK, not as memory growth. Strict priority can starve a low
 channel (spec.md section 5, Channels, sequence numbers and sending order); the would_block counter shows it. Kotlin
-suspends instead. The core never keeps a refused reply: the generated service layers do (Link's queue in Kotlin; `Limits::parked` in C++, section 5.1; a slot of the service in C, section 2.2, being implemented).
+suspends instead. The core never keeps a refused reply: the generated service layers do (Link's queue in Kotlin; `Limits::parked` in C++, section 5.1; a slot of the service in C, section 2.2).
 
 Best effort: a copy inside the staleness window of 16 is dropped (drop_stale_seq, spec.md section 5.2). A fragment above
 the slot's next_offset is a gap (drop_gap) and later fragments find no slot (drop_no_slot, spec.md section 6.2).
