@@ -87,3 +87,42 @@ The lint rules ask for a web API; Link has none. These are the shapes that follo
   edition 2024 file fails it too, and cannot carry the Java options that `core::0191::java-package` asks for.
 
 No `link.lock` is committed: the lock is written by the first run of the generator (see "Generate code").
+
+## Run it
+
+The device of this service, in C, is in the repository runtime-cpp, next to this one: [`link/examples/starter`](https://github.com/the-protobuf-project/runtime-cpp/tree/main/link/examples/starter). It compiles copies of the
+golden files of the cases `starter_device` and `starter_host` of the plugin (the six C files each, with `api=service` and the role; `golden_test.sh` there fails when a copy differs from the golden file here),
+a hand-written codec and a device that keeps the last 60 readings. All commands below are run in runtime-cpp.
+
+**The device on a computer.** It talks UDP on 127.0.0.1 and prints what it does:
+
+```sh
+bazelisk run //link/examples/starter:starter_device -- 4000 4001      # LOCAL_PORT REMOTE_PORT [SECONDS]
+bazelisk test //link/examples/starter:computer_test --test_output=all  # the device and a host in C, about 17 s, no Kotlin
+```
+
+The test shows the session open with 3 names, three readings, `ConfigureReporting` changing the interval, `ReplayReadings` returning the ring in order to a slow consumer, a count of 61 refused, a cancelled replay
+and a replay past its deadline each reaching the device's `ended` step, and a replay that works after each.
+
+**The host in Kotlin.** The host of the starter in Kotlin is a program of the repository runtime-kotlin (`link/examples/starter`, deploy jar `host_deploy.jar`), built from the Kotlin files of the case `starter`.
+`cross_test` starts the device and that jar on two UDP ports on 127.0.0.1 and expects the lines `host: session open: names agreed 3, schemas equal true`, `host: PublishReading: ...`, `host: ConfigureReporting: ...`
+and `host: ReplayReadings: ... items in order`, and exit code 0:
+
+```sh
+(cd ../runtime-kotlin && bazelisk build //link/examples/starter:host_deploy.jar --repo_env=ANDROID_HOME=/opt/homebrew/share/android-commandlinetools) \
+    && touch ../runtime-kotlin/bazel-bin/link/examples/starter/host_deploy.jar
+bazelisk test //link/examples/starter:cross_test --test_output=all
+```
+
+Without the jar, or with one older than its sources, the test fails and prints that command: that is its designed behaviour. On 2026-12-27 it passed against the jar that was built that day (5 s: the session
+with 3 names, three readings, `ConfigureReporting` 100 ms, a replay of 10 readings to a slow collector, and a count of 61 refused).
+
+**The board.** The same `device.c` is built as a firmware for the ESP32-S3 with ESP-IDF, over Bluetooth (NimBLE) or UDP over Wi-Fi (the transport is a Kconfig choice; the SSID, the password and the address of the host are
+set in menuconfig). Both are compiled and linked by the board's build script, which needs ESP-IDF and the Xtensa toolchain on the machine and downloads nothing:
+
+```sh
+bash link/platforms/boards/esp32s3/build.sh OUTPUT_DIRECTORY    # outside the repository; the rows starter-bluetooth-c and starter-udp-c
+```
+
+The images are about 454 KB (Bluetooth) and 751 KB (UDP) and have never been flashed; the temperature of the firmware is a ramp, not the chip's sensor. The README of the device in runtime-cpp
+has the sizes, the commands to generate the C files again, and what to change for a service of your own.
