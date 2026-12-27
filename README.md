@@ -38,6 +38,7 @@ runtime must pass, and the plugin. The code that runs is in the runtimes.
 | --- | --- |
 | [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) (C and C++) | UDP, serial, in-memory, Bluetooth (the peripheral) |
 | [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) (Kotlin, Android) | UDP, in-memory, Bluetooth (the central) |
+| [runtime-go](https://github.com/the-protobuf-project/runtime-go) (Go, `link/`; backends on macOS and Linux) | UDP, serial, in-memory; Bluetooth and CAN are skeletons. It passes every vector but the 189 that need security, and the interop tests against the C peer in both roles |
 
 ## Get it
 
@@ -72,7 +73,7 @@ has every option and the kiln command.
   learns the final status.
 - **Best-effort messages** arrive once or not at all.
 - **Calls** have a deadline, one reply and a status code, and can be cancelled.
-- **Streaming calls** (spec 7.7) work in the C core, the C++ layer and the Kotlin runtime, tested
+- **Streaming calls** (spec 7.7) work in the C core, the C++ layer, the Kotlin runtime and the Go runtime, tested
   with the shared vectors and against each other (docs/interop.md section 8). The generator
   accepts streaming methods and writes them in the service API below.
 - **Generated services** (`api=service`, docs/generator.md section 12): each service of a `.proto`
@@ -83,7 +84,7 @@ has every option and the kiln command.
   reply that the core cannot take for the moment is kept and sent later, by the Link in Kotlin and
   C++ and by the generated C service (built; generator.md 12.7, "Kept replies", and plugin/README.md, "The C service API").
 - **The starter** (`examples/starter`, docs/generator.md 12.14) runs on both ends: a C device for a
-  computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host, tested against each other
+  computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host and a Go host, tested against each other
   over UDP on loopback and in memory. The code runs end to end in the tests of the plugin and of
   both runtimes; the firmware has been compiled and never run on a board.
 - **A small C core.** The code of the C core is held to 24,576 bytes on Cortex-M4 (GCC `-Os`, streaming on; 21,495 measured on 2026-12-27 at commit ae96e81 of runtime-cpp), and its

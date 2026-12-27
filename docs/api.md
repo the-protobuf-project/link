@@ -1,15 +1,15 @@
 # Link v1: API design
 
-Status: draft. A C core with a C++20 API over it (runtime-cpp) and a Kotlin runtime (runtime-kotlin) exist; the C
-core with its C++ layer and the Kotlin runtime pass the same conformance vectors. Section 1.4 (Connect and Use) is
+Status: draft. A C core with a C++20 API over it (runtime-cpp) and a Kotlin runtime (runtime-kotlin) exist, and a Go runtime (runtime-go, folder link); the C
+core with its C++ layer and the Kotlin runtime pass the same conformance vectors, and the Go runtime passes all but the 189 cases that need security. Section 1.4 (Connect and Use) is
 written in all three: UDP, serial, memory and Bluetooth (the peripheral) in C and C++; UDP, memory and Bluetooth (the central)
 in Kotlin. It follows the code, and says where the three differ. Section 7.1 says what is built for boards. Nothing has run
 on hardware: no board and no phone. Nothing is released or published.
 Sections 2 and 2.1 sketch the header; the header that is built is link/include/tpp/link.h of runtime-cpp. Names are
 provisional (section 11). The
 wire format is in spec.md and is referred to by section number and title (for example section 3, The packet; section 4,
-Transports; section 7, Messages and calls). Three runtimes read one spec: a C core with a stable ABI (no I/O, heap,
-threads or globals), a C++20 header layer over it, and a Kotlin implementation written again from the spec.
+Transports; section 7, Messages and calls). Four runtimes read one spec: a C core with a stable ABI (no I/O, heap,
+threads or globals), a C++20 header layer over it, and a Kotlin and a Go implementation each written again from the spec.
 
 ## 1. What the user writes
 The example is a thermometer. The device publishes a reading (topic, best effort, channel 1, id 32) and serves
