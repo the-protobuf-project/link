@@ -1,6 +1,6 @@
 //! Target c: NAME.link.h.
 
-use super::{Ctx, codec_msgs, headers, line as p, lit, receives, sends, words};
+use super::{Ctx, codec_msgs, headers, line as p, lit, receives, sends, size_msgs, unary, words};
 use crate::digest::as_u32;
 use crate::names::{c_type, short, snake, upper};
 
@@ -34,7 +34,7 @@ pub fn header(ctx: &Ctx) -> String {
         p(&mut o, format!("#define {pre}_ID_{} {}u", upper(&i.name), i.id));
     }
     p(&mut o, format!("#define {pre}_CHANNELS_NEEDED {}u", m.channels_needed));
-    for c in codec_msgs(s) {
+    for c in size_msgs(s) {
         p(&mut o, format!("#define {pre}_{}_MAX_SIZE {}u", upper(&msg_name(c)), c.max_size));
     }
     for i in s.items.iter().filter(|i| i.kind == "call") {
@@ -70,7 +70,7 @@ pub fn header(ctx: &Ctx) -> String {
             format!("#define {pre}_{n}_CODEC(enc, dec) \\\n    {{ .encode = (enc), .decode = (dec), .max_size = {pre}_{n}_MAX_SIZE }}"),
         );
     }
-    for i in s.items.iter().filter(|i| sends(role, i)) {
+    for i in unary(s).filter(|i| sends(role, i)) {
         o += &wrapper(ctx, i);
     }
     if s.items.iter().any(|i| i.kind == "call" && receives(role, i)) {
@@ -175,7 +175,7 @@ fn handlers(ctx: &Ctx) -> String {
             "typedef struct {cp}_handlers {{\n    uint32_t struct_size;\n    const {cp}_codecs *codecs;\n    void *user;                                  /* passed to the handlers */"
         ),
     );
-    for i in ctx.svc.items.iter().filter(|i| receives(role, i)) {
+    for i in unary(ctx.svc).filter(|i| receives(role, i)) {
         let t = c_type(&i.input.full_name);
         if i.kind == "topic" {
             p(&mut o, format!("    int32_t (*{})(void *user, const {t} *m);", i.name));

@@ -1,0 +1,2 @@
+--link_out: acme.stream.v1.Pump.Push: a call must be acknowledged (link.yaml line 4)
+acme.stream.v1.Pump.Pull: a streaming method cannot be a topic

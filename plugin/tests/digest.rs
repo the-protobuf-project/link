@@ -47,3 +47,16 @@ fn schema_digest_of_5_4() {
     assert_eq!(hex(d), "e5afa9bc");
     assert_eq!(as_u32(d), 0xbca9afe5);
 }
+
+#[test]
+fn a_stream_kind_word_is_part_of_the_creation_text_12_2() {
+    // The entry of generator.md 12.2: the History stream is entry 35, after the three entries of 5.3.
+    let text =
+        creation_text(35, "server_stream", "acme.thermo.v1.Thermometer.History", "acme.thermo.v1.HistoryRequest", "acme.thermo.v1.Reading");
+    assert_eq!(text, "35|server_stream|acme.thermo.v1.Thermometer.History|acme.thermo.v1.HistoryRequest|acme.thermo.v1.Reading");
+    let h = entry_hash(&text);
+    assert_eq!(hex(h), "da2dd659");
+    let d3 = from_hex("7fbebb14").unwrap();
+    assert_eq!(hex(prefix(d3, h)), "e8838b2b");
+    assert_eq!(as_u32(prefix(d3, h)), 0x2b8b83e8);
+}

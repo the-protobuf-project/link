@@ -66,7 +66,7 @@ pub fn finish(m: &mut Model, cfg: &Config, opts: &Opts) -> Result<(), Vec<String
             }
         }
         let params: Vec<String> = msgs.iter().map(|c| codec_param(&c.full_name, &c.package)).collect();
-        for i in &s.items {
+        for i in s.items.iter().filter(|i| !i.streams()) {
             let name = member(i);
             if params.contains(&name) {
                 errs.push(format!("{}: kotlin: the member {name} of the codecs class has the name of a codec parameter", i.full_name));

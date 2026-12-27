@@ -48,17 +48,32 @@ pub fn receives(role: Role, i: &Item) -> bool {
     role == Role::Both || (role == Role::Device) != from_device(i)
 }
 
-/// The payload messages that need a codec, once each: the input of every item and the output of every call.
-pub fn codec_msgs(svc: &Service) -> Vec<&MessageRef> {
+/// The topics and calls of a service: what the flat output writes functions and handlers for. A stream item gets only its id and
+/// the sizes of its payloads (generator.md 12.3: the flat layer has no stream wrapper; the service API has).
+pub fn unary(svc: &Service) -> impl Iterator<Item = &Item> {
+    svc.items.iter().filter(|i| !i.streams())
+}
+
+fn msgs<'a>(items: impl Iterator<Item = &'a Item>, replies: fn(&Item) -> bool) -> Vec<&'a MessageRef> {
     let mut v: Vec<&MessageRef> = vec![];
-    for i in &svc.items {
-        for m in [Some(&i.input), (i.kind == "call").then_some(&i.output)].into_iter().flatten() {
+    for i in items {
+        for m in [Some(&i.input), replies(i).then_some(&i.output)].into_iter().flatten() {
             if !v.iter().any(|x| x.full_name == m.full_name) {
                 v.push(m);
             }
         }
     }
     v
+}
+
+/// The payload messages that need a codec, once each: the input of every topic and call and the output of every call.
+pub fn codec_msgs(svc: &Service) -> Vec<&MessageRef> {
+    msgs(unary(svc), |i| i.kind == "call")
+}
+
+/// The payload messages that have a size constant, once each: those of codec_msgs, and the request and reply of every stream.
+pub fn size_msgs(svc: &Service) -> Vec<&MessageRef> {
+    msgs(svc.items.iter(), |i| i.kind != "topic")
 }
 
 /// The header that declares the payload types of a file: c_include, else foo/bar.proto becomes foo/bar.pb.h.

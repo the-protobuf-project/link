@@ -1,7 +1,7 @@
 //! Target c: NAME.link.c, the prefix digests and the two dispatch functions.
 
 use super::c_header::{macro_prefix, msg_name};
-use super::{Ctx, line as p, lit, receives};
+use super::{Ctx, line as p, lit, receives, unary};
 use crate::digest::as_u32;
 use crate::model::Item;
 use crate::names::{c_type, upper};
@@ -40,7 +40,7 @@ pub fn source(ctx: &Ctx) -> String {
             unused("topic")
         ),
     );
-    for i in &s.items {
+    for i in unary(s) {
         let id = format!("{pre}_ID_{}", upper(&i.name));
         if i.kind == "call" {
             p(&mut o, format!("    case {id}:\n        return TPP_LINK_E_UNSUPPORTED;      /* a call id in on_message */"));
@@ -60,7 +60,7 @@ pub fn source(ctx: &Ctx) -> String {
             unused("call")
         ),
     );
-    for i in &s.items {
+    for i in unary(s) {
         let id = format!("{pre}_ID_{}", upper(&i.name));
         if i.kind == "topic" {
             p(&mut o, format!("    case {id}:\n        return TPP_LINK_E_UNSUPPORTED;      /* a topic id in on_request */"));

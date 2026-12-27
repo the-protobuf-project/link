@@ -1,0 +1,144 @@
+{
+  "channels_needed": 6,
+  "digests": [
+      "00000000",
+      "f430a572",
+      "18b5eea8",
+      "e84bf36c",
+      "d8b7e9e1"
+  ],
+  "entries": [
+    {
+      "digest": "f430a572",
+      "hash": "74ec759f",
+      "id": 32,
+      "input": "acme.stream.v1.Item",
+      "kind": "bidi_stream",
+      "name": "acme.stream.v1.Pump.Chat",
+      "output": "acme.stream.v1.Item",
+      "removed": false
+    },
+    {
+      "digest": "18b5eea8",
+      "hash": "67d6d3aa",
+      "id": 33,
+      "input": "acme.stream.v1.Item",
+      "kind": "call",
+      "name": "acme.stream.v1.Pump.Ping",
+      "output": "acme.stream.v1.Done",
+      "removed": false
+    },
+    {
+      "digest": "e84bf36c",
+      "hash": "72c8bd70",
+      "id": 34,
+      "input": "acme.stream.v1.PullRequest",
+      "kind": "server_stream",
+      "name": "acme.stream.v1.Pump.Pull",
+      "output": "acme.stream.v1.Item",
+      "removed": false
+    },
+    {
+      "digest": "d8b7e9e1",
+      "hash": "85aeac8c",
+      "id": 35,
+      "input": "acme.stream.v1.Item",
+      "kind": "client_stream",
+      "name": "acme.stream.v1.Pump.Push",
+      "output": "acme.stream.v1.Done",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 256,
+  "schema_digest": {"hex": "60c11b1c", "u32": 471581024},
+  "services": [
+    {
+      "c_prefix": "pump_link",
+      "cpp_namespace": "acme::stream::v1::link",
+      "doc": "A pump that moves items both ways.",
+      "file": "acme/stream/v1/stream.proto",
+      "full_name": "acme.stream.v1.Pump",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sends one item and gets the count back.",
+          "full_name": "acme.stream.v1.Pump.Ping",
+          "id": 33,
+          "idempotent": false,
+          "input": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Item", "max_size": 6},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "ping",
+          "output": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Done", "max_size": 6},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 5,
+          "deadline_ms": 20000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "The host streams items; the device answers once at the end.",
+          "full_name": "acme.stream.v1.Pump.Push",
+          "id": 35,
+          "idempotent": false,
+          "input": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Item", "max_size": 6},
+          "kind": "client_stream",
+          "method_class": "custom",
+          "name": "push",
+          "output": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Done", "max_size": 6},
+          "position": 4,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 3,
+          "deadline_ms": 10000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "One request, a stream of items.",
+          "full_name": "acme.stream.v1.Pump.Pull",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.PullRequest", "max_size": 6},
+          "kind": "server_stream",
+          "method_class": "custom",
+          "name": "pull",
+          "output": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Item", "max_size": 6},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Items both ways.",
+          "full_name": "acme.stream.v1.Pump.Chat",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Item", "max_size": 6},
+          "kind": "bidi_stream",
+          "method_class": "custom",
+          "name": "chat",
+          "output": {"file": "acme/stream/v1/stream.proto", "fixed": false, "full_name": "acme.stream.v1.Item", "max_size": 6},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "pump",
+      "package": "acme.stream.v1"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+protoc-gen-link: warning: acme.stream.v1.Pump.Chat: the bidi_stream shares channel 2 with acme.stream.v1.Pump.Ping: a stream holds the in-flight position of its channel while an item is in flight, so other acknowledged messages of that channel get WOULD_BLOCK; give the stream a channel of its own in link.yaml

@@ -1,0 +1,7 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.stream.v1.Pump.Push"
+    delivery: best_effort
+  - match: "acme.stream.v1.Pump.Pull"
+    kind: topic

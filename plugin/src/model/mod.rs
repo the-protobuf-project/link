@@ -1,6 +1,7 @@
 //! The resolved Model (generator.md section 3): every default and every check lives here.
 
 mod build;
+mod candidates;
 mod hints;
 pub mod kotlin;
 pub mod schema;
@@ -26,6 +27,45 @@ pub struct MessageRef {
     pub fixed: bool,
 }
 
+/// The shape of a method: how many messages travel each way (generator.md 12.3). The two flags of the method decide it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// One request, one reply (a call), or one message and no reply (a topic).
+    Unary,
+    /// The caller streams items, one reply.
+    ClientStream,
+    /// One request, a stream of reply items.
+    ServerStream,
+    /// Items both ways.
+    BidiStream,
+}
+
+impl Shape {
+    /// The shape of a method from its client_streaming and server_streaming flags.
+    pub fn of(client: bool, server: bool) -> Shape {
+        match (client, server) {
+            (false, false) => Shape::Unary,
+            (true, false) => Shape::ClientStream,
+            (false, true) => Shape::ServerStream,
+            (true, true) => Shape::BidiStream,
+        }
+    }
+    /// The word of the shape: unary, client_stream, server_stream or bidi_stream. For a stream it is also the kind word of the
+    /// lock entry and of the contract.
+    pub fn word(self) -> &'static str {
+        match self {
+            Shape::Unary => "unary",
+            Shape::ClientStream => "client_stream",
+            Shape::ServerStream => "server_stream",
+            Shape::BidiStream => "bidi_stream",
+        }
+    }
+    /// True for the three stream shapes.
+    pub fn streams(self) -> bool {
+        self != Shape::Unary
+    }
+}
+
 /// One live method of the table.
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -33,8 +73,10 @@ pub struct Item {
     pub position: u32,
     /// Message id.
     pub id: u32,
-    /// topic or call.
+    /// topic, call, client_stream, server_stream or bidi_stream: the kind word of the lock entry.
     pub kind: String,
+    /// The shape of the method; a stream shape is also the kind.
+    pub shape: Shape,
     /// Method full name.
     pub full_name: String,
     /// Method name as written in the proto.
@@ -51,9 +93,10 @@ pub struct Item {
     pub delivery: String,
     /// Deadline of a call in ms.
     pub deadline_ms: u64,
-    /// Payload sent by the caller or publisher.
+    /// Payload sent by the caller or publisher; for a stream the type of the request, or of each request item.
     pub input: MessageRef,
-    /// Payload of the reply (Empty for a topic).
+    /// Payload of the reply: the type of the reply, or of each reply item of a stream. For a topic it is the message that the proto
+    /// names (google.protobuf.Empty or a message with no fields) and its size is 0.
     pub output: MessageRef,
     /// Calling twice equals once.
     pub idempotent: bool,
@@ -65,6 +108,23 @@ pub struct Item {
     pub resource: Option<String>,
     /// The fields above that are the plugin's guess because no fact gave them, sorted: doc, idempotent, method_class, read_only, resource.
     pub derived: Vec<&'static str>,
+}
+
+impl Item {
+    /// True for a client_stream, server_stream or bidi_stream item.
+    pub fn streams(&self) -> bool {
+        self.shape.streams()
+    }
+    /// The kind in words for a comment: Topic, Call, Client stream, Server stream or Bidi stream.
+    pub fn label(&self) -> &'static str {
+        match (self.kind.as_str(), self.shape) {
+            ("topic", _) => "Topic",
+            (_, Shape::Unary) => "Call",
+            (_, Shape::ClientStream) => "Client stream",
+            (_, Shape::ServerStream) => "Server stream",
+            (_, Shape::BidiStream) => "Bidi stream",
+        }
+    }
 }
 
 /// A service with its items.

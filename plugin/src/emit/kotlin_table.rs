@@ -21,7 +21,7 @@ fn largest(items: &[Item], from: &str) -> u64 {
     let sizes = items.iter().map(|i| {
         if i.direction == from {
             i.input.max_size
-        } else if i.kind == "call" {
+        } else if i.kind != "topic" {
             i.output.max_size
         } else {
             0
@@ -76,6 +76,9 @@ pub fn constants(ctx: &Ctx) -> Vec<String> {
     for i in &s.items {
         let u = upper(&i.name);
         v.push(member(&describe(i), &format!("public const val {u}_ID: Int = {}", i.id)));
+        if i.streams() {
+            continue;
+        }
         v.push(member(&format!("The channel of {}.", i.proto_name), &format!("public const val {u}_CHANNEL: Int = {}", i.channel)));
         if i.kind == "call" {
             v.push(member(

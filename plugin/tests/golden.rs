@@ -101,3 +101,4 @@ cases!(kotlin_names, kotlin_keyword);
 cases!(empty_msgs, empty_warn, empty_topic_rule, empty_call_rule, empty_glob);
 cases!(ed2023_presence, ed2023_enums, ed2023_delimited, ed2023_delimited_file, ed2023_oneof, ed2023_equal, proto3_equal, ed2023_error);
 cases!(ed2024_visibility, ed2024_features);
+cases!(stream_shapes, stream_errors);

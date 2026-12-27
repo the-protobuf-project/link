@@ -12,6 +12,28 @@ pub fn class(name: &str) -> &'static str {
         .map_or("custom", |(_, c)| c)
 }
 
+/// The warnings for streaming methods that share a channel with another live method (generator.md 12.3, rule 5), one per stream,
+/// in the order of the items. A stream holds the in-flight position of its channel while an item is in flight (spec.md 7.7), so
+/// the other acknowledged messages of that channel get WOULD_BLOCK.
+pub fn shared_channels(items: &[&Item]) -> Vec<String> {
+    let mut out = vec![];
+    for s in items.iter().filter(|i| i.streams()) {
+        let others: Vec<&str> =
+            items.iter().filter(|o| o.channel == s.channel && o.full_name != s.full_name).map(|o| o.full_name.as_str()).collect();
+        if !others.is_empty() {
+            out.push(format!(
+                "{}: the {} shares channel {} with {}: a stream holds the in-flight position of its channel while an item is in flight, \
+so other acknowledged messages of that channel get WOULD_BLOCK; give the stream a channel of its own in link.yaml",
+                s.full_name,
+                s.kind,
+                s.channel,
+                others.join(", ")
+            ));
+        }
+    }
+    out
+}
+
 /// The warning for a call that returns google.protobuf.Empty and that no rule of link.yaml names, or None.
 ///
 /// Such a method is an acknowledged call from host to device by default, which is the wrong direction for a sensor

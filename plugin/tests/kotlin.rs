@@ -6,6 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
+/// The cases whose Kotlin golden files runtime-kotlin does not compile yet: a later package lists each in
+/// link/tests/generated/BUILD.bazel and takes it out of this list. The list only shrinks.
+const WAITING: [&str; 1] = ["stream_shapes"];
+
 fn tests() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
@@ -146,13 +150,18 @@ fn every_kotlin_golden_file_is_listed_in_the_bazel_package() {
         return;
     };
     for case in kotlin_cases() {
+        let waits = WAITING.contains(&case.as_str());
         let golden = tests().join("cases").join(&case).join("golden");
         let mut f = vec![];
         files(&golden, &mut f);
         for p in f.iter().filter(|p| p.extension().is_some_and(|x| x == "kt")) {
             let rel = p.strip_prefix(&golden).unwrap().display().to_string();
             let listed = text.contains(&format!("\"{case}\"")) && text.contains(&format!("\"{rel}\""));
-            assert!(listed, "{case}/{rel} is not in {}", build.display());
+            if waits {
+                assert!(!listed, "{case} is in {}: take it out of WAITING in tests/kotlin.rs", build.display());
+            } else {
+                assert!(listed, "{case}/{rel} is not in {}", build.display());
+            }
         }
     }
 }

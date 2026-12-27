@@ -30,7 +30,7 @@ pub fn header(ctx: &Ctx) -> String {
     p(&mut o, format!("inline constexpr std::uint32_t kChannelsNeeded = {};", m.channels_needed));
     let mut seen = vec![];
     for i in &s.items {
-        for r in [&i.input, &i.output] {
+        for r in [Some(&i.input), (i.kind != "topic").then_some(&i.output)].into_iter().flatten() {
             if r.full_name != "google.protobuf.Empty" && !seen.contains(&r.full_name) {
                 seen.push(r.full_name.clone());
                 p(&mut o, format!("inline constexpr std::size_t k{}MaxSize = {};", short(&r.full_name, &r.package), r.max_size));
@@ -38,6 +38,11 @@ pub fn header(ctx: &Ctx) -> String {
         }
     }
     for i in &s.items {
+        if i.streams() {
+            p(&mut o, format!("\n// Stream {} ({}): only the id; the flat layer has no stream descriptor.", i.proto_name, i.kind));
+            p(&mut o, format!("inline constexpr std::uint32_t k{}Id = {};", i.proto_name, i.id));
+            continue;
+        }
         let (n, t) = (&i.proto_name, cpp_type(&i.input.full_name, &i.input.package));
         let d = if i.delivery == "acknowledged" { "acknowledged" } else { "best effort" };
         let kind = if i.kind == "topic" { "Topic" } else { "Call" };

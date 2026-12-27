@@ -24,3 +24,5 @@ cases/rename | SetPeriod renamed from SetInterval (renamed_from): the lock keeps
 cases/thermometer | The example: a topic must reply google.protobuf.Empty (generator contract), ms and uptime_s are uint32 for the bounds, ids depend on the names.
 cases/thermometer_facts | The thermometer with a kiln facts file as input: same Empty topic and uint32 fields.
 cases/unbounded | Error case: fields with no bound (string, repeated, map); its golden is the error text, which names these fields.
+cases/stream_shapes | A client stream, a server stream, a bidi stream and a call (Push, Pull, Chat, Ping): the shapes of generator.md 12.3; AIP wants resources and standard methods.
+cases/stream_errors | Error case: a stream that is a topic and a best-effort stream; its golden is the error text.
