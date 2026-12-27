@@ -39,7 +39,7 @@ An attempt of the updater has two more states that the device does not have: PLA
 
 ## 4. How an updater that connects learns the state
 
-Always the same two reads, in this order, whatever the updater believes: GetUpdateStatus (the device, and the latest attempt), then ListUpdateAttempts with max_count 8 when the attempt_id of the latest is not the one in the record, or when the record has an open attempt that is not the latest.
+Always the same two reads, in this order, whatever the updater believes: InspectUpdateStatus (the device, and the latest attempt), then ReplayUpdateAttempts with max_count 8 when the attempt_id of the latest is not the one in the record, or when the record has an open attempt that is not the latest.
 
 | What the record says | What the device says | The updater does |
 | --- | --- | --- |

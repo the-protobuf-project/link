@@ -45,7 +45,7 @@ The two protections are different things. Link's encryption says who may talk to
 | Failed attempts | Five since the last restart, then TOO_MANY_FAILURES | Bounds the wear that A1 can cause; the counter is RAM, so a restart clears it and an attacker cannot restart the device. It also blocks the real updater: the application may offer a way to clear it (a button, a restart). |
 | One attempt, one upload call | Always | No second writer. |
 | Time | None on the device | There is no wall clock. A call has a deadline; an attempt has none. |
-| Messages | At most 256 bytes; chunks at most 4096 | The generator's bounds (generator.md section 8). |
+| Messages | At most 256 bytes; chunks at most 240 | The generator's bounds (generator.md section 8). |
 
 ## 5. Out of scope, and why
 

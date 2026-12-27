@@ -1,6 +1,6 @@
 # Updates: open questions for the owner, and the work packages
 
-Status: design, stopped for review. Every recommendation here is mine; none is a decision. Nothing has been built or run.
+Status: design, stopped for review. Every recommendation here is mine; none is a decision. Work package 1 is done with the working defaults of Q12 and Q13 (the folder updates/, package tpp.updates.v1, service Updates, C prefix updates_link); the rest has not been built or run.
 
 ## 1. Questions for the owner, each with a recommendation
 
@@ -16,7 +16,7 @@ Status: design, stopped for review. Every recommendation here is mine; none is a
 | Q8 | Where do the groups of a device come from? | From the updater's own registry only; the device's facts are used only to withhold an offer. | rollout.md |
 | Q9 | eFuse anti-rollback, secure boot, flash encryption: ever? | Not in this work; reconsider when the product has a key ceremony and a recovery plan. Burning is irreversible and the board has no spare. | threats.md section 5 |
 | Q10 | A provider of Ed25519 for the C tests. The Mbed TLS files of Link's test provider have none. | Monocypher, libsodium, or OpenSSL 1.1.1 or later, kept outside the repository and found through a setting, as Link's tests find Mbed TLS (its README: "not vendored and never downloaded"). All need a download, which only the owner may allow; so do the P-256 vector sets of WP2. Licences were not checked here. | platform-app.md section 2 |
-| Q11 | Channels and the stream window of a product. | Two channels for updates (control, transfer), a link with at least two more channels than the product uses, stream_window 2 and staging_count 2 on the device. | service.md section 1 |
+| Q11 | Channels and the stream window of a product. | Three channels for updates (control, transfer, history), a link with at least three more channels than the product uses, stream_window 2 and staging_count 2 on the device. | service.md section 1 |
 | Q12 | Where do the proto, link.yaml and the vectors live? | In an updates folder at the root of the link repository (proto, vectors), because the runtimes already look for that repository beside them and nothing of Link depends on it. A repository of their own is the alternative. | layering.md section 6 |
 | Q13 | The names: package and service. | tpp.updates.v1 and Updates, C prefix updates_link; the ids are appended to the lock in order of name. Working names. | service.md |
 | Q14 | The ESP-IDF bootloader option CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE (default n) must be on for a trial boot, and it lives in the bootloader. Is it on the owner's board? If not, turning it on is a bootloader flash by cable. | Decide when the board is next connected; until then the ESP adaptor reports no trial boot and the device refuses every offer (UNSUPPORTED_PLATFORM). Nothing is flashed by this work. | platform-map.md section 1 |

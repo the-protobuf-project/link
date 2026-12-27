@@ -78,7 +78,7 @@ The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one o
 | A reset one tick after the first start of the new image, after the health hook says OK, between the boot confirm and the journal record | ROLLED_BACK (TRIAL_RESET) with the reset reason; ROLLED_BACK; CONFIRMED (row 7 of states.md section 4). |
 | The health hook says FAILED; says NOT_YET until the timeout | ROLLED_BACK (HEALTH_FAILED); ROLLED_BACK (CONFIRM_TIMEOUT). |
 | Each confirm mode with and without ConfirmUpdate and with and without the healthy time | The conditions of states.md section 5. |
-| RollbackUpdate in a trial; after a confirm; ConfirmUpdate after a rollback | ROLLED_BACK; FAILED_PRECONDITION; FAILED_PRECONDITION. |
+| RevertUpdate in a trial; after a confirm; ConfirmUpdate after a rollback | ROLLED_BACK; FAILED_PRECONDITION; FAILED_PRECONDITION. |
 | The image that boots has another version than offered | ROLLED_BACK (VERSION_MISMATCH). |
 | An offer while the running image is unconfirmed | REFUSED (TRIAL_PENDING). |
 | A platform that cannot try a slot once | Offer refused (UNSUPPORTED_PLATFORM). |

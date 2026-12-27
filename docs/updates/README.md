@@ -1,6 +1,6 @@
 # updates: a firmware update capability above Link
 
-Status: design, stopped for review. No code, no proto yet; nothing was built, run or flashed. Issue link#25 (the design), under link#24.
+Status: design, stopped for review. The proto and its link.yaml exist since work package 1 (the folder `updates/` at the root of this repository, working defaults of plan.md Q12 and Q13, issue link#24); there is no runtime code, and nothing was run or flashed on a device. Issue link#25 (the design), under link#24.
 
 **What it is.** A generic updater for a device: the updater offers a signed release, the device downloads it into the slot that is not running, checks it, switches once on trial, and keeps the new image only when it is confirmed; if it is not, the old image comes back. Every attempt is recorded on the device and by the updater. It is a service that runs on Link: defined in a proto, generated like any other (generator.md section 12), and Link itself does not change. It lives in a folder of its own, `updates`, in each runtime, which depends on `link` and never the reverse.
 
@@ -35,14 +35,14 @@ Working name `tpp.updates.v1.Updates`; the updater is the caller unless it says 
 
 | RPC or topic | Direction | Purpose |
 | --- | --- | --- |
-| GetUpdateStatus | updater to device | The device's facts (product, hardware, running version, floor, chunk limit, slot size) and the state of an attempt. First call of every session. |
+| InspectUpdateStatus | updater to device | The device's facts (product, hardware, running version, floor, chunk limit, slot size) and the state of an attempt. First call of every session. |
 | OfferUpdate | updater to device | Hand over a signed manifest; the device checks it and answers accepted, already accepted, or refused with a reason, and the offset to continue at. |
 | UploadImage (client stream) | updater to device | Chunks of the image, each with its offset; one call is one segment; credit follows the flash write. |
 | ApplyUpdate | updater to device | Verify again, mark the slot for one trial boot, reply, restart. |
 | ConfirmUpdate | updater to device | The updater's part of the confirm of a trial boot. |
-| RollbackUpdate | updater to device | Give up a trial boot and restart on the old image. |
+| RevertUpdate | updater to device | Give up a trial boot and restart on the old image. |
 | CancelUpdate | updater to device | End an attempt before the switch. |
-| ListUpdateAttempts (server stream) | updater to device | The device's bounded history, newest first. |
+| ReplayUpdateAttempts (server stream) | updater to device | The device's bounded history, newest first. |
 | PublishUpdateProgress (topic, best effort) | device to updater | Offset and state while downloading and verifying. |
 | PublishUpdateEvent (topic, acknowledged) | device to updater | READY, SWITCHING, TRIAL, CONFIRMED, ROLLED_BACK, FAILED. |
 | CheckUpdate (later) | device to updater | The device asks for an offer: a pull model for devices behind a broker. Not in the first code. |
@@ -77,7 +77,7 @@ The signing algorithm and the key's custody (Q1, Q2), the confirm defaults (Q3),
 
 | Number | Value | Where |
 | --- | --- | --- |
-| Chunk | 192 bytes by default, a multiple of 16, at most 4096; an item is at most 14 bytes of header more | transfer.md section 2 |
+| Chunk | 192 bytes by default, a multiple of 16, at most 240; an item is at most 14 bytes of header more | transfer.md section 2 |
 | Every message | At most 256 bytes encoded | messages.md |
 | Manifest body, signature, blob | 108, 64, 176 bytes | manifest.md, journal.md |
 | Journal record | 96 bytes, CRC-32 (the CRC of spec.md 4.3) | journal.md section 2 |

@@ -11,7 +11,7 @@ The function takes every input as an argument and returns a value: no clock (the
 | Input | Field | Type, limit | Meaning |
 | --- | --- | --- | --- |
 | device | device_id | string, 1..64 bytes UTF-8 | The application's name for the device. It is the bucket key, so it must not change. |
-| | product_id, hw_rev | 16 bytes, 0..31 | As the device reported them (GetUpdateStatus). |
+| | product_id, hw_rev | 16 bytes, 0..31 | As the device reported them (InspectUpdateStatus). |
 | | running_version, security_floor | Version, u32 | As reported. Facts from the device are used only to NOT offer; they never widen who gets an offer. |
 | | audience_id | 16 bytes or zeros | For a release bound to devices (manifest.md section 1). |
 | | groups | up to 8 names, 1..32 bytes each | Assigned by the updater's own registry, never by the device, because a device must not choose its own ring. |

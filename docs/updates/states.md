@@ -12,12 +12,12 @@ Status: design. The journal and the store behind it are in [journal.md](journal.
 | VERIFYING | Yes | All bytes are on the slot; the digest is read back and compared. | CancelUpdate (stops at the next block). |
 | READY | Yes | The digest matched. Nothing boots from the slot yet. | ApplyUpdate, CancelUpdate. |
 | SWITCHING | Yes | The device wrote that it will mark the slot for one trial boot, did, and restarts. | None that change the attempt (a repeat of apply is answered). |
-| TRIAL | Yes | The new image runs once and is not confirmed. A restart for any reason rolls back. | ConfirmUpdate, RollbackUpdate. |
+| TRIAL | Yes | The new image runs once and is not confirmed. A restart for any reason rolls back. | ConfirmUpdate, RevertUpdate. |
 | CONFIRMED | Yes (end state) | The new image is permanent. | OfferUpdate. |
 | ROLLED_BACK | Yes (end state, with reason) | The old image runs again. | OfferUpdate. |
 | FAILED | Yes (end state, with reason) | The attempt ended before the switch, or the switch did not happen. The old image runs. | OfferUpdate. |
 
-IDLE is derived, not stored. An end state stays readable in GetUpdateStatus and in the history until a new offer is accepted, so the updater can learn the outcome of an attempt that ended while nobody was connected.
+IDLE is derived, not stored. An end state stays readable in InspectUpdateStatus and in the history until a new offer is accepted, so the updater can learn the outcome of an attempt that ended while nobody was connected.
 
 ## 2. Transitions: what is written, in what order
 
@@ -37,7 +37,7 @@ IDLE is derived, not stored. An end state stays readable in GetUpdateStatus and 
 | 10 | READY | ApplyUpdate; the new check fails | journal FAILED (DIGEST_MISMATCH or SIGNATURE_RECHECK) | FAILED |
 | 11 | READY | ApplyUpdate; boot mark trial fails | journal FAILED (BOOT_ERROR); boot cancel trial, because a failed mark may have left a part of itself | FAILED |
 | 12 | TRIAL | Health OK and the confirm mode is met (section 5) | boot confirm; journal CONFIRMED with the new security floor | CONFIRMED |
-| 13 | TRIAL | The health hook says FAILED, or the trial times out, or RollbackUpdate | journal ROLLED_BACK (HEALTH_FAILED, CONFIRM_TIMEOUT, HOST_ROLLBACK); boot request rollback; restart | ROLLED_BACK |
+| 13 | TRIAL | The health hook says FAILED, or the trial times out, or RevertUpdate | journal ROLLED_BACK (HEALTH_FAILED, CONFIRM_TIMEOUT, HOST_ROLLBACK); boot request rollback; restart | ROLLED_BACK |
 | 14 | any end state | An end state is written | the same record is appended to the history (journal.md section 7) | |
 
 Rows 1 to 11 and 13 are the only transitions the application's calls cause. The rest happen at a restart (section 4).
