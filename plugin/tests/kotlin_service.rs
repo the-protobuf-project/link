@@ -83,7 +83,15 @@ fn each_side_has_only_its_own_port_types() {
 
 #[test]
 fn every_import_is_used_and_the_order_is_the_one_of_ktlint() {
-    for case in ["kotlin_acme", "kotlin_acme_device", "kotlin_acme_host", "kotlin_stream", "kotlin_stream_device", "kotlin_stream_host"] {
+    for case in [
+        "kotlin_acked",
+        "kotlin_acme",
+        "kotlin_acme_device",
+        "kotlin_acme_host",
+        "kotlin_stream",
+        "kotlin_stream_device",
+        "kotlin_stream_host",
+    ] {
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cases").join(case).join("golden");
         let mut stack = vec![base];
         while let Some(d) = stack.pop() {

@@ -104,6 +104,7 @@ cases!(ed2023_presence, ed2023_enums, ed2023_delimited, ed2023_delimited_file, e
 cases!(ed2024_visibility, ed2024_features);
 cases!(stream_shapes, stream_errors);
 cases!(stream_service, stream_service_device, stream_service_host);
+cases!(kotlin_acked);
 cases!(kotlin_acme, kotlin_acme_device, kotlin_acme_host, kotlin_stream, kotlin_stream_device, kotlin_stream_host);
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter);
