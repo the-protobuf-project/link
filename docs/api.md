@@ -467,7 +467,7 @@ with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with 
 extern "C" {
 #endif
 /* ---- version ---- */
-#define TPP_LINK_ABI_VERSION 0x00010002u /* (major << 16) | minor, of this header; 1.1 added streaming calls (below), 1.2 tpp_link_now_ms */
+#define TPP_LINK_ABI_VERSION 0x00010003u /* (major << 16) | minor, of this header; 1.1 added streaming calls (below), 1.2 tpp_link_now_ms, 1.3 tpp_link_conn_wake */
 #define TPP_LINK_ALIGN 8u                /* the memory given to init must be aligned to this */
 #define TPP_LINK_HEAD(T) .struct_size = sizeof(T), .abi_version = TPP_LINK_ABI_VERSION
 uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encoding. */
@@ -922,7 +922,9 @@ The rules, exactly:
 How a struct grows. On a 64-bit target release 1.0 has tpp_link_config of 136 bytes (108 on a 32-bit target). The real
 release 1.1 appended streaming (section 2: stream_window and reserved2, the two item handlers, arg2 and reserved of the
 event, stream_window and reserved2 of peer_info, the struct tpp_link_item, the four functions and the two events); release 1.2 added one
-function, tpp_link_now_ms, and no field (rule 8: a new function raises the minor number; 0x00010002);
+function, tpp_link_now_ms, and no field (rule 8: a new function raises the minor number; 0x00010002); release 1.3 (0x00010003, the number of
+this header) added tpp_link_conn_wake, the wake member of tpp_link_conn_hooks and the wake_signal member of the options of the UDP, serial and memory
+drivers, with the constants TPP_LINK_UDP_OPTIONS_SIZE_1_2, TPP_LINK_SERIAL_OPTIONS_SIZE_1_2 and TPP_LINK_MEMORY_OPTIONS_SIZE_1_2 (section 7.2);
 the sketch below is only an illustration of the rule, with a field that does not exist. A release that appends two
 fields after the old end:
 
