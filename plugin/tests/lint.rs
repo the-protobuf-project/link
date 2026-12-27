@@ -48,11 +48,13 @@ fn present() -> BTreeSet<String> {
 
 /// Runs kiln -D warnings on a case; returns (passed, output).
 fn lint(kiln: &Path, case: &str) -> (bool, String) {
+    let lib = root().join(case).join("lib").is_dir();
     let o = Command::new(kiln)
         .current_dir(root().join(case))
         .env("KILN_LINT_CACHE", "off")
         .args(["-D", "warnings", "-I", "proto", "-I"])
         .arg(root().join("common"))
+        .args(if lib { vec!["-I", "lib"] } else { vec![] })
         .arg("proto")
         .output()
         .unwrap();

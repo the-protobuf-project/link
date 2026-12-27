@@ -1,0 +1,32 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.thermo.v1.Device.ReportUptime
+    input: acme.thermo.v1.ReportUptimeRequest
+    output: acme.thermo.v1.ReportUptimeResponse
+    hash: 91f37c3c
+    digest: 8f8f755b
+    removed: true
+  - id: 33
+    kind: call
+    name: acme.thermo.v1.Thermometer.ConfigureReporting
+    input: acme.thermo.v1.ConfigureReportingRequest
+    output: acme.thermo.v1.ConfigureReportingResponse
+    hash: 38c191c4
+    digest: f073ef02
+  - id: 34
+    kind: topic
+    name: acme.thermo.v1.Thermometer.PublishReading
+    input: acme.thermo.v1.PublishReadingRequest
+    output: acme.thermo.v1.PublishReadingResponse
+    hash: d789cf45
+    digest: 8e92c3c1
+  - id: 35
+    kind: server_stream
+    name: acme.thermo.v1.Thermometer.ReplayReadings
+    input: acme.thermo.v1.ReplayReadingsRequest
+    output: acme.thermo.v1.ReplayReadingsResponse
+    hash: 37464ddf
+    digest: 2c537cc5

@@ -37,7 +37,11 @@ fn protos_in(dir: &Path) -> Vec<String> {
 /// The input of a case, run in the case's own directory as golden.rs does.
 fn input<'a>(dir: &'a Path, params: String) -> Input<'a> {
     let protos = protos_in(&dir.join("proto")).into_iter().map(|f| format!("proto/{f}")).collect();
-    Input { cwd: dir, includes: vec!["proto".into(), manifest().join("tests/common")], protos, params }
+    let mut includes: Vec<PathBuf> = vec!["proto".into(), manifest().join("tests/common")];
+    if dir.join("lib").is_dir() {
+        includes.push("lib".into());
+    }
+    Input { cwd: dir, includes, protos, params }
 }
 
 /// Compares two output trees; the differences are the Err.

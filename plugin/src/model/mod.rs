@@ -5,6 +5,7 @@ mod candidates;
 mod hints;
 pub mod kotlin;
 pub mod schema;
+pub mod services;
 pub mod sizes;
 
 pub use build::build;

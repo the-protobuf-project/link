@@ -28,3 +28,6 @@ cases/stream_shapes | A client stream, a server stream, a bidi stream and a call
 cases/stream_errors | Error case: a stream that is a topic and a best-effort stream; its golden is the error text.
 cases/topic_reply_error | Error case: a topic whose reply message has a field; its golden is the error text.
 cases/topic_reply_message | A topic whose reply is a message with no fields (Ack), as generator.md 10.7 allows; AIP wants a resource.
+cases/imported_only | Error case: thermo.proto imports a library proto that it does not use, so that the library service is only imported; kiln flags the unused import.
+cases/clash_names | Error case: two protos in one directory whose packages do not match it (acme/a.proto, acme/b.proto), so that two services get one file stem; its golden is the error text.
+cases/clash_cpp | Error case: Device reuses the request of ConfigureReporting, so that two services of one namespace share a size constant; AIP wants a request named after the RPC.

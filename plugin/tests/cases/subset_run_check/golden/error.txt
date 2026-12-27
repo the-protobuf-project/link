@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Device: every live entry of this service in link.lock (32) would be marked removed. If the service is gone on purpose, name it in removed_services in link.yaml. If this run covers only some of the protos of the application, generate all of them in one run.

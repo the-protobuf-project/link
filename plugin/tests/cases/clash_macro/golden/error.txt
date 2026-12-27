@@ -1,0 +1,1 @@
+--link_out: acme.a.v1.Thermometer and acme.b.v1.Thermometer: the C prefixes Thermo_link and thermo_link give the same macro prefix THERMO_LINK; set services[].c_prefix for one of them in link.yaml

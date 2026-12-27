@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Device and acme.thermo.v1.Thermometer: both write kConfigureReportingRequestMaxSize in the C++ namespace acme::thermo::v1::link; set services[].cpp_namespace for one of them in link.yaml

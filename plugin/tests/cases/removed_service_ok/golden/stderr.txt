@@ -1,0 +1,1 @@
+protoc-gen-link: warning: link.yaml line 23: removed_services names acme.legacy.v1.OldSensor, which has no live entry in link.lock

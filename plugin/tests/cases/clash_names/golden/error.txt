@@ -1,0 +1,5 @@
+--link_out: thermometer_link_publish_reading: produced by acme.a.v1.Thermometer.PublishReading and acme.b.v1.Thermometer.PublishReading
+thermometer_link_configure_reporting: produced by acme.a.v1.Thermometer.ConfigureReporting and acme.b.v1.Thermometer.ConfigureReporting
+thermometer_link_replay_readings: produced by acme.a.v1.Thermometer.ReplayReadings and acme.b.v1.Thermometer.ReplayReadings
+acme.a.v1.Thermometer and acme.b.v1.Thermometer: both have the C prefix thermometer_link; set services[].c_prefix for one of them in link.yaml
+acme.a.v1.Thermometer and acme.b.v1.Thermometer: both would write the files acme/Thermometer.link.h, acme/Thermometer.link.c and acme/Thermometer.link.hpp; set services[].file_stem for one of them in link.yaml

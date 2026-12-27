@@ -34,6 +34,7 @@ fn run(case: &str, tag: &str) -> (bool, String, PathBuf) {
         .arg(format!("--plugin=protoc-gen-link={}", env!("CARGO_BIN_EXE_protoc-gen-link")))
         .args(["-I", "proto", "-I"])
         .arg(root().join("common"))
+        .args(if dir.join("lib").is_dir() { vec!["-I", "lib"] } else { vec![] })
         .arg(format!("--link_out={}", out.display()))
         .arg(format!("--link_opt={params}"))
         .args(protos)
@@ -104,3 +105,6 @@ cases!(ed2024_visibility, ed2024_features);
 cases!(stream_shapes, stream_errors);
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter);
+cases!(two_services_one_package, two_services_two_packages);
+cases!(subset_run, subset_run_check, imported_only, removed_service_ok, removed_service_live);
+cases!(clash_names, clash_macro, clash_cpp);

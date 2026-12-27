@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Device: link.lock has live entries of this service (32), but its file acme/thermo/v1/device.proto is only imported in this run. Generate it too: a library proto is a file to generate, not only an import.

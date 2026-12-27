@@ -45,7 +45,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
     let m = model::build(req, &o, &cfg, &facts, lock.as_deref())?;
     let mut files = vec![];
     let single = m.services.len() == 1;
-    for s in &m.services {
+    for (n, s) in m.services.iter().enumerate() {
         let stem = s.file_stem.clone();
         let ctx = Ctx { model: &m, svc: s, stem: &stem, opts: &o };
         for t in &o.targets {
@@ -56,7 +56,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                 }
                 "cpp" => files.push((format!("{stem}.link.hpp"), cpp::header(&ctx))),
                 "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),
-                "contract" if s.name == m.services[0].name => {
+                "contract" if n == 0 => {
                     let name = if single { stem.clone() } else { "link".into() };
                     files.push((format!("{name}.link.json"), contract::contract(&ctx)));
                 }

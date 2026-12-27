@@ -2,7 +2,7 @@
 
 use super::candidates::{candidates, mref};
 use super::sizes::{Sizer, big_errors, note_big};
-use super::{MessageRef, Model, schema};
+use super::{Item, MessageRef, Model, schema, services};
 use crate::config::Config;
 use crate::facts::Facts;
 use crate::lock::assign::{Live, assign};
@@ -55,6 +55,8 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
             errs.push(format!("{cn}: produced by {o} and {}", c.item.full_name));
         }
     }
+    let by_svc: Vec<Vec<&Item>> = (0..svcs.len()).map(|s| cands.iter().filter(|c| c.svc == s).map(|c| &c.item).collect()).collect();
+    errs.extend(services::clashes(&svcs, &by_svc, opts));
     let live: Vec<Live> = cands
         .iter()
         .map(|c| Live {
@@ -70,6 +72,10 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         errs.clone()
     })?;
     warnings.extend(w);
+    let with_methods: Vec<&str> = (0..svcs.len()).filter(|s| !by_svc[*s].is_empty()).map(|s| svcs[s].full_name.as_str()).collect();
+    let (gone, notes) = services::removals(req, cfg, &with_methods, &prev, &entries);
+    errs.extend(gone);
+    warnings.extend(notes);
     let roots: Vec<String> = live.iter().flat_map(|l| [l.input.clone(), l.output.clone()]).collect();
     let schema_text = schema::text(req, &roots).map_err(|e| {
         errs.push(e);

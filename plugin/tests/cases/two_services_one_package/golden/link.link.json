@@ -1,0 +1,155 @@
+{
+  "channels_needed": 5,
+  "digests": [
+      "00000000",
+      "8f8f755b",
+      "f073ef02",
+      "8e92c3c1",
+      "2c537cc5"
+  ],
+  "entries": [
+    {
+      "digest": "8f8f755b",
+      "hash": "91f37c3c",
+      "id": 32,
+      "input": "acme.thermo.v1.ReportUptimeRequest",
+      "kind": "call",
+      "name": "acme.thermo.v1.Device.ReportUptime",
+      "output": "acme.thermo.v1.ReportUptimeResponse",
+      "removed": false
+    },
+    {
+      "digest": "f073ef02",
+      "hash": "38c191c4",
+      "id": 33,
+      "input": "acme.thermo.v1.ConfigureReportingRequest",
+      "kind": "call",
+      "name": "acme.thermo.v1.Thermometer.ConfigureReporting",
+      "output": "acme.thermo.v1.ConfigureReportingResponse",
+      "removed": false
+    },
+    {
+      "digest": "8e92c3c1",
+      "hash": "d789cf45",
+      "id": 34,
+      "input": "acme.thermo.v1.PublishReadingRequest",
+      "kind": "topic",
+      "name": "acme.thermo.v1.Thermometer.PublishReading",
+      "output": "acme.thermo.v1.PublishReadingResponse",
+      "removed": false
+    },
+    {
+      "digest": "2c537cc5",
+      "hash": "37464ddf",
+      "id": 35,
+      "input": "acme.thermo.v1.ReplayReadingsRequest",
+      "kind": "server_stream",
+      "name": "acme.thermo.v1.Thermometer.ReplayReadings",
+      "output": "acme.thermo.v1.ReplayReadingsResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 256,
+  "schema_digest": {"hex": "1b3342bf", "u32": 3208786715},
+  "services": [
+    {
+      "c_prefix": "device_link",
+      "cpp_namespace": "acme::thermo::v1::link",
+      "doc": "General facts of a device.",
+      "file": "acme/thermo/v1/device.proto",
+      "full_name": "acme.thermo.v1.Device",
+      "items": [
+        {
+          "channel": 4,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Reports the time since the device started.",
+          "full_name": "acme.thermo.v1.Device.ReportUptime",
+          "id": 32,
+          "idempotent": true,
+          "input": {"file": "acme/thermo/v1/device.proto", "fixed": true, "full_name": "acme.thermo.v1.ReportUptimeRequest", "max_size": 0},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "report_uptime",
+          "output": {"file": "acme/thermo/v1/device.proto", "fixed": false, "full_name": "acme.thermo.v1.ReportUptimeResponse", "max_size": 24},
+          "position": 1,
+          "read_only": true,
+          "resource": null
+        }
+      ],
+      "name": "device",
+      "package": "acme.thermo.v1"
+    },
+    {
+      "c_prefix": "thermo_link",
+      "cpp_namespace": "acme::thermo::v1::link",
+      "doc": "A thermometer on a device.",
+      "file": "acme/thermo/v1/thermo.proto",
+      "full_name": "acme.thermo.v1.Thermometer",
+      "items": [
+        {
+          "channel": 1,
+          "deadline_ms": 5000,
+          "delivery": "best_effort",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "Publishes one temperature reading.",
+          "full_name": "acme.thermo.v1.Thermometer.PublishReading",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.PublishReadingRequest", "max_size": 30},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "publish_reading",
+          "output": {"file": "acme/thermo/v1/thermo.proto", "fixed": true, "full_name": "acme.thermo.v1.PublishReadingResponse", "max_size": 0},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 2000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sets how often the device publishes a reading.",
+          "full_name": "acme.thermo.v1.Thermometer.ConfigureReporting",
+          "id": 33,
+          "idempotent": true,
+          "input": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.ConfigureReportingRequest", "max_size": 24},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "configure_reporting",
+          "output": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.ConfigureReportingResponse", "max_size": 24},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 3,
+          "deadline_ms": 10000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sends the last stored readings, oldest first, one message each.",
+          "full_name": "acme.thermo.v1.Thermometer.ReplayReadings",
+          "id": 35,
+          "idempotent": false,
+          "input": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.ReplayReadingsRequest", "max_size": 2},
+          "kind": "server_stream",
+          "method_class": "custom",
+          "name": "replay_readings",
+          "output": {"file": "acme/thermo/v1/thermo.proto", "fixed": false, "full_name": "acme.thermo.v1.ReplayReadingsResponse", "max_size": 30},
+          "position": 4,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "thermometer",
+      "package": "acme.thermo.v1"
+    }
+  ]
+}
