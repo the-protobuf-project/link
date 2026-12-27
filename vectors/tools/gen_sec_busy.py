@@ -43,7 +43,7 @@ def busy(v):
         if i < 8:
             t += min(100 << i, 3200)
             c += ["now %d" % t, q.tx(m1(i + 1))]
-    c += ["tx -", "now 29999", "tx -", "state ESTABLISHED", "now 30000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO"]
+    c += ["tx -", "now 29999", "tx -", "state ESTABLISHED", renew(q)[0], "now 30000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO"]
     v.case("secure_ninth_busy_nothing_reported", "6.6, 8.5: the 9th send of message 1 answered BUSY: nothing reported; setup_timeout "
            "ends it", q, c)
 

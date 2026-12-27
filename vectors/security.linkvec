@@ -2428,6 +2428,7 @@ case initiator_secure_before_message_1_keeps_setup_timeout
   rx 1203000101DE9EDB7D7B7DC1B4D35B61C2ECE435373F8343C85B78674DADFC7E146F882B4FF40D591ACD7A9C71B39FE88693B9E07D
   tx 200400
   tx 12030001018520F0098930A754748B7DDCB43EF75A0DBF3A0D26381AF4EBA4A98EAA9B4E6A52005608352B036BBD0060AFA8457CEE
+  nonce 5566AA01
   now 10000
   got event SESSION_LOST arg=SETUP_TIMEOUT
   state HELLO
@@ -2558,6 +2559,7 @@ case secure_ninth_busy_nothing_reported
   now 29999
   tx -
   state ESTABLISHED
+  nonce 5566AA01
   now 30000
   got event SESSION_LOST arg=SETUP_TIMEOUT
   state HELLO
@@ -3042,6 +3044,7 @@ case off_a_peer_required
   tx -
   now 2000
   tx 120000010603007FBEBB140204E5AFA9BC030101
+  nonce 5566AA01
   now 10000
   got event SESSION_LOST arg=SETUP_TIMEOUT
   state HELLO
@@ -3059,6 +3062,7 @@ case off_b_peer_required
   tx -
   now 2000
   tx 120000010603007FBEBB140204E5AFA9BC030101
+  nonce 5566AA01
   now 10000
   got event SESSION_LOST arg=SETUP_TIMEOUT
   state HELLO
@@ -3102,6 +3106,7 @@ case required_a_peer_off_responder
   tx -
   now 2000
   tx -
+  nonce 5566AA01
   now 10000
   got event SESSION_LOST arg=SETUP_TIMEOUT
   state HELLO
