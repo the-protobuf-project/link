@@ -201,7 +201,7 @@ uint32_t  tpp_link_conn_memory_size(const tpp_link_config *config);   /* link, r
 tpp_link *tpp_link_conn_link(const tpp_link_conn *conn);      /* the contract: every tpp_link_* call; NULL if empty */
 int32_t   tpp_link_conn_step(tpp_link_conn *conn, uint64_t now_ms, uint64_t *next_ms);   /* any transport */
 int32_t   tpp_link_conn_wait(tpp_link_conn *conn, uint64_t until_ms);   /* sleep until bytes may be there or until_ms; section 7.1 */
-/* int32_t tpp_link_conn_wake(tpp_link_conn *conn);  ends a wait from outside, any task or interrupt: designed 2026-12-27, not built; section 7.2 */
+int32_t   tpp_link_conn_wake(tpp_link_conn *conn);   /* ends a wait from outside, any task or interrupt (ABI 1.3); section 7.2 */
 void      tpp_link_conn_close(tpp_link_conn *conn);    /* closes what connect opened, never what use was given */
 
 typedef struct tpp_link_udp_options {     /* TPP_LINK_HEAD(tpp_link_udp_options) first; NULL options are defaults */
@@ -265,7 +265,8 @@ What the C factories do:
   when it reports up), then it receives, ticks and sends. It
   returns OK or the first negative result. *next_ms (may be NULL) is when to come back: now + 1 while a unit is held
   back. tpp_link_conn_wait(conn, until_ms) sleeps until bytes may be there or until_ms (a time of tpp_os_now_ms()); UDP,
-  serial and Bluetooth have a wait, memory has none (UNSUPPORTED). A wake from outside, tpp_link_conn_wake, is designed and not built (section 7.2).
+  serial and Bluetooth have a wait; memory has one only when the application gives a wake_signal (otherwise UNSUPPORTED). A wake from outside, tpp_link_conn_wake, ends a
+  wait from a task or an interrupt (ABI 1.3, section 7.2): built, and tested on the host for UDP, serial, memory and Bluetooth; the QEMU and board parts are written, not run.
 - Closing asks the link to close (tpp_link_close, reason 0, at the time of the latest step) and offers the units it then
   hands out, the CLOSE first, to the transport once each. A refusal ends it. Nothing waits. In state HELLO there is no
   CLOSE to send (spec.md section 8.5). Closing an empty conn, or twice, does nothing.
@@ -335,7 +336,7 @@ What the C++ factories do (they call the C attach functions, so the rules above 
 - A Storage holds one link. A failed factory leaves it empty and usable again. A factory given a Storage that is in use
   returns BadState and touches nothing. release(), and the destructor, end the link and close what Connect opened.
 - Connection::pump(now) returns when to come back, as tpp_link_conn_step does. Connection::wait(until) is
-  tpp_link_conn_wait: Ok, also when it returns early; Unsupported without a wait hook (memory); BadState once closed. Connection::wake() ends a wait from outside, from a task or an interrupt: designed 2026-12-27, not built (section 7.2).
+  tpp_link_conn_wait: Ok, also when it returns early; Unsupported without a wait hook (memory without a wake_signal); BadState once closed. Connection::wake() ends a wait from outside, from a task or an interrupt (ABI 1.3, section 7.2): built, tested on the host for UDP, serial, memory and Bluetooth; the QEMU and board parts are written, not run.
 - Connection::close() ends the link for every copy of the handle: open() is false, status() is BadState, pump() returns
   UINT64_MAX and operator-> is null. Closing twice does nothing. The CLOSE is offered once and nothing waits.
 - Without Config::nonce the factories use detail::BoardNonce (link/drivers/shared/board_nonce.hpp), which is the
@@ -1759,12 +1760,13 @@ typedef struct tpp_link_conn_hooks {   /* static const in the driver; either fun
     uint32_t struct_size, abi_version;   /* sizeof and TPP_LINK_ABI_VERSION */
     int32_t (*events)(void *state, tpp_link_conn_event *event);  /* 1: *event filled; 0: none now; <0: error; application task only */
     int32_t (*wait)(void *state, uint64_t until_ms);             /* sleep until bytes may be there or the time; OK, also when early */
+    int32_t (*wake)(void *state);                                /* ends a wait from outside, any task or interrupt (ABI 1.3; section 7.2) */
 } tpp_link_conn_hooks;
 void    tpp_link_conn_hook(tpp_link_conn *conn, const tpp_link_conn_hooks *hooks);  /* in the attach, after bind; NULL or a table too small: none */
 int32_t tpp_link_conn_wait(tpp_link_conn *conn, uint64_t until_ms);  /* UNSUPPORTED, nothing slept, without a wait hook; C++: Connection::wait */
 ~~~
 tpp_link_conn_wait answers INVALID_ARGUMENT for an empty conn. The hooks: UDP and serial have a wait and no events; Bluetooth
-has both; memory has none (its wait is UNSUPPORTED, and its loop is the caller's; section 7.2 designs one, with the wake, not built).
+has both; memory has a wait and a wake only when the application gives a wake_signal (section 7.2; built, tested on the host), and without one its wait is UNSUPPORTED and its loop is the caller's.
 - Without events a driver is up at the first step, as before. With it the first step starts no handshake. UP: the nonce
   as before (no source: INVALID_ARGUMENT; 0: IO, the event stays for the next step and *next_ms is now_ms + 100), then
   tpp_link_set_mtu(unit), then tpp_link_transport_up. DOWN: tpp_link_transport_down. UNIT: tpp_link_set_mtu. Then the
