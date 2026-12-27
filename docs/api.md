@@ -2025,93 +2025,75 @@ Support, board by transport:
 | OS port zephyr | tests ran in QEMU (qemu_cortex_m3) |
 | Arduino on ESP32 | not built |
 | PlatformIO, link/library.json | not built (validated as JSON only) |
-### 7.2 A wake from outside (designed 2026-12-27, not built)
-Design only. Nothing here is in code, no test of it exists, and every name is a proposal until it is built. A device that sleeps has
-one place where it sleeps, Connection::wait (section 7.1). Today only the transport ends that sleep (bytes arrive; the Bluetooth stack
-posts). A sensor interrupt, a button or an alarm of the application cannot, so a loop that watches a pin must bound its wait with a
-short time. The wake is a call that ends a wait from outside, and nothing else.
+### 7.2 A wake from outside (built 2026-12-27; written for QEMU and the boards, not run there)
+A device that sleeps has one place where it sleeps, Connection::wait (section 7.1). The transport ends that sleep (bytes arrive; the Bluetooth stack posts), and so does
+the wake, which is a call that ends a wait from outside and nothing else: a sensor interrupt, a button or an alarm of the application. A loop that watches a pin no longer
+has to bound its wait with a short time.
 
 ~~~c
-/* designed 2026-12-27, not built */
-int32_t tpp_link_conn_wake(tpp_link_conn *conn);   /* any task and any interrupt handler. OK; UNSUPPORTED (no wake hook, or no signal given);
-                                                      INVALID_ARGUMENT (NULL or an empty conn) */
-int32_t (*wake)(void *state);                      /* new last member of tpp_link_conn_hooks, after wait: ends a sleep of this driver's wait, or the next one */
-tpp_os_signal *wake_signal;                        /* new last member of the options of the UDP, serial and memory drivers: the storage of the signal their wait
-                                                      sleeps on; NULL: no wake, as today */
+int32_t tpp_link_conn_wake(tpp_link_conn *conn);   /* any task and any interrupt handler. OK; UNSUPPORTED (no wake hook, or no signal given); INVALID_ARGUMENT (NULL or an empty conn) */
+int32_t (*wake)(void *state);                      /* the last member of tpp_link_conn_hooks, after wait; a table that ends before it is taken, with no wake */
+tpp_os_signal *wake_signal;                        /* the last member of the options of the UDP, serial and memory drivers: the application's initialised signal; NULL: no wake */
 ~~~
-C++: Status Connection::wake() const (Ok; Unsupported without a wake hook; BadState once closed), and tpp_os_signal* wake_signal = nullptr in
-udp::Options, serial::Options and memory::Options. The handler needs the conn or the Connection: keep a pointer to it, set before the
-interrupt is enabled. A wake that runs while the application closes the conn is a race of the application: stop the interrupt first.
+C++: `Status Connection::wake() const` (Ok; Unsupported without a wake hook or a signal; BadState once closed) and `tpp_os_signal* wake_signal = nullptr` in udp::Options,
+serial::Options and memory::Options. The handler needs the conn or the Connection: keep a pointer to it, set before the interrupt is enabled. A wake that runs while
+the application closes the conn is a race of the application: stop the interrupt first. The signal is the application's: it initialises it (tpp_os_signal_init) in the task
+that runs the loop, before Connect or Use, and keeps it until the conn is closed; Bluetooth has one of its own and takes none.
 
-| Rule | How the design meets it |
+| Rule | How it is met |
 |---|---|
 | One shared type | wake is a member of Connection and tpp_link_conn_wake takes the conn: the same call over UDP, serial, Bluetooth and memory |
-| An interrupt and any task | the driver's wake hook is one call of the OS port, tpp_os_signal_wake, which becomes valid in both contexts (first table) |
-| No allocation, no lock beyond the OS port's critical section | the hook touches one signal and nothing else; a signal is a FreeRTOS task notification or a Zephyr semaphore (the kernel's own critical section) or one byte written to a pipe (posix). check_no_alloc covers the new symbols |
-| A wake with nobody waiting is kept | the signal keeps it (os.h: the next wait returns at once). No flag of Link's own is needed, so the conn does not grow |
+| An interrupt and any task | the driver's wake hook is one call of the OS port, tpp_os_signal_wake, which is valid in both contexts (first table) |
+| No allocation, no lock beyond the OS port's critical section | the hook touches one signal; a signal is a FreeRTOS task notification, a Zephyr semaphore or one byte written to a pipe. check_no_alloc covers the new symbols |
+| A wake with nobody waiting is kept | the signal keeps it: the next wait returns at once. The conn did not grow |
 | One wake ends one wait | wakes coalesce in a signal: two wakes with nobody waiting end one wait, and the next one sleeps; a wake during a wait ends only that wait |
-| wait returns as if the time had run out | the wait hook returns OK, as it does when it returns early: the loop pumps, and looks at what the wake was for |
-| No wake is lost between "I looked, nothing to do" and "I wait" | the application sets its own flag, then wakes; the loop pumps, reads the flag, then waits: a wake after the read is kept by the signal and ends that wait at once (the race test below) |
+| wait returns as if the time had run out | the wait hook returns OK, as it does when it returns early. The "woken" result is not carried: Status::ok() is value() == 0 and the callers compare with OK; a loop pumps and reads its own flags |
+| No wake is lost between "I looked, nothing to do" and "I wait" | the application sets its flag, then wakes; the loop pumps, reads the flag, then waits: a wake after the read is kept and ends that wait at once (the race test, first rows below) |
 
-The return form. The "woken" result is not carried: wait returns OK as it does today, and the signature does not change. Status::ok() is
-value() == 0, the examples and the tests of the conn, UDP, serial and Bluetooth waits compare the result with OK and Ok, and a positive
-value would make "if (!c.wait(until))" and .ok() false for a call that did what it was asked. A loop does not need it: whatever ended
-the wait, it pumps and then reads its own flags. If a caller ever needs the reason, it is a second function with an out parameter,
-not a new value of this one; none is designed.
+What each OS port does (os/os.h) and what shows it:
 
-What each OS port must do (os/os.h):
-
-| OS port | Wake today | What it must do |
+| OS port | The wake | State |
 |---|---|---|
-| posix | tpp_os_signal_wake writes one byte to the self-pipe (a full pipe already holds a wake); wake_from_isr is wake | nothing. UDP and serial on a computer poll the signal's descriptor (tpp_os_posix_signal_fd) beside their own |
-| freertos, plain and ESP-IDF | xTaskNotifyIndexed: a task only; an interrupt must use tpp_os_signal_wake_from_isr | tpp_os_signal_wake tests TPP_OS_IN_ISR() (flavour.h has it in both flavours) and takes the FromISR call and the yield then, so one call is right in both; wake_from_isr stays. The signal belongs to the task that made it (init at Connect or Use, so the loop's task): a wake before init does nothing |
-| zephyr | k_sem_give on a semaphore of limit 1, valid in an interrupt (os.c) | nothing |
-| critical (os/critical: arm_m, riscv, pico) | none: it supplies tpp_link_critical_enter and _leave, no clock, no signal | nothing: there is no wait hook, so tpp_link_conn_wake answers UNSUPPORTED, as wait does. A loop on bare metal keeps its own flag and sleeps in wait-for-interrupt; a port with a kept wake (a flag and wait-for-interrupt) is not designed here |
+| posix | tpp_os_signal_wake writes one byte to the self-pipe (a full pipe already holds a wake); safe in a signal handler. tpp_os_posix_poll sleeps on a descriptor and the signal's descriptor together | built and tested on the host: os_test, os/test:poll_test, the wake tests of every driver, a wake from a SIGUSR1 handler (memory/wake_test) |
+| freertos, plain and ESP-IDF | tpp_os_signal_wake tests TPP_OS_IN_ISR() and takes the FromISR call and the yield in a handler, the plain notification call in a task; wake_from_isr stays. A signal belongs to the task that initialised it, and a wake before init does nothing | written (commit ebd9f8e and test_wake.c), QEMU run not done; FreeRTOS on QEMU is the only check of the handler path |
+| zephyr | k_sem_give on a semaphore of limit 1, valid in an interrupt (unchanged) | QEMU test written, not run |
+| critical (os/critical) | none: it has no clock and no signal, no driver has a wait hook there, so tpp_link_conn_wake answers UNSUPPORTED as wait does. A loop on bare metal keeps its own flag and sleeps in wait-for-interrupt | by construction; the conn test of a conn with no hooks shows the answer |
 
-What each transport must do:
+What each transport does:
 
-| Transport | Wait today | Signal | The wake must |
-|---|---|---|---|
-| Bluetooth | tpp_bt_wait sleeps on the binding's signal unless a record is ready; tpp_bt_post wakes it (hooks.c, post.c) | the binding's own | wake hook = tpp_os_signal_wake on it, nothing else. A post and a wake that both come before the wait end one wait |
-| UDP, computer | poll on the socket (tpp_sock_poll) | the application's, from wake_signal | poll the socket and the signal's descriptor; when the signal's fires, drain it with tpp_os_signal_wait(s, 0) and return OK |
-| UDP, lwIP | lwip_poll on one socket (tpp_sock_poll) | the application's | open, unverified. ESP-IDF: an eventfd made with EFD_SUPPORT_ISR (esp_vfs_eventfd.h of IDF 6.1.0) and the VFS select in place of lwip_poll; the header was read, a select of a socket and an eventfd together was not. Pico: no way was found on disk. Until there is one, the wait there sleeps in slices (a build constant, like TPP_PICO_UART_POLL_MS) and looks at the signal at each: a kept wake is met, a wake during a wait ends it up to one slice late, and the table of tests says so |
-| Serial, computer | tpp_uart_wait: poll on the tty | the application's | as UDP on a computer |
-| Serial, ESP-IDF, owned UART | xQueueReceive on the UART driver's event queue | none | tpp_uart_wake posts a marker event to that queue (xQueueSendFromISR in an interrupt) and tpp_uart_wait returns on it; a full queue holds a wake already. Not tried |
-| Serial, ESP-IDF, adopted UART | vTaskDelay in slices of CONFIG_TPP_LINK_UART_POLL_MS | the application's | sleep each slice on the signal instead of vTaskDelay |
-| Serial, Pico | tpp_os_signal_wait on the UART's own signal, then looks again until bytes or the time (io.c) | its own | tpp_uart_wake = tpp_os_signal_wake on it; tpp_uart_wait returns when the signal returned 1, with or without bytes ("OK, also when early") |
-| Serial, Zephyr | k_sem_take on the ring's rx_sem, then looks again | its own | tpp_uart_wake = k_sem_give on it (valid in an interrupt); tpp_uart_wait returns when the take succeeded |
-| Memory | none: wait is UNSUPPORTED | the application's | wait sleeps on the signal until its time or a wake. It lives in a source of its own (memory/wait.c), linked only where an OS port exists, so the OS-free driver is as it is; without wake_signal wait stays UNSUPPORTED. The wire has no signal: a unit that the peer end puts in does not end the wait, and its queue has no atomics, so both ends are driven by one task today and the wake is for an interrupt or a task that does not touch the wire |
-
-The alternative, one tpp_os_signal that the application gives to every Connect and Use and that Link wakes for every transport, is taken
-together with the call: the conn layer is OS-free and its 64-byte slot cannot hold a signal, so UDP, serial and memory take the storage
-from the application (wake_signal) while Connection::wake stays the one call that works on every transport, Bluetooth included, which
-has a signal of its own; one signal for the whole device would also make a Bluetooth post, a pin and a wake indistinguishable.
-
-Tests that will show it:
-
-| Test | Where | Shows |
+| Transport | Wait and wake | State |
 |---|---|---|
-| Wake from another thread before the wait, and during it (UDP, serial over a pty, memory, Bluetooth with the fake stack) | host, drivers/*/wait_test.cc | wait(now + 5000) returns at once in the first case, and a few ms after the wake in the second |
-| Two wakes, then two waits | host | the first returns at once, the second sleeps to its time |
-| Wake on a conn with no hook, an empty conn, NULL, a closed Connection; a hook table of the old size | host, conn/hooks_test.cc, storage_test.cc | UNSUPPORTED, INVALID_ARGUMENT, INVALID_ARGUMENT, BadState; the old table is taken with wake NULL |
-| Lost-wake race: a waker sets a flag and wakes, a waiter reads the flag and waits (now + 5000), 100000 rounds | host, also under the sanitizer configs | no round takes long with the flag set |
-| Wake from an interrupt, before and during a wait, and the same landing at every point of the task's loop | QEMU FreeRTOS (mps2-an385, os/freertos/qemu): a timer 0 interrupt calls tpp_link_conn_wake on a memory conn that has a wake_signal | the wait ends within 2 ms of the interrupt; no assertion of the kernel fires in an interrupt |
-| The same | QEMU Zephyr (qemu_cortex_m3, os/zephyr/qemu), at the two tick rates that its tests already use | the same |
-| No allocation | check_no_alloc.sh | the new symbols pull in no allocator |
-| Not tested by any of these | | the lwIP and ESP-IDF owned-UART rows; Bluetooth with a real stack; a board |
+| Bluetooth | tpp_bt_wake = tpp_os_signal_wake on the binding's signal, the one tpp_bt_post wakes; a post and a wake that both come before the wait end one wait | built; host tests over the fake stack, plain and locked (drivers/bluetooth:wake_test) |
+| UDP, computer | tpp_host_udp_wait polls the socket and the signal's descriptor in one call (tpp_sock_poll_wake of stacks/sockets/posix.h); a wake that ended the wait is taken out | built and tested (drivers/udp:wake_test) |
+| UDP, lwIP (Pico, ESP-IDF) | lwIP has no call that waits on a socket and a signal; tpp_sock_poll_wake of stacks/sockets/lwip.h sleeps in slices of TPP_LWIP_WAKE_SLICE_MS (10 ms, a build constant) and looks at the signal before each. A wake that came before is met at once; a wake during a wait ends it up to one slice (10 ms) late. Without a wake_signal it is one poll, as before. The ESP-IDF eventfd was not tried | written, not compiled (no board build here), not tested |
+| Serial, computer | tpp_uart_wait of the termios port polls the tty and the signal (tpp_os_posix_poll); tpp_uart_wake wakes it | built and tested over a pty (drivers/serial:wake_test) |
+| Serial, ESP-IDF, owned UART | tpp_uart_wake sets a flag and posts a marker event to the driver's queue (FromISR in a handler); the flag is the proof, so a full queue loses no wake | written, not built, not tried |
+| Serial, ESP-IDF, adopted UART | the slices of CONFIG_TPP_LINK_UART_POLL_MS sleep on the application's signal (tpp_uart_set_wake) in place of vTaskDelay, so a wake ends one at once; without a signal UNSUPPORTED | written, not built, not tried |
+| Serial, Pico | tpp_uart_wake = tpp_os_signal_wake on the device's own signal; tpp_uart_wait returns when that signal returned 1, with or without bytes | written, not built, not tried |
+| Serial, Zephyr | tpp_uart_wake = k_sem_give on the slot's rx_sem; tpp_uart_wait returns when the take succeeded | written, not built, not tried |
+| Memory | a conn with a wake_signal gets hooks (memory/wait.c): wait sleeps on the signal until its time or a wake. Without one wait and wake stay UNSUPPORTED. The wire has no signal: a unit that the peer end puts in does not end the wait, and its queue has no atomics, so both ends are driven by one task and the wake is for an interrupt or a task that does not touch the wire | built and tested on the host (drivers/memory:wake_test); the interrupt tests for FreeRTOS and Zephyr are written, not run |
 
-ABI effect.
-- C: one new function. tpp_link_conn_hooks grows by its last member, wake; tpp_link_conn_hook accepts a table that ends before it (wake NULL),
-  where it refuses a table smaller than sizeof today. sizeof(tpp_link_conn) does not change (the pointer lives in the driver's slot), and
-  TPP_LINK_ABI_VERSION does not change (it versions tpp/link.h, which this does not touch).
-- The options of UDP, serial and memory each grow by wake_signal. Their factories answer ABI_MISMATCH for a struct_size below sizeof today:
-  they must accept the old size and read NULL. The state of UDP (about 28 bytes) and of memory (16) takes a pointer in the 64-byte slot; the
-  state of serial is 64 bytes on a 64-bit build (the 32-byte tpp_uart, a pointer and six 32-bit words: computed from pty.h, not measured), so
-  it must give up a member, for example fd (tpp_uart_handle gives it), or the slot must grow.
-- The UART port (uart.h) gains tpp_uart_wake, and the way to be given the application's signal, in every stack port; a board with a UART
-  port of its own must add them. os.h: the text of tpp_os_signal_wake changes from "any task" to "any task or interrupt"; the FreeRTOS
-  port gains the test. Bluetooth: the binding does not change, so TPP_LINK_BLUETOOTH_STATE_BYTES stays. memory gains a link-time
-  dependency on an OS port, for wait.c only.
+The memory driver now links an OS port, through wait.c only (the library already needed the board, which is host-only in Bazel and OS-bound in CMake). The serial slot did
+not have to grow: the application's signal lives in the UART port's own 32-byte state (tpp_uart_set_wake), so fd stays and sizeof(tpp_link_conn) is unchanged (328 / 264).
+
+Tests, all on the host with the posix port, in drivers/*/wake_test.cc over the cases of drivers/conn/wake_cases.h: a wake before the wait (the wait returns at once, the next one
+sleeps its time), a wake from another thread during the wait (it ends a few ms after), two wakes then two waits (one wait ends at once, the next sleeps), and the lost-wake
+race (a waker sets a flag and wakes in a tight loop, the waiter reads the flag and waits now + 5000; 100,000 rounds, the waker lands at a different point each round; no wait
+runs to its 5000 ms). Also: wake on a conn with no hook, an empty conn, NULL, a closed Connection and a hook table of the old size (conn/hooks_test.cc, storage_test.cc); options of
+the older struct_size taken with wake_signal read as zero, and a size below it ABI_MISMATCH (each driver's wake_test). The race test was seen to fail with a deliberately broken wait
+(one that discards a kept wake): it reports a wait of 5001 ms. ASan and UBSan run the same tests (--config=asan, --config=ubsan); the repository has no TSan configuration.
+QEMU (written, not run; the lead runs verify-boards.sh): FreeRTOS (os/freertos/qemu/test_wake.c, lines "wake isr" and "wake loop" in each of the four runs) and Zephyr
+(os/zephyr/qemu/src/test_wake.c, the same lines in each of the two runs) have a timer interrupt call tpp_link_conn_wake on a memory conn before a wait (kept), during one (ends within
+2 ms, or one tick on Zephyr), and 200 times at every point of an application loop (no wait runs 50 ms).
+
+ABI effect (rule 8: a new function, a new field and a new constant raise the minor number). TPP_LINK_ABI_VERSION is 0x00010003 (1.3), where the design had kept 1.2, because the
+driver structs and tables carry that constant and the rule counts a new function. The new names are tpp_link_conn_wake, the wake member of tpp_link_conn_hooks (a table that ends
+before it is taken: struct_size from offsetof(wake) up, wake read as NULL; below it is refused as before), wake_signal in the options of UDP (40 to 48 bytes on 64 bits, 28 to
+32 on 32), serial (32 to 40, 24 to 28) and memory (16 to 24, 12 to 16), and the constants TPP_LINK_UDP_OPTIONS_SIZE_1_2, TPP_LINK_SERIAL_OPTIONS_SIZE_1_2 and
+TPP_LINK_MEMORY_OPTIONS_SIZE_1_2, the sizes before wake_signal, from which a struct_size is taken. The factories no longer answer ABI_MISMATCH for those sizes. The UART port gains
+tpp_uart_set_wake and tpp_uart_wake in every stack port; a board with a UART port of its own must add them. os.h: tpp_os_signal_wake is any task or interrupt handler. The state of
+UDP grew from 28 to 40 bytes, memory to 24, both inside the 64-byte slot. TPP_LINK_BLUETOOTH_STATE_BYTES stays. Not tested by any of the above: the lwIP and ESP-IDF rows, the
+UART ports of the Pico, Zephyr and ESP-IDF, a Bluetooth stack that is not the fake, the QEMU runs, and any board.
 ## 8. Checks behind the memory-safety claims
 These are the checks that the runtimes are held to. The jobs that exist are the workflows of runtime-cpp
 (.github/workflows: checks, sanitizers, fuzz, cross, cmake, host-tests); a check of this list with no job there has not
