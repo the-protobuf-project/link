@@ -1,0 +1,1 @@
+target=cpp,config=link.yaml,lock=link.lock,api=service,role=device
