@@ -1,0 +1,15 @@
+service acme.thermo.v1.Thermometer role device: handlers 2, stream_window 1
+  TopicPublisher PublishReading id 33 channel 1 device_to_host best_effort: request acme.thermo.v1.PublishReadingRequest 30 bytes, reply acme.thermo.v1.PublishReadingResponse 0 bytes, deadline -, handlers 0
+  UnaryCallee ConfigureReporting id 32 channel 2 host_to_device acknowledged: request acme.thermo.v1.ConfigureReportingRequest 24 bytes, reply acme.thermo.v1.ConfigureReportingResponse 24 bytes, deadline 2000, handlers 1
+  ServerStreamCallee ReplayReadings id 34 channel 3 host_to_device acknowledged: request acme.thermo.v1.ReplayReadingsRequest 2 bytes, reply acme.thermo.v1.ReplayReadingsResponse 30 bytes, deadline 10000, handlers 1
+service acme.thermo.v1.Thermometer role host: handlers 1, stream_window 1
+  TopicSubscriber PublishReading id 33 channel 1 device_to_host best_effort: request acme.thermo.v1.PublishReadingRequest 30 bytes, reply acme.thermo.v1.PublishReadingResponse 0 bytes, deadline -, handlers 1
+  UnaryCaller ConfigureReporting id 32 channel 2 host_to_device acknowledged: request acme.thermo.v1.ConfigureReportingRequest 24 bytes, reply acme.thermo.v1.ConfigureReportingResponse 24 bytes, deadline 2000, handlers 0
+  ServerStreamCaller ReplayReadings id 34 channel 3 host_to_device acknowledged: request acme.thermo.v1.ReplayReadingsRequest 2 bytes, reply acme.thermo.v1.ReplayReadingsResponse 30 bytes, deadline 10000, handlers 0
+service acme.thermo.v1.Thermometer role both: handlers 3, stream_window 1
+  TopicPublisher PublishReading id 33 channel 1 device_to_host best_effort: request acme.thermo.v1.PublishReadingRequest 30 bytes, reply acme.thermo.v1.PublishReadingResponse 0 bytes, deadline -, handlers 0
+  TopicSubscriber PublishReading id 33 channel 1 device_to_host best_effort: request acme.thermo.v1.PublishReadingRequest 30 bytes, reply acme.thermo.v1.PublishReadingResponse 0 bytes, deadline -, handlers 1
+  UnaryCaller ConfigureReporting id 32 channel 2 host_to_device acknowledged: request acme.thermo.v1.ConfigureReportingRequest 24 bytes, reply acme.thermo.v1.ConfigureReportingResponse 24 bytes, deadline 2000, handlers 0
+  UnaryCallee ConfigureReporting id 32 channel 2 host_to_device acknowledged: request acme.thermo.v1.ConfigureReportingRequest 24 bytes, reply acme.thermo.v1.ConfigureReportingResponse 24 bytes, deadline 2000, handlers 1
+  ServerStreamCaller ReplayReadings id 34 channel 3 host_to_device acknowledged: request acme.thermo.v1.ReplayReadingsRequest 2 bytes, reply acme.thermo.v1.ReplayReadingsResponse 30 bytes, deadline 10000, handlers 0
+  ServerStreamCallee ReplayReadings id 34 channel 3 host_to_device acknowledged: request acme.thermo.v1.ReplayReadingsRequest 2 bytes, reply acme.thermo.v1.ReplayReadingsResponse 30 bytes, deadline 10000, handlers 1

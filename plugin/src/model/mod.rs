@@ -4,9 +4,11 @@ mod build;
 mod candidates;
 mod hints;
 pub mod kotlin;
+pub mod members;
 pub mod schema;
 pub mod services;
 pub mod sizes;
+pub mod table;
 
 pub use build::build;
 
@@ -170,6 +172,8 @@ pub struct Model {
     pub schema: Digest,
     /// Highest channel used + 1.
     pub channels_needed: u64,
+    /// The values of the whole link, written once by the table unit under api=service.
+    pub table: table::Table,
     /// The configured largest payload.
     pub max_message: u64,
     /// Warnings for stderr; never in an output file.

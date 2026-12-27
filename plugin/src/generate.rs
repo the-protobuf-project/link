@@ -19,7 +19,8 @@ fn read(path: &str) -> Result<Option<String>, String> {
 /// Output files (name, content) and warnings.
 type Done = (Vec<(String, String)>, Vec<String>);
 
-fn run(req: &request::Request) -> Result<Done, Vec<String>> {
+/// Reads the parameters, link.yaml, the lock and the facts of a request and builds its Model.
+fn build_model(req: &request::Request) -> Result<(opts::Opts, model::Model), Vec<String>> {
     let o = opts::parse(&req.parameter).map_err(|e| vec![format!("protoc-gen-link: {e}")])?;
     let cfg = match &o.config {
         Some(p) => config::parse(&read(p).map_err(|e| vec![e])?.ok_or(vec![format!("{p}: no such file")])?).map_err(|e| vec![e])?,
@@ -43,6 +44,20 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
         }
     };
     let m = model::build(req, &o, &cfg, &facts, lock.as_deref())?;
+    Ok((o, m))
+}
+
+/// The Model of a serialized CodeGeneratorRequest, with nothing written: what the emitters read, for tests and for tools that
+/// need the members of a service (model::members). The error is the list of errors a run would give.
+pub fn model(input: &[u8]) -> Result<model::Model, Vec<String>> {
+    match request::parse(input) {
+        Ok(req) => build_model(&req).map(|(_, m)| m),
+        Err(request::Error::Malformed(e) | request::Error::Unsupported(e)) => Err(vec![e]),
+    }
+}
+
+fn run(req: &request::Request) -> Result<Done, Vec<String>> {
+    let (o, m) = build_model(req)?;
     let mut files = vec![];
     let single = m.services.len() == 1;
     for (n, s) in m.services.iter().enumerate() {

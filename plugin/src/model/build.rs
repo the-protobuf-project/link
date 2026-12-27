@@ -99,12 +99,15 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         svcs[c.svc].items.push(c.item);
     }
     let digests = lock::chain(entries.iter().map(|e| e.hash));
+    let schema = crate::digest::schema(&schema_text?);
+    let table = super::table::build(&svcs, &entries, &digests, schema, channels_needed, cfg, opts);
     let mut model = Model {
         services: svcs,
         entries,
         digests,
-        schema: crate::digest::schema(&schema_text?),
+        schema,
         channels_needed,
+        table,
         max_message: cfg.max_message,
         warnings,
         lock_text,

@@ -56,3 +56,32 @@ pub fn runtime_snapshot(name: &str, work: &Path) -> Option<PathBuf> {
     sh(work, "sh", &s(&["-c", &format!("{archive} | tar -x --strip-components=2 -C '{}'", src.display())]));
     Some(snap)
 }
+
+/// The CodeGeneratorRequest that protoc builds for the protos of a case (tests/cases/NAME), with the given plugin parameter and the
+/// files to generate in the given order: a stand-in plugin writes its stdin to a file. {dir} in the parameter is the directory of
+/// the case, so that config and lock are found whatever the working directory. For the tests that read the Model.
+pub fn request_of(case: &str, protos: &[&str], params: &str) -> Vec<u8> {
+    use std::os::unix::fs::PermissionsExt;
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = manifest.join("tests/cases").join(case);
+    static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let work = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("request-{case}-{n}"));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(work.join("out")).unwrap();
+    let script = work.join("protoc-gen-capture");
+    fs::write(&script, "#!/bin/sh\ncat > \"$LINK_CAPTURE\"\n").unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let params = params.replace("{dir}", &dir.display().to_string());
+    let mut a = vec![format!("--plugin=protoc-gen-capture={}", script.display()), "-I".into(), "proto".into()];
+    a.extend(["-I".to_string(), manifest.join("tests/common").display().to_string()]);
+    if dir.join("lib").is_dir() {
+        a.extend(["-I".to_string(), "lib".into()]);
+    }
+    a.extend([format!("--capture_out={}", work.join("out").display()), format!("--capture_opt={params}")]);
+    a.extend(protos.iter().map(|p| format!("proto/{p}")));
+    let protoc = env::var("PROTOC").unwrap_or("/opt/homebrew/bin/protoc".into());
+    let o = Command::new(protoc).current_dir(&dir).env("LINK_CAPTURE", work.join("request.bin")).args(&a).output().unwrap();
+    assert!(o.status.success(), "protoc: {}", String::from_utf8_lossy(&o.stderr));
+    fs::read(work.join("request.bin")).unwrap()
+}
