@@ -43,16 +43,17 @@ function cancheck() {
   else if (kw == "can_shape") { kvs(2, "frame:k txdl:n len:n", 0); cantxdl(); if (T[5] != "->" || (n != 11 && !caninv(6))) err("can_shape ... -> first=HEX f=N n1=N cfs=N lastseq=N|- lastf=N|- or INVALID_ARGUMENT"); else if (n == 11) kvs(6, "first:x f:n n1:n cfs:n lastseq:o lastf:o", 0) }
   else if (kw == "can_fd_len") { kvs(2, "n:n", 0); if (n != 4 || T[3] != "->" || !isnum(T[4])) err("can_fd_len n=N -> N") }
   else if (kw == "can_rx") { kvs(2, "max_packet:n bs:n stmin:n room:b frames:l", 0); if (T[7] != "->") err("expected ->"); else canrx() }
-  else if (kw == "can_fc") { kvs(2, "bs:n stmin:n", 0); if (n != 5 || T[4] != "->" || T[5] == "-" || !ishex(T[5]) || length(T[5]) != 6) err("can_fc bs=N stmin=N -> HEX (3 bytes)") }
+  else if (kw == "can_fc") { kvs(2, "bs:n stmin:n", 0); if (n != 5 || T[4] != "->" || (T[5] != "INVALID_ARGUMENT" && (T[5] == "-" || !ishex(T[5]) || length(T[5]) != 6))) err("can_fc bs=N stmin=N -> HEX (3 bytes) | INVALID_ARGUMENT") }
   else if (kw == "can_fc_parse") {
     kvs(2, "frame:x", 0)
     if (T[3] != "->") err("expected ->")
     else if (!((n == 4 && T[4] ~ /^(wait|ovflw|abort|bad_frame)$/) || (n == 6 && T[4] == "cts" && T[5] ~ /^bs=[0-9]+$/ && T[6] ~ /^stmin=[0-9]+$/))) err("can_fc_parse frame=BYTES -> cts bs=N stmin=N | wait | ovflw | abort | bad_frame")
   }
-  else if (kw == "can_id_fixed") { kvs(2, "p:n ta:n sa:n", 0); if (n != 6 || T[5] != "->" || !ish8(T[6])) err("can_id_fixed p=N ta=N sa=N -> HEX8") }
-  else if (kw == "can_id_pair") { kvs(2, "own:n peer:n p:n q:n", 0); if (n != 8 || T[6] != "->") err("can_id_pair own=N peer=N p=N q=N -> tx=HEX8 rx=HEX8"); else kvs(7, "tx:h rx:h", 0) }
-  else if (kw == "can_id_accept") { kvs(2, "own:n peer:n id:h", 0); if (n != 6 || T[5] != "->" || (T[6] != "yes" && T[6] != "no")) err("can_id_accept own=N peer=N id=HEX8 -> yes|no") }
-  else if (kw == "can_unit_size") { kvs(2, "u:n peer:n", 0); if (n != 5 || T[4] != "->" || !isnum(T[5])) err("can_unit_size u=N peer=N -> N") }
-  else if (kw == "can_max_packet") { kvs(2, "u:n", 0); if (n != 4 || T[3] != "->" || !isnum(T[4])) err("can_max_packet u=N -> N") }
+  else if (kw == "can_id_fixed") { kvs(2, "p:n ta:n sa:n", 0); if (n != 6 || T[5] != "->" || (T[6] != "INVALID_ARGUMENT" && !ish8(T[6]))) err("can_id_fixed p=N ta=N sa=N -> HEX8 | INVALID_ARGUMENT") }
+  else if (kw == "can_id_pair") { kvs(2, "own:n peer:n p:n q:n", 0); if (T[6] != "->" || (n != 8 && !caninv(7))) err("can_id_pair own=N peer=N p=N q=N -> tx=HEX8 rx=HEX8 | INVALID_ARGUMENT"); else if (n == 8) kvs(7, "tx:h rx:h", 0) }
+  else if (kw == "can_id_explicit") { kvs(2, "tx:h rx:h bits:n", 0); if (n != 6 || T[5] != "->" || T[6] !~ /^(ok|INVALID_ARGUMENT)$/ || (T[4] != "bits=11" && T[4] != "bits=29")) err("can_id_explicit tx=HEX8 rx=HEX8 bits=11|29 -> ok | INVALID_ARGUMENT") }
+  else if (kw == "can_id_accept") { kvs(2, "own:n peer:n id:h", 0); if (n != 6 || T[5] != "->" || T[6] !~ /^(yes|no|INVALID_ARGUMENT)$/) err("can_id_accept own=N peer=N id=HEX8 -> yes|no|INVALID_ARGUMENT") }
+  else if (kw == "can_unit_size") { kvs(2, "u:n peer:n", 0); if (n != 5 || T[4] != "->" || !(isnum(T[5]) || T[5] == "INVALID_ARGUMENT")) err("can_unit_size u=N peer=N -> N | INVALID_ARGUMENT") }
+  else if (kw == "can_max_packet") { kvs(2, "u:n", 0); if (n != 4 || T[3] != "->" || !(isnum(T[4]) || T[4] == "INVALID_ARGUMENT")) err("can_max_packet u=N -> N | INVALID_ARGUMENT") }
   else err("unknown keyword " kw)
 }

@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (335 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (365 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
@@ -281,7 +281,7 @@ the device to the host) or `to-device`. A line of these functions may be longer 
 
 ### Function cases of the CAN binding (`vectors/pending/can.linkvec`, spec 4.8)
 
-Eleven more functions, also with no link. A byte string is hex as everywhere (`-` is empty); a frame is the hex of its data bytes, as put on the bus (a
+Twelve more functions, also with no link. A byte string is hex as everywhere (`-` is empty); a frame is the hex of its data bytes, as put on the bus (a
 classic frame is not padded, a CAN FD frame is filled with `CC` to a valid length, 4.8 Frames and Padding). `frame=classic` or `frame=fd` comes first and `txdl=N` second
 (TX_DL, the sender's frame data length of a first frame: 8 for classic, 8, 12, 16, 20, 24, 32, 48 or 64 for FD). A line of these functions may be longer
 than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
@@ -308,10 +308,13 @@ than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
   peer's priority; the peer's tx_id is this node's rx_id).
 - `can_id_accept own=N peer=N id=ID -> yes|no`: whether a node with address OWN and peer address PEER takes a frame of that 29-bit identifier: bits 25 to 0 must be 0xDA, OWN as TA, PEER as SA;
   bits 28 to 26 (the priority) are not looked at.
+- `can_id_explicit tx=ID rx=ID bits=11|29 -> ok|INVALID_ARGUMENT`: the explicit pair of identifiers (4.8 Addressing): `ok` when each is within its format (at most 0x7FF, or 0x1FFFFFFF; the identifiers are 8 hex digits in both formats) and the two differ, else `INVALID_ARGUMENT`.
 - `can_max_packet u=N -> N`: the default own max_packet of a unit size U: U - 4.
 - `can_unit_size u=N peer=N -> N`: the largest unit this node sends: its packet size min(U - 4, the peer's max_packet) (4.2) plus the trailer, so min(U, peer + 4); 4096 and more uses the escape of the first frame.
 
-A runner of `can.linkvec` needs these eleven functions and the words above. The state machine of 4.8 (the four timeouts, WAIT and WFTmax, STmin as a delay, bus-off) needs time and frames
+Where 4.8 refuses a setting out of its range (What a deployment configures), the result is the one word `INVALID_ARGUMENT` in place of the value: `can_fc` (STmin above 127, BS above 255), `can_id_fixed` (P above 7, TA or SA above 255), `can_id_pair` and `can_id_accept` (the same for their numbers, and own address equal to the peer's), `can_max_packet` and `can_unit_size` (U below 24 or above 65535).
+
+A runner of `can.linkvec` needs these twelve functions and the words above. The state machine of 4.8 (the four timeouts, WAIT and WFTmax, STmin as a delay, bus-off) needs time and frames
 and is not in the file.
 
 ## 3. How a harness runs a link case

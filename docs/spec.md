@@ -500,6 +500,8 @@ What expiry does to the unit: it is lost, as a unit is lost on any binding that 
 | bus-off recovery | automatic by the controller, or asked of the port by the binding after the wait below | the port's |
 | wiring, termination, transceiver | the board's | none |
 
+**A setting out of its range is refused.** The ranges are those of this section: unit size 24 to 65535; BS 0 to 255; STmin 0 to 127, in whole milliseconds (128 and above is refused, the microsecond codes 241 to 249 of the wire too, because a Link receiver does not announce them); TX_DL one of the values above (8 for classic CAN); P 0 to 7; an address 0 to 255; an identifier up to 0x7FF (11 bits) or 0x1FFFFFFF (29 bits). Two settings must also differ: own address and peer address, and tx_id and rx_id (the fixed form gives equal identifiers only for equal addresses and priorities, so the first rule covers it). A setting that breaks one of these is an error of the configuration and not a state of the bus: the binding refuses to start and reports INVALID_ARGUMENT, no transport comes up and "not up" is not reported (as for a configured size below 20 in section 4.7).
+
 A bus that carries FD frames needs controllers that accept them: a classic controller that is not FD-tolerant takes an FD frame for an error and disturbs the bus (from memory), so a deployment that mixes classic and FD nodes keeps Link on classic frames.
 
 **Facts: boundaries, yes.** An ISO-TP message reaches Link whole or not at all: its length is in the SF or FF, a reception that ends before the length is reached is dropped, and a unit is handed over only when it is complete.

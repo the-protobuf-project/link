@@ -5,7 +5,8 @@ linkvec 1
 # and it does not read any runtime), and the arithmetic of every case is in its comments, so that a reader can redo each
 # one by hand. A byte string is hex as everywhere (- is empty); a frame is its data bytes.
 # Functions (docs/vectors.md, "Function cases of the CAN binding"): can_fd_len, can_split, can_shape, can_rx, can_fc,
-# can_fc_parse, can_id_fixed, can_id_pair, can_id_accept, can_max_packet, can_unit_size. The units of the cases are the
+# can_fc_parse, can_id_fixed, can_id_pair, can_id_accept, can_id_explicit, can_max_packet, can_unit_size. The units of
+# the cases are the
 # bytes 01 02 03 ... (byte i is i + 1). Link never gives the engine a unit below 24 bytes (a packet is at least 20 and
 # the trailer 4): the short units are cases of the engine at that length, as 4.8 itself lists them (an SF of 1 and of 7
 # bytes).
@@ -1947,6 +1948,31 @@ case fc_bs255_stmin127
   can_fc bs=255 stmin=127 -> 30FF7F
 end
 
+case fc_stmin_128
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # STmin 128 is above 127 ms: refused (a Link receiver announces whole milliseconds, 0 to 127); no FC is made
+  can_fc bs=0 stmin=128 -> INVALID_ARGUMENT
+end
+
+case fc_stmin_241
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # STmin 241 is a code of the wire for 100 microseconds; a configuration is in milliseconds, so 241 is above 127:
+  # refused
+  can_fc bs=0 stmin=241 -> INVALID_ARGUMENT
+end
+
+case fc_stmin_255
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # STmin 255 is above 127: refused, with a good BS (8)
+  can_fc bs=8 stmin=255 -> INVALID_ARGUMENT
+end
+
+case fc_bs_256
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # BS 256 does not fit the u8 of the FC (0 to 255): refused
+  can_fc bs=256 stmin=0 -> INVALID_ARGUMENT
+end
+
 
 # can_fc_parse: what the sender does with an FC: cts with BS and STmin in ms, wait, ovflw, abort, or bad_frame (4.8
 # Sender). STmin: 0 to 127 is ms; 241 to 249 is 100 to 900 microseconds, rounded up to 1 ms; any other value is 127 ms
@@ -2240,6 +2266,24 @@ case id_fixed_p7_ta255_sa254
   can_id_fixed p=7 ta=255 sa=254 -> 1CDAFFFE
 end
 
+case id_fixed_p8
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # P = 8 is above 7 (3 bits, 28 to 26): refused
+  can_id_fixed p=8 ta=1 sa=2 -> INVALID_ARGUMENT
+end
+
+case id_fixed_ta256
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # TA = 256 is above 255 (8 bits): refused
+  can_id_fixed p=6 ta=256 sa=2 -> INVALID_ARGUMENT
+end
+
+case id_fixed_sa256
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # SA = 256 is above 255 (8 bits): refused
+  can_id_fixed p=6 ta=1 sa=256 -> INVALID_ARGUMENT
+end
+
 
 # can_id_pair: the identifier pair of the fixed 29-bit form for a node OWN and its peer PEER: tx = the frames OWN sends
 # (priority P, TA = PEER, SA = OWN), rx = the frames the peer sends (priority Q, TA = OWN, SA = PEER). This node rx_id
@@ -2285,6 +2329,42 @@ case id_pair_254_255_p7_q0
   ref 4.8 Addressing: two identifiers for each link, one for each direction; they differ
   # own 254 = FE, peer 255 = FF, P 7, Q 0: tx 1CDAFFFE (7 << 26 = 1C000000), rx 00DAFEFF
   can_id_pair own=254 peer=255 p=7 q=0 -> tx=1CDAFFFE rx=00DAFEFF
+end
+
+case id_pair_same_address
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # own address 18 equal to the peer address 18: the two differ (4.8 Addressing); refused, no pair, no transport
+  can_id_pair own=18 peer=18 p=6 q=6 -> INVALID_ARGUMENT
+end
+
+case id_pair_same_address_0
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # own 0 and peer 0: refused
+  can_id_pair own=0 peer=0 p=0 q=7 -> INVALID_ARGUMENT
+end
+
+case id_pair_p8
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # own priority 8 is above 7: refused
+  can_id_pair own=18 peer=52 p=8 q=6 -> INVALID_ARGUMENT
+end
+
+case id_pair_q8
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # the peer priority 8 is above 7: refused
+  can_id_pair own=18 peer=52 p=6 q=8 -> INVALID_ARGUMENT
+end
+
+case id_pair_own_256
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # own address 256 is above 255: refused
+  can_id_pair own=256 peer=52 p=6 q=6 -> INVALID_ARGUMENT
+end
+
+case id_pair_peer_256
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # peer address 256 is above 255: refused
+  can_id_pair own=18 peer=256 p=6 q=6 -> INVALID_ARGUMENT
 end
 
 
@@ -2363,6 +2443,12 @@ case id_accept_address_0
   can_id_accept own=0 peer=255 id=18DA00FF -> yes
 end
 
+case id_accept_same_address
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # own 18 and peer 18 are the same address: the configuration is refused, so no frame is judged
+  can_id_accept own=18 peer=18 id=18DA1212 -> INVALID_ARGUMENT
+end
+
 
 # can_max_packet: the default own max_packet for a unit size U (the receive buffer less 4: U - 4; 4.8 What a deployment
 # configures)
@@ -2389,6 +2475,18 @@ case max_packet_u65535
   ref 4.8 What a deployment configures: max_packet is U - 4 by default
   # U = 65535: 65535 - 4 = 65531
   can_max_packet u=65535 -> 65531
+end
+
+case max_packet_u23
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # U = 23 is below 24 (a packet of 20 and the trailer of 4): refused
+  can_max_packet u=23 -> INVALID_ARGUMENT
+end
+
+case max_packet_u65536
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # U = 65536 is above 65535: refused
+  can_max_packet u=65536 -> INVALID_ARGUMENT
 end
 
 
@@ -2519,4 +2617,91 @@ case unit_size_u4096_peer4090
   # U = 4096, peer max_packet 4090: S = min(4096 - 4, 4090) = min(4092, 4090) = 4090
   # unit = S + 4 = 4094; the escape unit is not reached: 4094 is below 4096
   can_unit_size u=4096 peer=4090 -> 4094
+end
+
+case unit_size_u23
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # U = 23 is below 24: refused, whatever the peer says
+  can_unit_size u=23 peer=240 -> INVALID_ARGUMENT
+end
+
+case unit_size_u65536
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # U = 65536 is above 65535: refused
+  can_unit_size u=65536 peer=65531 -> INVALID_ARGUMENT
+end
+
+# can_id_explicit: the explicit pair of identifiers of a link, tx_id, rx_id and the format (11 or 29 bits): ok when
+# each is within its format and the two differ, else INVALID_ARGUMENT (4.8 Addressing, What a deployment configures)
+
+case id_explicit_11_ok
+  ref 4.8 Addressing: two identifiers for each link, and the two differ
+  # 11-bit: tx 0x123 and rx 0x124 differ and are at most 0x7FF: taken
+  can_id_explicit tx=00000123 rx=00000124 bits=11 -> ok
+end
+
+case id_explicit_11_extremes
+  ref 4.8 Addressing: two identifiers for each link, and the two differ
+  # 11-bit: tx 0x7FF (the largest) and rx 0x000 (the smallest) are valid and differ: taken
+  can_id_explicit tx=000007FF rx=00000000 bits=11 -> ok
+end
+
+case id_explicit_29_ok
+  ref 4.8 Addressing: two identifiers for each link, and the two differ
+  # 29-bit: tx 0x18DA1234 and rx 0x18DA3412 differ and are at most 0x1FFFFFFF: taken
+  can_id_explicit tx=18DA1234 rx=18DA3412 bits=29 -> ok
+end
+
+case id_explicit_29_extremes
+  ref 4.8 Addressing: two identifiers for each link, and the two differ
+  # 29-bit: tx 0x1FFFFFFF (the largest) and rx 0 are valid and differ: taken
+  can_id_explicit tx=1FFFFFFF rx=00000000 bits=29 -> ok
+end
+
+case id_explicit_11_equal
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 11-bit: tx and rx are both 0x123: the pair is not two identifiers: refused
+  can_id_explicit tx=00000123 rx=00000123 bits=11 -> INVALID_ARGUMENT
+end
+
+case id_explicit_11_equal_0
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 11-bit: tx and rx are both 0: equal: refused
+  can_id_explicit tx=00000000 rx=00000000 bits=11 -> INVALID_ARGUMENT
+end
+
+case id_explicit_29_equal
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 29-bit: tx and rx are both 0x18DA1234: equal: refused
+  can_id_explicit tx=18DA1234 rx=18DA1234 bits=29 -> INVALID_ARGUMENT
+end
+
+case id_explicit_29_equal_small
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 29-bit: tx and rx are both 0x123: one link has one format, so the two are the same identifier: refused
+  can_id_explicit tx=00000123 rx=00000123 bits=29 -> INVALID_ARGUMENT
+end
+
+case id_explicit_11_tx_too_big
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 11-bit: tx 0x800 is above 0x7FF: refused
+  can_id_explicit tx=00000800 rx=00000001 bits=11 -> INVALID_ARGUMENT
+end
+
+case id_explicit_11_rx_too_big
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 11-bit: rx 0x800 is above 0x7FF: refused
+  can_id_explicit tx=00000001 rx=00000800 bits=11 -> INVALID_ARGUMENT
+end
+
+case id_explicit_29_tx_too_big
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 29-bit: tx 0x20000000 is above 0x1FFFFFFF: refused
+  can_id_explicit tx=20000000 rx=00000001 bits=29 -> INVALID_ARGUMENT
+end
+
+case id_explicit_29_rx_too_big
+  ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
+  # 29-bit: rx 0x20000000 is above 0x1FFFFFFF: refused
+  can_id_explicit tx=00000001 rx=20000000 bits=29 -> INVALID_ARGUMENT
 end
