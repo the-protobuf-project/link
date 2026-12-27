@@ -17,8 +17,11 @@ def retransmit(v):
             p.rx(OK), "now 14000", "tx -", "state ESTABLISHED"])
     q = la("ta")
     m = [secure(0, q.run().payload(1)), secure(0, q.run().payload(2))]
-    v.case("secure_retransmit_responder_message_2", "6.4, 10.3: message 2 again as the same bytes at 2000 ms", q,
-           [go(v, q, "estab"), q.rx(m[0]), q.tx(OK), q.tx(m[1]), "now 2000", q.tx(m[1]), "tx -", q.rx(OK), "now 6000", "tx -"])
+    f = flow(q, "estab")
+    setup = f.setup("me")[0]  # taken when the final ACK of message 2 arrives (6.1, 10.3 step 2): counter 0, and again at 6000 ms: 1
+    v.case("secure_retransmit_responder_message_2", "6.4, 10.3: message 2 again at 2000 ms, not at 6000; the SETUP that its ACK frees goes out at 2000 and 6000", q,
+           [go(v, q, "estab"), q.rx(m[0]), q.tx(OK), q.tx(m[1]), "now 2000", q.tx(m[1]), "tx -", q.rx(OK), f.tx(setup), "now 6000",
+            f.tx(setup), "tx -"], RETRANSMITS=2)
     v.case("secure_repeat_of_message_1_gets_the_plain_ack_again", "3.7, 5.2: message 1 again (d = 255): the plain ACK again, "
            "message 2 is not built again", q,
            [go(v, q, "estab"), q.rx(m[0]), q.tx(OK), q.tx(m[1]), q.rx(m[0]), q.tx(OK), "tx -", count(STALE_SEQ=1),
