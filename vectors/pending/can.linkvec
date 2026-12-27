@@ -2060,3 +2060,31 @@ case unit_size_u4096_peer65531
   # unit = S + 4 = 4096
   can_unit_size u=4096 peer=65531 -> 4096
 end
+
+case unit_size_u4095_peer4091
+  ref 4.8 Unit size: the unit is min(U, peer max_packet + 4): the packet is min(U - 4, peer) plus 4 (4.2)
+  # U = 4095, peer max_packet 4091: S = min(4095 - 4, 4091) = min(4091, 4091) = 4091
+  # unit = S + 4 = 4095; both limits give 4095; the sentence read as min(U, peer) = min(4095, 4091) would give 4091
+  can_unit_size u=4095 peer=4091 -> 4095
+end
+
+case unit_size_u65535_peer4090
+  ref 4.8 Unit size: the unit is min(U, peer max_packet + 4): the packet is min(U - 4, peer) plus 4 (4.2)
+  # U = 65535, peer max_packet 4090: S = min(65535 - 4, 4090) = min(65531, 4090) = 4090
+  # unit = S + 4 = 4094; one below the no-escape node: 4094, not 4090
+  can_unit_size u=65535 peer=4090 -> 4094
+end
+
+case unit_size_u65535_peer65532
+  ref 4.8 Unit size: the unit is min(U, peer max_packet + 4): the packet is min(U - 4, peer) plus 4 (4.2)
+  # U = 65535, peer max_packet 65532: S = min(65535 - 4, 65532) = min(65531, 65532) = 65531
+  # unit = S + 4 = 65535; the peer field of 65532 does not raise U (65531 is the most that counts)
+  can_unit_size u=65535 peer=65532 -> 65535
+end
+
+case unit_size_u4096_peer4090
+  ref 4.8 Unit size: the unit is min(U, peer max_packet + 4): the packet is min(U - 4, peer) plus 4 (4.2)
+  # U = 4096, peer max_packet 4090: S = min(4096 - 4, 4090) = min(4092, 4090) = 4090
+  # unit = S + 4 = 4094; the escape unit is not reached: 4094 is below 4096
+  can_unit_size u=4096 peer=4090 -> 4094
+end
