@@ -2098,6 +2098,54 @@ TPP_LINK_MEMORY_OPTIONS_SIZE_1_2, the sizes before wake_signal, from which a str
 tpp_uart_set_wake and tpp_uart_wake in every stack port; a board with a UART port of its own must add them. os.h: tpp_os_signal_wake is any task or interrupt handler. The state of
 UDP grew from 28 to 40 bytes, memory to 24, both inside the 64-byte slot. TPP_LINK_BLUETOOTH_STATE_BYTES stays. Not tested by any of the above: the lwIP and ESP-IDF rows, the
 UART ports of the Pico, Zephyr and ESP-IDF, a Bluetooth stack that is not the fake, the QEMU runs, and any board.
+### 7.3 An MQTT transport (designed 2026-12-27, not built)
+spec.md section 4.7 is the contract: topics `<prefix>/<device_id>/from-device` and `.../to-device`, one unit per PUBLISH, QoS 1, a clean session, the facts boundaries, integrity and ordered (not reliable), the peer known by HELLO alone, one host for each device. This section says what a program would give and what each runtime would sit on. Nothing of it is written: there is no code, no build and no test, and no MQTT client or broker has been run for it. Names are provisional (section 11).
+
+What the driver states (section 1.4): BOUNDARIES, INTEGRITY and ORDERED; RELIABLE is not set, so a caller that requires RELIABLE gets UNSUPPORTED. It adds no CRC trailer and no frame, and Link uses progress ACKs (spec.md section 4.2). It is a driver like UDP: a Connect that dials and owns the MQTT connection, and a Use that borrows a client the caller has already connected, which it never closes. A device makes one link on one connection. A host makes one connection and one subscription and many links (one for each device it hears or is told of), so its factory is a listener that gives out links; a link of a host that is closed ends that link and not the connection.
+
+| Option | Meaning | Default |
+|---|---|---|
+| broker address | the URL of the broker, with its scheme (tcp, tls, ws, wss); several may be given to try in turn | none (required) |
+| client id | the MQTT client identifier | the device id for a device; none for a host (it gives one of its own, unique among its connections) |
+| device id | spec.md 4.7: the name of the device; a device gives its own; a host gives a list of devices it serves, or lets the hub start a link for a device it hears (bounded, 4.7) | none for a device (required) |
+| prefix | the first levels of the topics | `tpp/link` |
+| keep-alive | seconds; the broker may override it (Server Keep Alive) | 60 |
+| TLS | the caller's configuration, never built by Link: a TLS configuration of the runtime (Go: `*tls.Config`), the TLS setup of the application's client (C), an `SSLContext` or socket factory (Kotlin); certificates are read by the caller | none (plain TCP unless the scheme says tls or wss) |
+| credentials | user name and password or enhanced authentication: passed to the client and not kept by Link | none |
+| unit size | C of spec.md 4.7 (the unit is min(this, 65535, the broker's limit minus the header)) | 1100 (a message of the default max_message of 1024 and its largest header, 1041, is not fragmented) |
+| in-flight limit | N of spec.md 4.7, at most 64 | 16 |
+| reconnect | the shortest and the longest wait between attempts | 1 s and 60 s |
+
+Not options of the transport: the ack_timeout of the link (spec.md 6.5; set it above the round trip of four legs, for example 1500 ms, in the link configuration, as for any transport), and everything of section 4.7 that is fixed (QoS 1, Clean Start 1, no expiry, no retained messages, no will, the properties). A caller cannot change those, so no option can make the driver break the spec.
+
+Per runtime, what it would sit on (the order is the order of work: Go first, then C, then Kotlin):
+
+| Runtime | Client | What was looked at on this machine | What the rules of 4.7 need from it |
+|---|---|---|---|
+| Go (runtime-go, folder link; a package `link/mqtt` next to udp, serial, memory) | `github.com/eclipse/paho.golang` (`autopaho` and `paho`), the client that runtime-go's `streams/mqtt` already uses | the module cache holds paho.golang v0.23.0 and v0.24.0, and runtime-go's `streams` module requires v0.24.0. For tests it also holds `github.com/mochi-mqtt/server/v2` v2.7.9, a broker that runs in a Go process (`streams` requires it for its tests) | read in the source of v0.24.0, not tried: autopaho.ClientConfig has ServerUrls, TlsCfg, KeepAlive, ConnectUsername and ConnectPassword, SessionExpiryInterval, OnConnectionUp, OnConnectionDown and ConnectPacketBuilder. It sets Clean Start only on the first connection, so the driver sets it on every connection in ConnectPacketBuilder (with expiry 0 the broker has no session either way). ConnectionManager.Publish answers ConnectionDownError with no connection and queues nothing, which 4.7 needs; PublishViaQueue holds units for a later connection and MUST NOT be used. Manual acknowledgement (paho EnableManualAcknowledgment, Client.Ack) is what lets the driver send the PUBACK after the hand-over. Use takes an autopaho.ConnectionManager, as `streams/mqtt` Use does; a manager that the caller made with a queue or a session of its own is refused (UNSUPPORTED), because 4.7 forbids a unit that outlives its connection |
+| C (runtime-cpp, link/drivers/mqtt) | none is vendored (no MQTT client is in runtime-cpp, its Bazel module or its CMake). The driver takes a small client interface from the application, as the UART port and the sockets port do: the application wires the client it has | the choice stays the application's: for example the client of ESP-IDF (esp-mqtt) on an ESP32-S3, libmosquitto on a computer; neither is on this machine's build and neither was tried | an MQTT 5 client with: connect with the parameters the driver gives (Clean Start 1, no expiry, keep-alive, Receive Maximum, Topic Alias Maximum 0); subscribe with options; publish QoS 1 with no properties; a PUBACK sent by the driver after the hand-over; the CONNACK properties (Maximum QoS, Receive Maximum, Maximum Packet Size, Topic Alias Maximum, Wildcard Subscription Available, Server Keep Alive) and the reason codes of SUBACK, PUBACK and DISCONNECT handed back; no outbox, no offline queue (some clients keep one by default and must be told not to). The interface is a struct of functions with struct_size and abi_version first, like every driver table; the core, the conn layer and the C ABI do not change, and the new driver and its options raise the minor number when it is built (section 3, rule 8) |
+| Kotlin (runtime-kotlin, link/drivers/mqtt; Android and JVM) | none chosen | by name only: ~/.m2/repository has no MQTT artifact (it holds, among others, org/agrona, org/slf4j, io/grpc); the Bazel caches hold none either (the only mqtt files there are the C source of curl, which is no client for this); runtime-kotlin's MODULE.bazel lists junit, kotlin-test and kotlinx-coroutines only. Two clients that speak MQTT 5 on the JVM are known by name, and neither is on disk: HiveMQ MQTT Client and Eclipse Paho Java (MQTTv5 client) | the same list as C, behind a small interface that the application implements (as Bluetooth.use takes a GATT client), so that the library depends on no MQTT artifact; a Kotlin client with a coroutine face is wrapped, not inherited. Which client the example uses is for the owner (section 11) |
+
+Test plan. Every test runs against a real broker process on 127.0.0.1 (a port the test picks), never on a network and never on a broker on the internet; a test that needs TLS makes a self-signed certificate of its own for 127.0.0.1. Go uses the mochi-mqtt broker, in the test process for most cases and as a separate program (one `main` that links it, built in runtime-go) for the cases that kill and start the broker, because C and Kotlin tests start the same program and so test against the same broker. A small TCP relay on 127.0.0.1 between a client and the broker lets a test cut a connection, delay it or copy a PUBLISH.
+
+| Case | What it shows |
+|---|---|
+| A device and a host over the broker: HELLOs, OPEN, a publish, a call and its reply, a call that is fragmented | the topics, one unit for each PUBLISH, progress ACKs, the unit size at the broker's Maximum Packet Size from the CONNACK, and at 20 |
+| The broker has Maximum QoS 0, grants QoS 0 in the SUBACK, or refuses the subscription | the link never reports up, and the application gets the reason code |
+| One end's connection is cut (by the relay) in the middle of a call | that end: TRANSPORT_DOWN and UNAVAILABLE; the other: a new HELLO answered, PEER_RESTART, a new session; the handler ran once; no unit of the old session is delivered after the new handshake (a log of every unit, with its session) |
+| The broker process is stopped and started | both ends down, both reconnect with the backoff, a new session; units published during the gap are lost |
+| Two connections with one client id | the old one gets reason code 0x8E, reports down, and does not reconnect |
+| Two hosts with different client ids on one device | the sessions end and restart (SESSIONS_LOST counts); this is the fault that 4.7 forbids, and the test records what happens, not a behaviour that is promised |
+| A retained message planted on the to-device topic by a test client, before and after the device connects | it is not delivered (Retain Handling 2); the driver publishes nothing retained (the broker's log) |
+| The relay copies every PUBLISH, and then every tenth | every copy is dropped by Link's rules and counted (STALE_SEQ, UNSOLICITED_ACK and the others of 4.7), no handler runs twice, no extra event |
+| The broker delays every PUBACK | never more than N unacknowledged PUBLISH packets (read at the relay); PUBACK to the broker only after the hand-over (a hand-over that is held back holds the PUBACK) |
+| The packets on the wire, read at the relay | CONNECT has Clean Start 1, no Session Expiry Interval, no will, Receive Maximum at most 64, Topic Alias Maximum 0; no PUBLISH has RETAIN, Message Expiry Interval, Payload Format Indicator, Response Topic, Correlation Data, Content Type or User Property; every SUBSCRIBE has QoS 1, No Local, Retain Handling 2 and is not shared |
+| A host with 50 devices on one connection | one subscription with the wildcard, a link for a device only after a unit from it, the order of one device_id kept with several threads, a bound on the links started from topics |
+| Section 10 on at both ends | the broker's log of the payloads holds no byte of a known plaintext after the handshake; with it off, it holds them |
+| A unit larger than the unit size, and a unit that the broker would refuse (a configured limit of the broker) | the driver never sends the first; for the second the broker's reaction is the transport down or the loss that 4.7 says |
+
+The C and Kotlin runs are not planned before the Go driver passes; nothing here needs a board. A board test (the ESP32-S3 against a broker on a computer) needs a broker address that is not 127.0.0.1, so it is not part of this plan; whether and where to run one (a private network of the owner's, never the internet) is for the owner.
+
 ## 8. Checks behind the memory-safety claims
 These are the checks that the runtimes are held to. The jobs that exist are the workflows of runtime-cpp
 (.github/workflows: checks, sanitizers, fuzz, cross, cmake, host-tests); a check of this list with no job there has not
@@ -2178,6 +2226,8 @@ feature is added that cannot be described in these terms without losing its mean
 | Licence | Apache-2.0, as runtime-go and runtime-rs (OPEN) | Permitted on a device; gives a patent grant. |
 | nanopb options file | Written by hand for the generated example until buffers derives it (generator.md) (OPEN) | Outside this file; listed so the list is complete. |
 | Tested frameworks | ESP-IDF, Arduino, PlatformIO, Zephyr, bare CMake (OPEN) | Promise only what has a CI job that builds the example. None is tested yet. Arduino forces sources under src/ (already the layout). |
+| MQTT client for Kotlin | none chosen; none on this machine (section 7.3) (OPEN) | The library depends on none (a small interface that the application implements); the example needs one, and HiveMQ MQTT Client and Eclipse Paho Java (MQTTv5) are the two known by name. |
+| MQTT on a broker that does not keep the order of a topic | not supported: ordered is true and there is no CRC (spec.md 4.7) (OPEN) | A clustered or bridged broker would need ordered false and the CRC trailer, a second mode that both ends must have alike. |
 
 Choices made in this document that the owner should confirm: one memory block holds state and all slots; every entry
 point takes now_ms and callbacks carry no clock; callbacks can run inside every entry point that takes now_ms (section
