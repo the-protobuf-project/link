@@ -24,7 +24,7 @@ The updater may be the same program as the publisher in a test, and never needs 
 
 | Layer | Owner | What it holds |
 | --- | --- | --- |
-| Application | The product | The hooks of platform.md section 6: precheck (busy, battery), health, keep awake, before reboot. The keys. The confirm mode. |
+| Application | The product | The hooks of platform-app.md section 1: precheck (busy, battery), health, keep awake, before reboot. The keys. The confirm mode. |
 | Updates device core | runtime-cpp/updates | The state machine (states.md), the journal and history (journal.md), staging of chunks, the verification, the policy of confirm. No I/O of its own. |
 | Platform ports | One adaptor per platform, and a fake | slot, boot, store, digest and signature, clock (platform.md). ESP-IDF `esp_ota_*`, Zephyr with MCUboot, and the fake with power cuts. |
 | Generated service API | protoc-gen-link output | Typed members for the RPCs and topics (messages.md, service.md). |
