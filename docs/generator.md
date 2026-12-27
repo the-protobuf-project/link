@@ -1,6 +1,6 @@
 # protoc-gen-link: generator design
 
-Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests. Sections 12 to 14 are design only: not implemented yet (2026-12-27).
+Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests. Sections 12 to 14 are design only: not implemented yet (2026-12-27); section 12.13 says what the plugin does today for several services and what is new.
 
 ## 1. Scope and non-goals
 protoc-gen-link reads one or more proto services and writes typed Link code: an id table, typed publish and call functions, handler types, buffer sizes, and digests of the table and of the payload schemas. It also owns link.lock, the file that fixes ids.
@@ -64,7 +64,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 | Parameter | Values | Default |
 | --- | --- | --- |
 | target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet | required |
-| api | flat, service: the C layer (section 12.7, not implemented yet); flat is the output of 7.2, byte for byte | flat |
+| api | flat, service: the service API of section 12 in each target (not implemented yet (2026-12-27)); flat is the output of 7.2 to 7.4, byte for byte, the lower layer that the service API is built on | flat today; service for a target once the golden tests of its service output pass (below) |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -72,7 +72,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 | role | device, host, both | both |
 | c_include | include line for the nanopb or Buffers header of the payload types, per file, as proto=header pairs | derived: foo/bar.proto becomes foo/bar.pb.h |
 
-The default of api stays flat until the service layer has golden tests of its own (12.7). The switch of the default to service is a later change, announced in 12.7 before it is made; until then a run that wants the service layer says api=service.
+The default of api. The service API is the default in every language once the golden tests of that language's service output pass (section 9.4): c, cpp and kotlin switch one by one, each in a change that moves the default and its golden files together. api=flat stays available as the lower layer: it is the output of section 7, which the service API calls, and hand-written code and the independence rule of section 1 use it. Nothing is released yet, so sections 12 to 14 show one way, the service API, and this paragraph is the one place that says how the default is reached: until the golden tests of a language exist, the plugin still writes the flat API for that language by default, and a run that wants the service API says api=service (not implemented yet (2026-12-27)). An explicit api=flat or api=service applies to every target of the run.
 
 Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 and v0.4.5 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
 
@@ -97,6 +97,13 @@ Strict: an unknown key anywhere is an error naming the key and line. Rules match
 | services[].cpp_namespace | a::b | package segments plus link | |
 | services[].kotlin_package | a.b.c | the proto package plus .link (link when there is no package) | package of the Kotlin file, and its directory (7.4); a segment must not be a Kotlin keyword |
 | services[].kotlin_name | identifier | the service name as written plus Link | name of the Kotlin object and of the file NAME.kt; must not be a Kotlin keyword |
+| services[].file_stem | path without extension | with one service in the run: the proto file path without .proto; with several: the directory of its file plus the service name as written (section 7) | NAME of the files NAME.link.h, NAME.link.c and NAME.link.hpp of this service. Needed only when two services of a run would write the same file (12.13.4). Not implemented yet (2026-12-27) |
+| table.name | snake_case identifier | link | the name of the table unit of a run (12.13.2): the files NAME.table.h, NAME.table.c and NAME.table.hpp in the root of the output, the C prefix NAME_table, the C++ namespace NAME_table, the Kotlin package NAME and the object of the upper camel case of NAME plus Table. Not implemented yet (2026-12-27) |
+| table.c_prefix | identifier | NAME_table | prefix of every C symbol of the table unit; its upper case is the prefix of its macros. Not implemented yet (2026-12-27) |
+| table.cpp_namespace | a::b | NAME_table | namespace of the C++ table unit. Not implemented yet (2026-12-27) |
+| table.kotlin_package | a.b.c | NAME | package of the Kotlin table unit and its directory; a segment must not be a Kotlin keyword. Not implemented yet (2026-12-27) |
+| table.kotlin_name | identifier | the upper camel case of NAME plus Table (LinkTable) | name of the Kotlin object and of the file NAME.kt of the table unit; must not be a Kotlin keyword. Not implemented yet (2026-12-27) |
+| removed_services | list of service full names | empty | the services that were removed from the application on purpose: without them in this list, a run that would leave a service with no live entry is refused (12.13.4). Not implemented yet (2026-12-27) |
 | methods[].match | glob on method full name | required | |
 | methods[].kind | topic, call, skip | call | skip = no id, no code |
 | methods[].direction | as above | per kind default | |
@@ -125,6 +132,15 @@ methods:
     deadline_ms: 2000
 ```
 
+The keys table, services[].file_stem and removed_services are for a run with several services (12.13): the first names the table unit of the run, the second resolves two services that would write one file, the third names a removal. Not implemented yet (2026-12-27); the plugin refuses all three keys today as unknown keys.
+
+```yaml
+table:
+  name: acme          # files acme.table.h, acme.table.c, acme.table.hpp; C prefix acme_table; Kotlin acme/AcmeTable.kt
+removed_services:
+  - acme.legacy.v1.OldSensor   # this service is gone on purpose: its live lock entries become removed
+```
+
 Without link.yaml: every unary method is a call on channel 2, acknowledged, host_to_device, deadline 5000 ms; nothing is a topic. A topic method must have google.protobuf.Empty as its output (the payload is the input); otherwise it is an error.
 
 **The default of a method that returns google.protobuf.Empty.** Without a rule that says otherwise such a method is a call, acknowledged, host to device (the rule above). For a sensor reading that is the wrong direction, so the generator keeps the default and warns, once per method, on stderr (never in an output file): the message names the method by its full name, says that it became an acknowledged call from host to device, and shows the lines that make it a topic from device to host:
@@ -150,9 +166,10 @@ Built once in model/. Targets only spell names. Every default and every check is
 | | digests | d(0..n), schema digest, as u32 and hex |
 | | warnings | never in output |
 | | channels_needed | highest channel used + 1 |
+| | table | the per-link values of the run, one for the whole run: the name of the table unit (2.4), n, d(0..n), the schema digest, channels_needed, stream_window_needed (1 when any live item streams, else 0), the largest payload of the table, the removed ids, and the sum of the handlers the services need (12.13.2). Not implemented yet (2026-12-27): today the model holds these numbers and every service file repeats them |
 | | facts | kiln.facts.v1 when facts were given, else none |
 | Service | full_name, name (snake_case), package, file, doc | |
-| | c_prefix, cpp_namespace | defaults of 2.4 |
+| | c_prefix, cpp_namespace, file_stem | defaults of 2.4 (file_stem: not implemented yet (2026-12-27)) |
 | Item (one per live method) | position, id | from the lock |
 | | kind | topic or call |
 | | full_name, name (snake_case), doc (aip.summary) | |
@@ -175,13 +192,14 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | Channel out of range | acme.thermo.v1.Thermometer.Reading: channel 16 is not in 1..15 (channel 0 is Link's control channel) |
 | Deadline out of range | acme.thermo.v1.Thermometer.SetInterval: deadline_ms 0 is not in 1..2097151 |
 | Two methods, same C name | thermo_link_set_interval: produced by acme.thermo.v1.Thermometer.SetInterval and acme.thermo.v1.Thermometer.SetInterval2 |
+| The set of services of a run (new; not implemented yet (2026-12-27)) | two services with one C prefix, macro prefix, file stem, Kotlin file or C++ name; a service whose live lock entries would all become removed; a service with live lock entries whose file is only imported; a wrong removed_services. The conditions and the exact texts are in 12.13.4 |
 | Unknown key in link.yaml | link.yaml line 9: unknown key "chanel" in methods[1] |
 | Rule needs a missing method | link.yaml line 12: renamed_from "acme.thermo.v1.Thermometer.Old": no live lock entry has this name |
 | Lock errors | see 4.2 |
 
 Warnings (stderr only): a rule that matched nothing; a channel above the default runtime channel count (4), with the constant channels_needed in the output so a build can check it; a kind change, or a change of the input or output type, of an existing name (4.2).
 
-How the errors are reported. One run collects all its errors and stops before it writes any file. They go into the error member of the CodeGeneratorResponse, one per line, in this order: methods in file order (streaming, topic output, delivery, channel, deadline), then sizes (max_message, unbounded fields, recursion), then C name collisions, then the lock. protoc prints the text after "--link_out: "; kiln shows the plugin's text. The texts of the table are the exact texts, with two details: size errors of fields and messages begin with the proto file name and ": ", and the best-effort call error ends with " (link.yaml line N)" only when a rule matched. The max_message check reads the largest encoded size of the input message of every live item and of the output message of every call (a topic's Empty has size 0), without a length prefix, and fails when it is above max_message; a message that is too large is reported once, with the methods that use it, in file order, after "; used by " (for example "needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put").
+How the errors are reported. One run collects all its errors and stops before it writes any file. They go into the error member of the CodeGeneratorResponse, one per line, in this order: methods in file order (streaming, topic output, delivery, channel, deadline), then sizes (max_message, unbounded fields, recursion), then C name collisions, then the lock. The errors about the set of services (12.13.4; not implemented yet (2026-12-27)) take their place there: the clashes with the C name collisions, the removals with the lock. protoc prints the text after "--link_out: "; kiln shows the plugin's text. The texts of the table are the exact texts, with two details: size errors of fields and messages begin with the proto file name and ": ", and the best-effort call error ends with " (link.yaml line N)" only when a rule matched. The max_message check reads the largest encoded size of the input message of every live item and of the output message of every call (a topic's Empty has size 0), without a length prefix, and fails when it is above max_message; a message that is too large is reported once, with the methods that use it, in file order, after "; used by " (for example "needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put").
 
 An input that is not a CodeGeneratorRequest (empty, bad wire data, a truncated field, a varint of more than 10 bytes, a length beyond the input, an unbalanced or too deeply nested group, invalid UTF-8 in a string, no file_to_generate, or a file_to_generate that is not among the proto_file entries) has no valid request to answer: the plugin writes "protoc-gen-link: invalid request: not a CodeGeneratorRequest: REASON" to stderr, nothing to stdout, and exits with 1.
 
@@ -223,6 +241,7 @@ hash and digest are 8 lowercase hex digits: the first 4 bytes of a SHA-256, in b
 | Rule | Behaviour |
 | --- | --- |
 | Assignment | positions start at 1 (id 32), in order of first appearance. New entries of one run are appended, sorted by full name bytewise; so one run gives the same order on every machine |
+| Several services | the entries of every service of the run are in the one list of one lock; the new entries of a run are appended sorted by full name across all services, so the result does not depend on the order of the files or of the services. The service of an entry is its name without the last dot segment. The plugin does this today (12.13.1); a run that would leave a service with no live entry is refused unless link.yaml names the removal (12.13.4, not implemented yet (2026-12-27)) |
 | Stability | an id never changes and is never reused; an entry is never moved or deleted |
 | Removal | a live entry whose name is no longer a live method (deleted, kind: skip, or a rule change) becomes removed: true. The line stays. The runtime answers its id with UNKNOWN_ID, so its position still counts in n |
 | Re-adding | a removed name that appears again gets a new entry and a new id; it is never revived. Two entries may share a name only if all but one are removed |
@@ -241,6 +260,8 @@ No lock file: a first run; all positions are assigned. In check mode (9.2) a mis
 | Method deleted | one added line, removed: true, on the old entry |
 | Rename with renamed_from | the name line changes and a created_as line is added; id, hash, digest unchanged |
 | Rename without it | removed: true on the old entry plus a new entry at the end |
+| A service added to the application, or a library service such as updates | lines appended at the end only |
+| A service removed on purpose (named in removed_services) | one added line, removed: true, on each of its live entries |
 | Input or output message type of a method changed, or kind changed | removed: true on the old entry plus a new entry at the end, with a new id |
 | Field added to a message | nothing (the schema digest is in the generated code, not in the lock) |
 | Anything else in an old entry (id, hash, digest) | never produced by the generator; a reviewer should reject it |
@@ -312,7 +333,7 @@ Schema digest: e5afa9bc, u32 0xbca9afe5.
 Still to define: the schema digest for other codecs. FlatBuffers and Cap'n Proto have their own canonical forms, which Buffers will own; v1 defines it for protobuf only, and a generator run with another codec is an error. Also open: the IR rule for proto2 groups and for fields whose resolved type is not in the IR table is untested here (the plugin must error on an unknown type string, not skip it).
 
 ## 6. Relation to the handshake
-The generated table is the single source of the values below; the generated code gives them to the core through the fields of tpp_link_config: names_count (n), names_digest (d(n)), names_prefix_digests (d(0)..d(n)) and schema_digest. The runtime has no removed bitmap: a removed id is refused by the generated dispatch function (7.2), which returns TPP_LINK_E_UNKNOWN_ID for it; no typed wrapper is generated for a removed entry, so this side never sends one.
+The generated table is the single source of the values below; with several services on one link the table is the one of the whole run, written once by the table unit (12.13.2), and a service never writes these numbers; the generated code gives them to the core through the fields of tpp_link_config: names_count (n), names_digest (d(n)), names_prefix_digests (d(0)..d(n)) and schema_digest. The runtime has no removed bitmap: a removed id is refused by the generated dispatch function (7.2), which returns TPP_LINK_E_UNKNOWN_ID for it (with several services every dispatch returns it and the hub answers it, 12.13.3); no typed wrapper is generated for a removed entry, so this side never sends one.
 
 | Who | Sends | What |
 | --- | --- | --- |
@@ -344,6 +365,8 @@ A prefix is detected only by length, not by search: two locks that share entries
 | kotlin | PACKAGE/NAME.kt per service | an object with ids, channels, digests, sizes and a LinkConfig function, and a generic class with the Topic and Method values over caller-given codecs (7.4) |
 
 Output names. NAME is chosen per service. When the run has one service, NAME is the path of its proto file without .proto (acme/thermo/v1/thermo). When the run has several services, in one file or in several, each service has NAME = the directory of its file plus the service name as written (acme/thermo/v1/Thermometer), so no two of them share a file. The contract target writes one file for the whole run, with every service in it: NAME.link.json of the one service, or link.link.json in the root of the output when there are several. link.lock is a further output in update mode, in the root of the output (9.2); in check mode no lock is written.
+
+The table unit. Under api=service (2.3) a run also writes the table unit once, with one service or many: link.table.h and link.table.c for c, link.table.hpp for cpp, and the object LinkTable (in the package NAME, file NAME/LinkTable.kt) for kotlin, where NAME is table.name of link.yaml, default link (2.4). It holds the numbers of the whole link: the count, the names digest, the prefix digests, the schema digest, the channels needed, the retired ids. Section 12.13.2 has the files. Not implemented yet (2026-12-27). Under api=flat the files of 7.2 to 7.4 stay as they are, byte for byte, and each one holds these numbers itself.
 
 ### 7.1 Thermometer: the service
 The method Reading and the message Reading have the same name; inside a service protoc looks a name up in the service first and finds the method, so the input type is written with its full name. This file compiles with protoc (the buf.validate proto is on the include path):
@@ -703,6 +726,7 @@ CI runs check mode on every pull request. The job that generates code uses check
 | Cases | thermometer, bounds (proto3, proto2 and edition 2023 files; every row of section 8), and the editions cases of section 11 (ed2023_presence, ed2023_enums, ed2023_delimited, ed2023_delimited_file, ed2023_oneof, ed2023_equal with its twin proto3_equal, ed2023_error, ed2024_visibility, ed2024_features) |
 | Compilers | tests/compilers.rs: every case under protoc and under kiln, output byte equal; facts of the Context against facts of a file; services in edition 2023 and 2024 files. A missing compiler skips with a message, LINK_COMPARE_REQUIRE=1 fails; PROTOC and LINK_KILN name the programs |
 | Editions, lint | tests/editions.rs: the editions claim of a response; tests/lint.rs: the edition cases under kiln -D warnings (11.4) |
+| Service API (not implemented yet (2026-12-27)) | cases with api=service in their params, generated for c, cpp and kotlin, with golden files of their own; they compile and lint like the flat ones; the switch of the default in 2.3 waits for them. The tests for several services are listed in 12.13.6 |
 
 No spans, no timestamps, sorted maps in every output; .gitattributes pins eol=lf for protos and goldens.
 
@@ -738,7 +762,7 @@ Targets build text with plain string writers split by section; no template engin
 | 10.2 | Schema digest in link.lock? | no: a field change would force a lock change on every proto edit; the digest is visible in the generated header diff |
 | 10.3 | Who writes nanopb options | Buffers (0029); until then hand-written, with the assertion of section 8 |
 | 10.4 | Longest common prefix search in the handshake | not in v1; costs a second SETUP round |
-| 10.5 | One lock per run covers all services of the run; per-service locks? | one lock per run; a project with several devices uses one lock per device protocol, selected by separate runs |
+| 10.5 | One lock per run covers all services of the run; per-service locks? | one lock per run, and all services of one application that share a link are generated in one run over all their protos, with one link.yaml and one link.lock (12.13.1); a project with several links (several device protocols) uses one run, one link.yaml and one lock for each link, and two table names when both tables are in one program |
 | 10.6 | Runtime names (tpp_link_*, tpp::link, codec struct, tpp_link_publish_msg, tpp_link_reply_msg) | api.md decides; generated code follows |
 | 10.7 | A topic is written as a unary method returning google.protobuf.Empty | yes in v1, because link.yaml marks it with kind: topic and the proto stays plain; alternative: events as messages, proposal 0024, where a topic would not need a fake response type |
 
