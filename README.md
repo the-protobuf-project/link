@@ -9,7 +9,9 @@ the device and for the phone or server, and Link carries it over UDP, a serial
 line or Bluetooth. Link never looks inside a payload, and it adds only what the
 transport is missing: framing, a checksum, order, or retries.
 
-<img src="docs/assets/pipeline.svg" alt="A .proto goes through protoc-gen-link into typed code for C, C++ or Kotlin, and link carries its messages over UDP, serial or Bluetooth.">
+<p align="center">
+  <img src="docs/assets/pipeline.svg" alt="A .proto goes through protoc-gen-link into typed code for C, C++ or Kotlin, and link carries its messages over UDP, serial or Bluetooth." width="900">
+</p>
 
 A `.proto` becomes typed C, C++ or Kotlin, and one link carries it over any of
 the transports.
@@ -34,8 +36,8 @@ runtime must pass, and the plugin. The code that runs is in the runtimes.
 
 | Runtime | Transports |
 | --- | --- |
-| [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) (C and C++) | UDP, serial, in-memory |
-| [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) (Kotlin, Android) | UDP, Bluetooth |
+| [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) (C and C++) | UDP, serial, in-memory, Bluetooth (the peripheral) |
+| [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) (Kotlin, Android) | UDP, in-memory, Bluetooth (the central) |
 
 ## Get it
 

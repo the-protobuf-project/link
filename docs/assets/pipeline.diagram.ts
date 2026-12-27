@@ -11,7 +11,7 @@ const row: Array<[name: string, note: string, hue: typeof INK | typeof SOURCE]> 
 const drivers: Array<[name: string, note: string]> = [
   ["udp", "both runtimes"],
   ["serial", "runtime-cpp"],
-  ["bluetooth", "runtime-kotlin"],
+  ["bluetooth", "both runtimes"],
 ];
 
 const gap = 40;
