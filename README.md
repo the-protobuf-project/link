@@ -83,6 +83,8 @@ has every option and the kiln command.
   computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host, tested against each other
   over UDP on loopback and in memory. The code runs end to end in the tests of the plugin and of
   both runtimes; the firmware has been compiled and never run on a board.
+- **A small C core.** The code of the C core is held to 24,576 bytes on Cortex-M4 (GCC `-Os`, streaming on; 21,495 measured on 2026-12-27 at commit ae96e81 of runtime-cpp), and its
+  stack to 576 bytes (532 measured). RISC-V code is larger, 28,545 bytes, with a proposed budget of 32,768. Security will have its own budget when it is measured (spec.md section 13).
 - **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
   optional protected session (pre-shared key, Noise NNpsk0, section 10); no runtime has it, and
   the design needs an independent review before a product relies on it. Without it, use a
