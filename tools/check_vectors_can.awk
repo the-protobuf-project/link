@@ -14,6 +14,8 @@ function canframes(from,   i) {
   if (n < from) err("frames after -> expected")
   for (i = from; i <= n; i++) if (T[i] == "-" || !ishex(T[i])) err("a frame is hex bytes: " T[i])
 }
+# The result INVALID_ARGUMENT alone after the arrow, at token position from (a split that 4.8 refuses).
+function caninv(from) { return n == from && T[from] == "INVALID_ARGUMENT" }
 # "frame=classic|fd txdl=N" in this order: the frame data length of the first frame; a classic frame has 8.
 function cantxdl(   v) {
   v = T[3]; sub(/^txdl=/, "", v)
@@ -37,8 +39,8 @@ function canrx(   i, v) {
 }
 # One can_ line, by its keyword.
 function cancheck() {
-  if (kw == "can_split") { kvs(2, "frame:k txdl:n unit:x", 0); cantxdl(); if (T[5] != "->") err("expected ->"); else canframes(6) }
-  else if (kw == "can_shape") { kvs(2, "frame:k txdl:n len:n", 0); cantxdl(); if (T[5] != "->" || n != 11) err("can_shape ... -> first=HEX f=N n1=N cfs=N lastseq=N|- lastf=N|-"); else kvs(6, "first:x f:n n1:n cfs:n lastseq:o lastf:o", 0) }
+  if (kw == "can_split") { kvs(2, "frame:k txdl:n unit:x", 0); cantxdl(); if (T[5] != "->") err("expected ->"); else if (!caninv(6)) canframes(6) }
+  else if (kw == "can_shape") { kvs(2, "frame:k txdl:n len:n", 0); cantxdl(); if (T[5] != "->" || (n != 11 && !caninv(6))) err("can_shape ... -> first=HEX f=N n1=N cfs=N lastseq=N|- lastf=N|- or INVALID_ARGUMENT"); else if (n == 11) kvs(6, "first:x f:n n1:n cfs:n lastseq:o lastf:o", 0) }
   else if (kw == "can_fd_len") { kvs(2, "n:n", 0); if (n != 4 || T[3] != "->" || !isnum(T[4])) err("can_fd_len n=N -> N") }
   else if (kw == "can_rx") { kvs(2, "max_packet:n bs:n stmin:n room:b frames:l", 0); if (T[7] != "->") err("expected ->"); else canrx() }
   else if (kw == "can_fc") { kvs(2, "bs:n stmin:n", 0); if (n != 5 || T[4] != "->" || T[5] == "-" || !ishex(T[5]) || length(T[5]) != 6) err("can_fc bs=N stmin=N -> HEX (3 bytes)") }

@@ -155,6 +155,13 @@ case fd_len_64
   can_fd_len n=64 -> 64
 end
 
+case fd_len_0
+  ref 4.8 Frames: CAN FD has F from 0 to 8
+  # n = 0: F = n, because 0 to 8 are all valid lengths
+  # the formula only: an empty unit is refused by the split (INVALID_ARGUMENT), so no frame of 0 bytes is made for it
+  can_fd_len n=0 -> 0
+end
+
 
 # can_split, classic CAN (frame data length 8): SF of 1 to 7 bytes, FF, CFs, the sequence number and its wrap (4.8
 # Frames)
@@ -659,6 +666,20 @@ case split_fd48_47
   can_split frame=fd txdl=48 unit=0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F -> 102F0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E 212F
 end
 
+case split_empty_classic
+  ref 4.8 Unit size: a split of a unit of 0 bytes is refused with INVALID_ARGUMENT
+  # classic CAN, F 8; the unit has 0 bytes (written -)
+  # an SF of length 0 is the frame that a receiver drops, so none is made: INVALID_ARGUMENT, no frame
+  can_split frame=classic txdl=8 unit=- -> INVALID_ARGUMENT
+end
+
+case split_empty_fd
+  ref 4.8 Unit size: a split of a unit of 0 bytes is refused with INVALID_ARGUMENT
+  # CAN FD, TX_DL 64; the unit has 0 bytes (written -)
+  # the same for every frame format: INVALID_ARGUMENT, no frame
+  can_split frame=fd txdl=64 unit=- -> INVALID_ARGUMENT
+end
+
 
 # can_shape: the first frame (its PCI bytes, its frame data length f, the unit bytes it holds n1) and the CFs (how many,
 # N and frame data length of the last); no data
@@ -1024,6 +1045,31 @@ case shape_fd64_65535
   # 20); frames = 1 + 1040 = 1041
   # last N = 1040 mod 16 = 0; last CF = 1 + 20 = 21 bytes, filled to 24, so lastf = 24
   can_shape frame=fd txdl=64 len=65535 -> first=10000000FFFF f=64 n1=58 cfs=1040 lastseq=0 lastf=24
+end
+
+case shape_len_0_classic
+  ref 4.8 Unit size: a split of a unit of 0 bytes is refused with INVALID_ARGUMENT
+  # classic CAN; len 0: refused, no first frame
+  can_shape frame=classic txdl=8 len=0 -> INVALID_ARGUMENT
+end
+
+case shape_len_0_fd
+  ref 4.8 Unit size: a split of a unit of 0 bytes is refused with INVALID_ARGUMENT
+  # CAN FD, TX_DL 64; len 0: refused, no first frame
+  can_shape frame=fd txdl=64 len=0 -> INVALID_ARGUMENT
+end
+
+case shape_len_65536_classic
+  ref 4.8 Unit size: a split of a unit of more than 65535 bytes is refused with INVALID_ARGUMENT
+  # classic CAN; len 65536 is one above the largest unit (U at most 65535)
+  # refused, no first frame (the escape could hold it, the unit size cannot)
+  can_shape frame=classic txdl=8 len=65536 -> INVALID_ARGUMENT
+end
+
+case shape_len_65536_fd
+  ref 4.8 Unit size: a split of a unit of more than 65535 bytes is refused with INVALID_ARGUMENT
+  # CAN FD, TX_DL 64; len 65536: refused
+  can_shape frame=fd txdl=64 len=65536 -> INVALID_ARGUMENT
 end
 
 

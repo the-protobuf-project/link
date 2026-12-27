@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (271 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (278 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
@@ -289,10 +289,10 @@ than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
 - `can_fd_len n=N -> F`: the smallest frame data length of CAN FD that holds N bytes: N up to 8, else 12, 16, 20, 24, 32, 48 or 64.
 - `can_split frame=F txdl=N unit=BYTES -> FRAME FRAME ...`: the frames of one unit, in the order they are sent (the first is an SF or an FF), as 4.8 Frames
   and Sender say: SF `0L` for 1 to 7 bytes, `00 L` for 8 up to F - 2 (FD only); an FF `1H LL` (F - 2 bytes) up to 4095, else `10 00` and the u32 (F - 6
-  bytes); CFs `2N` of F - 1 bytes, N from 1 and then modulo 16; the last CF carries what is left; FD frames filled with `CC`. The unit is 1 to 65535 bytes.
+  bytes); CFs `2N` of F - 1 bytes, N from 1 and then modulo 16; the last CF carries what is left; FD frames filled with `CC`. The unit is 1 to 65535 bytes; a unit of 0 bytes (`unit=-`) gives the one word `INVALID_ARGUMENT` in place of frames (4.8 Unit size).
 - `can_shape frame=F txdl=N len=N -> first=BYTES f=N n1=N cfs=N lastseq=N|- lastf=N|-`: the same split for a unit of LEN bytes whose bytes are not written:
   `first` the PCI bytes of the first frame (1 byte for an SF of 1 to 7, 2 for the other SF and for an FF, 6 for the escape), `f` its frame data length, `n1` the unit bytes in it,
-  `cfs` the number of CFs, `lastseq` the N and `lastf` the frame data length of the last CF (`-` and `-` when there is no CF).
+  `cfs` the number of CFs, `lastseq` the N and `lastf` the frame data length of the last CF (`-` and `-` when there is no CF). A `len` of 0 or above 65535 gives the one word `INVALID_ARGUMENT` (4.8 Unit size).
 - `can_rx max_packet=N bs=N stmin=N room=B frames=F,F,... -> ITEM ...`: a receiver that is idle gets the frames of the peer's identifier in this order (`-` is a frame
   of no data byte); `max_packet` is its own, `bs` and `stmin` the values it announces, `room` 0 when the hand-over has no room for a unit (4.8 Receiver). The items, in order:
   `fc:BYTES` an FC it sends (3 bytes; one byte, `32`, where 4.8 does not say what BS and STmin hold: only the first byte is compared), `unit:BYTES` a unit it hands over, and as the last
