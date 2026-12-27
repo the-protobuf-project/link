@@ -4,14 +4,14 @@ use super::c_service::{M, Plan};
 use crate::model::members::Op;
 
 const STEP_FN: &str = "/* Runs one step of the served call of @n@; the result matters for the END step only. */
-static int32_t @P@_step_@n@(@P@ *svc, const @P@_call_ctx *cx, uint32_t step, int32_t status) {
+static int32_t @P@_step_@n@(@P@ *svc, const @P@_call_ctx *cx, uint32_t step, int32_t status, uint64_t now_ms) {
     const @P@_@n@_steps *st = svc->h_@n@;
     if (st == NULL) return TPP_LINK_OK;
     if (step == @U@_STEP_END) return END;
     if (step == @U@_STEP_FAILED) {
-        if (st->failed != NULL) st->failed(svc->u_@n@, cx, status);
+        if (st->failed != NULL) st->failed(svc->u_@n@, cx, status, now_ms);
     } else if (st->ended != NULL) {
-        st->ended(svc->u_@n@, cx, status);
+        st->ended(svc->u_@n@, cx, status, now_ms);
     }
     return TPP_LINK_OK;
 }
@@ -19,7 +19,7 @@ static int32_t @P@_step_@n@(@P@ *svc, const @P@_call_ctx *cx, uint32_t step, int
 ";
 
 fn step_fn(m: &M) -> String {
-    let end = if m.req_items() { "st->end != NULL ? st->end(svc->u_@n@, cx) : TPP_LINK_OK" } else { "TPP_LINK_OK" };
+    let end = if m.req_items() { "st->end != NULL ? st->end(svc->u_@n@, cx, now_ms) : TPP_LINK_OK" } else { "TPP_LINK_OK" };
     m.t(&STEP_FN.replace("END;", &format!("{end};")))
 }
 
@@ -30,10 +30,11 @@ pub fn steps(pl: &Plan) -> String {
     if !pl.serves_stream() {
         return o + &format!(
             "/* ENDED: the call is over, so a reply that is kept for it is dropped (a unary handler learns it from NOT_FOUND). */
-static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status) {{
+static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status, uint64_t now_ms) {{
     {cp}_slot *s = {cp}_find(svc, TPP_LINK_SIDE_CALLEE, call_id, 0u);
     (void)link;
     (void)status;
+    (void)now_ms;
     if (s != NULL && step == {pre}_STEP_ENDED) s->used = 0u;
 }}
 
@@ -45,7 +46,7 @@ static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step
     }
     o += &format!("/* Runs a step of the served call call_id, if this service holds it. ENDED frees the slot first, so nothing the handler does runs the step twice.
    A call whose finish, fail or reply is kept has ended for its handler: no step runs for it, and ENDED only frees it. */
-static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status) {{
+static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status, uint64_t now_ms) {{
     {cp}_slot *s = {cp}_find(svc, TPP_LINK_SIDE_CALLEE, call_id, 0u);
     {cp}_call_ctx cx;
     uint32_t id;
@@ -60,7 +61,7 @@ static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step
     if (step == {pre}_STEP_ENDED) s->used = 0u;
     switch (id) {{\n");
     for m in pl.of(Op::Serve).filter(|m| m.stream()) {
-        o += &m.t("    case @ID@:\n        rc = @P@_step_@n@(svc, &cx, step, status);\n        break;\n");
+        o += &m.t("    case @ID@:\n        rc = @P@_step_@n@(svc, &cx, step, status, now_ms);\n        break;\n");
     }
     o + &format!(
         "    default:

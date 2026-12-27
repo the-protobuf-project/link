@@ -94,7 +94,7 @@ pub fn service(s: &Service) -> Vec<W<'_>> {
     };
     when(serves, &[("@_call_ctx", "type", "the call context type of the service")]);
     when(slots, &[("@_slot", "type", "the slot type of the service"), ("@_take", "function", "the slot function of the service file")]);
-    when(call_stream || serves, &[("@_find", "function", "the slot search function of the service file")]);
+    when(any(&|m| m.op == Op::Call) || serves, &[("@_find", "function", "the slot search function of the service file")]);
     when(serve_stream, &[("@_ctx", "function", "the context function of the service file")]);
     // A service that serves a call keeps a reply that the core refuses: these follow PREFIX_keep of c_service_keep.rs and c_service_event.rs.
     when(
@@ -118,6 +118,9 @@ pub fn service(s: &Service) -> Vec<W<'_>> {
     when(any(&|m| m.op == Op::Serve && req_items(m)), &[("@_on_item", "function", "the item function of the service file")]);
     when(any(&|m| m.op == Op::Call && rep_items(m)), &[("@_on_ritem", "function", "the reply item function of the service file")]);
     when(streams || serves, &[("@_poll", "function", "the poll function of the service file")]);
+    let readies = any(&|m| (m.op == Op::Serve && rep_items(m)) || (m.op == Op::Call && req_items(m)));
+    when(readies, &[("@_ready", "function", "the ready function of the service file (the step of a sender that was refused)")]);
+    when(readies && !serves, &[("@_on_event", "function", "the event function of the service file")]);
     let mut v: Vec<W> = keep.into_iter().map(|(n, k, w)| W::plugin("", n, k, w)).collect();
     if slots {
         v.push(W::plugin("", format!("{pre}_SLOTS"), "macro", "the slots macro of the service"));
@@ -155,6 +158,7 @@ fn member<'a>(cp: &str, i: &'a Item, m: &crate::model::members::Member) -> Vec<W
                 v.push(f(format!("{cp}_put_{n}"), "the put function"));
                 v.push(f(format!("{cp}_end_{n}"), "the end function"));
             }
+            v.push(f(format!("{cp}_cancel_{n}"), "the cancel function"));
             v
         }
         Op::Serve => {

@@ -37,7 +37,9 @@ const SEND: &str = "{
     if (s == NULL || s->kept != 0u) return TPP_LINK_E_NOT_FOUND;   /* over, or its finish or fail is kept */
     rc = @P@_encode(&cx->codecs->@rp@, item, scratch, sizeof scratch, &len);
     if (rc != TPP_LINK_OK) return rc;
-    return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    rc = tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    if (rc == TPP_LINK_E_WOULD_BLOCK || rc == TPP_LINK_OK) s->blocked = (uint8_t)(rc == TPP_LINK_OK ? 0u : 1u);   /* 1: the ready step runs after CAN_SEND */
+    return rc;
 }
 ";
 

@@ -120,9 +120,13 @@ impl Plan {
     pub fn reply_max(&self) -> u64 {
         self.of(Op::Serve).filter(|m| !m.rep_items()).map(|m| m.i.output.max_size).max().unwrap_or(0)
     }
-    /// True when the CAN_SEND flag is needed: an END step or a kept reply waits for it.
+    /// True when a sender can be refused for lack of room and told to go on (the ready step, generator.md 12.7): the send of a served reply stream, the put and end of a caller.
+    pub fn readies(&self) -> bool {
+        self.any(|m| (m.m.op == Op::Serve && m.rep_items()) || (m.m.op == Op::Call && m.req_items()))
+    }
+    /// True when the CAN_SEND flag is needed: an END step, a kept reply or a sender that was refused waits for it.
     pub fn wakes(&self) -> bool {
-        self.serves_end() || self.keeps()
+        self.serves_end() || self.keeps() || self.readies()
     }
     /// True when it serves a stream: slots keyed by the callee side, events and the hub's owns.
     pub fn serves_stream(&self) -> bool {

@@ -82,7 +82,7 @@ pub fn source(ctx: &Ctx, pl: &Plan) -> String {
         format!("#include \"{}.{SERVICE_SUFFIX}.h\"\n#include \"{}.table.h\"\n#include <string.h>\n", ctx.stem, ctx.model.table.name),
     );
     let streams_out = pl.any(|m| m.m.op == Op::Call && m.stream());
-    let needs_find = pl.any(|m| (m.m.op == Op::Call && m.stream()) || m.m.op == Op::Serve);
+    let needs_find = pl.any(|m| matches!(m.m.op, Op::Call | Op::Serve)); /* cancel looks the call up too */
     if pl.slots() {
         o += &fill(TAKE);
     }
@@ -111,7 +111,7 @@ pub fn source(ctx: &Ctx, pl: &Plan) -> String {
     if pl.any(|m| m.m.op == Op::Call && m.rep_items()) {
         o += &c_service_route::on_ritem(pl);
     }
-    if pl.keeps() {
+    if pl.keeps() || pl.readies() {
         o += &c_service_event::events(pl);
     }
     if pl.polls() {

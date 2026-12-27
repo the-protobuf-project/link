@@ -14,7 +14,7 @@ const TOPIC: &str = "    case @ID@: {
         @REQ@ msg;
         if (svc->h_@n@ == NULL) return TPP_LINK_E_NO_HANDLER;
         if (svc->codecs == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
-DECODE        return svc->h_@n@(svc->u_@n@, &msg);
+DECODE        return svc->h_@n@(svc->u_@n@, &msg, tpp_link_now_ms(m->link));
     }
 ";
 
@@ -28,7 +28,7 @@ DECODE        cx.link = r->link;
         cx.call_id = r->call_id;
         cx.deadline_ms = r->deadline_ms;
         cx.svc = svc;
-        return svc->h_@n@(svc->u_@n@, &cx, &req);
+        return svc->h_@n@(svc->u_@n@, &cx, &req, tpp_link_now_ms(r->link));
     }
 ";
 
@@ -55,7 +55,7 @@ const ITEM: &str = "    case @ID@: {
         if (svc->h_@n@->item == NULL) return TPP_LINK_E_NO_HANDLER;
         if (svc->codecs == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
 DECODE        @P@_ctx(svc, s, it->link, &cx);
-        rc = svc->h_@n@->item(svc->u_@n@, &cx, &item);
+        rc = svc->h_@n@->item(svc->u_@n@, &cx, &item, tpp_link_now_ms(it->link));
         s = @P@_find(svc, TPP_LINK_SIDE_CALLEE, it->call_id, @ID@);   /* the handler may have ended the call */
         if (rc == TPP_LINK_OK && s != NULL) s->taken++;
         return rc;
@@ -66,7 +66,7 @@ const RITEM: &str = "    case @ID@: {
         @REP@ item;
         int32_t rc;
         if (svc->codecs == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
-DECODE        rc = s->fn.@n@.item(s->user, it->call_id, &item);
+DECODE        rc = s->fn.@n@.item(s->user, it->call_id, &item, tpp_link_now_ms(it->link));
         s = @P@_find(svc, TPP_LINK_SIDE_CALLER, it->call_id, @ID@);   /* the handler may have ended the call */
         if (rc == TPP_LINK_OK && s != NULL) s->taken++;
         return rc;
@@ -119,14 +119,14 @@ pub fn on_request(pl: &Plan) -> String {
             (_, None) => m.t("    case @ID@:\n        return TPP_LINK_E_NO_HANDLER;       /* not received by this role */\n"),
             (_, Some(s)) if !s.stream() => s.t(&UNARY.replace("DECODE", &decode(s, "req", "r", false))),
             (_, Some(s)) if s.m.shape == Shape::ServerStream => {
-                let start = "        rc = svc->h_@n@->start(svc->u_@n@, &cx, &req);\n";
+                let start = "        rc = svc->h_@n@->start(svc->u_@n@, &cx, &req, tpp_link_now_ms(r->link));\n";
                 s.t(&STREAM
                     .replace("BODY", &decode(s, "req", "r", false).replace("        memset", "        @REQ@ req;\n        memset"))
                     .replace("START", start))
             }
             (_, Some(s)) => {
                 let body = "        if (r->payload_len != 0u) return TPP_LINK_E_INVALID_ARGUMENT;   /* the REQUEST of a request stream has no payload */\n";
-                let start = "        if (svc->h_@n@->start != NULL) rc = svc->h_@n@->start(svc->u_@n@, &cx);\n";
+                let start = "        if (svc->h_@n@->start != NULL) rc = svc->h_@n@->start(svc->u_@n@, &cx, tpp_link_now_ms(r->link));\n";
                 s.t(&STREAM.replace("BODY", body).replace("START", start))
             }
         };

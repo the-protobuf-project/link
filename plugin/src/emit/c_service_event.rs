@@ -3,52 +3,67 @@
 use super::c_service::Plan;
 use crate::model::members::Op;
 
-/// The steps, the events, the owner test and the poll.
+/// The steps, the events, the owner test and, for a service that serves, the poll's helpers; a service that only calls and sends gets the CAN_SEND case alone.
 pub fn events(pl: &Plan) -> String {
     let (cp, pre) = (&pl.cp, &pl.pre);
-    let mut o = super::c_service_step::steps(pl);
+    let mut o = if pl.readies() { super::c_service_ready::ready(pl) } else { String::new() };
+    let now = "tpp_link_now_ms(e->link)";
+    if pl.keeps() {
+        o += &super::c_service_step::steps(pl);
+    }
     o += &format!(
-        "/* A session or call event (hub): the steps of a served stream, the end of every served call when the session is lost, and CAN_SEND, which wakes the poll. */
+        "/* A session or call event (hub): the steps of a served stream, the end of every served call when the session is lost, and CAN_SEND, which wakes the poll and marks the senders that wait for it. */
 static void {cp}_on_event(void *p, const tpp_link_event *e) {{
     {cp} *svc = ({cp} *)p;
     uint32_t i;
-    switch (e->code) {{
-    case TPP_LINK_EV_REQUEST_END:
-        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_END, 0);
+    (void)svc;
+    (void)i;
+    switch (e->code) {{\n"
+    );
+    if pl.keeps() {
+        o += &format!(
+            "    case TPP_LINK_EV_REQUEST_END:
+        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_END, 0, {now});
         break;
     case TPP_LINK_EV_STREAM_FAILED:
-        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_FAILED, e->arg2);
+        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_FAILED, e->arg2, {now});
         break;
     case TPP_LINK_EV_CALL_CANCELLED:
-        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_ENDED, TPP_LINK_STATUS_CANCELLED);
+        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_ENDED, TPP_LINK_STATUS_CANCELLED, {now});
         break;
     case TPP_LINK_EV_CALL_EXPIRED:
-        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_ENDED, TPP_LINK_STATUS_DEADLINE_EXCEEDED);
-        break;\n"
-    );
-    if pl.wakes() {
-        o += "    case TPP_LINK_EV_CAN_SEND:\n        svc->can_send = 1u;\n        break;\n";
-    }
-    o += &format!(
-        "    case TPP_LINK_EV_LOST:
+        {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_ENDED, TPP_LINK_STATUS_DEADLINE_EXCEEDED, {now});
+        break;
+    case TPP_LINK_EV_LOST:
         for (i = 0u; i < {pre}_SLOTS; i++) {{   /* read again at each turn: a step may end other calls */
             if (svc->slots[i].used != 0u && svc->slots[i].side == TPP_LINK_SIDE_CALLEE) {{
-                {cp}_step(svc, e->link, svc->slots[i].call_id, {pre}_STEP_ENDED, TPP_LINK_STATUS_UNAVAILABLE);
+                {cp}_step(svc, e->link, svc->slots[i].call_id, {pre}_STEP_ENDED, TPP_LINK_STATUS_UNAVAILABLE, {now});
             }}
         }}
-        break;
-    default:
-        break;
-    }}
-}}
-
-/* The hub asks who holds the served call call_id. */
+        break;\n"
+        );
+    }
+    if pl.wakes() {
+        o += &format!(
+            "    case TPP_LINK_EV_CAN_SEND:   /* the senders that were refused wait for the poll to tell them */
+        svc->can_send = 1u;
+        for (i = 0u; i < {pre}_SLOTS; i++) {{
+            if (svc->slots[i].used != 0u && svc->slots[i].blocked == 1u) svc->slots[i].blocked = 2u;
+        }}
+        break;\n"
+        );
+    }
+    o += "    default:\n        break;\n    }\n}\n\n";
+    if pl.keeps() {
+        o += &format!(
+            "/* The hub asks who holds the served call call_id. */
 static int32_t {cp}_owns(void *p, uint32_t call_id) {{
     return {cp}_find(({cp} *)p, TPP_LINK_SIDE_CALLEE, call_id, 0u) != NULL;
 }}
 
 "
-    );
+        );
+    }
     o
 }
 
@@ -71,14 +86,19 @@ static int32_t {cp}_poll(void *p, uint64_t now_ms) {{
         }}
     }}\n");
     if pl.wakes() {
-        let offer = "        if (".to_string()
-            + &format!("{cp}_offer(svc, now_ms) != 0) any = 1;   /* only a reply that the core took counts: the loop cannot spin */\n");
+        let offer = if pl.keeps() {
+            format!(
+                "        if ({cp}_offer(svc, now_ms) != 0) any = 1;   /* only a reply that the core took counts: the loop cannot spin */\n"
+            )
+        } else {
+            String::new()
+        };
         let retry = if pl.serves_end() {
             format!(
                 "        for (i = 0u; i < {pre}_SLOTS; i++) {{
             if (svc->slots[i].used != 0u && svc->slots[i].side == TPP_LINK_SIDE_CALLEE && svc->slots[i].retry != 0u) {{
                 svc->slots[i].retry = 0u;
-                {cp}_step(svc, svc->link, svc->slots[i].call_id, {pre}_STEP_END, 0);
+                {cp}_step(svc, svc->link, svc->slots[i].call_id, {pre}_STEP_END, 0, now_ms);
                 any = 1;
             }}
         }}\n"
@@ -86,7 +106,20 @@ static int32_t {cp}_poll(void *p, uint64_t now_ms) {{
         } else {
             String::new()
         };
-        o += &format!("    if (svc->can_send != 0u) {{\n        svc->can_send = 0u;\n{offer}{retry}    }}\n");
+        let ready = if pl.readies() {
+            format!(
+                "        for (i = 0u; i < {pre}_SLOTS; i++) {{   /* once for each sender that was refused; it may refuse itself again and wait for the next CAN_SEND */
+            {cp}_slot *s = &svc->slots[i];
+            if (s->used != 0u && s->blocked == 2u && s->kept == 0u) {{
+                s->blocked = 0u;
+                if ({cp}_ready(svc, s, now_ms) != 0) any = 1;
+            }}
+        }}\n"
+            )
+        } else {
+            String::new()
+        };
+        o += &format!("    if (svc->can_send != 0u) {{\n        svc->can_send = 0u;\n{offer}{retry}{ready}    }}\n");
     }
     o + "    return any;\n}\n\n"
 }
@@ -103,6 +136,8 @@ pub fn table(pl: &Plan, table_c: &str) -> String {
     }
     if pl.keeps() {
         ops.push(format!(".owns = {cp}_owns"));
+    }
+    if pl.keeps() || pl.readies() {
         ops.push(format!(".on_event = {cp}_on_event"));
     }
     if pl.polls() {
