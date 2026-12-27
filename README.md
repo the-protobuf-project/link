@@ -81,7 +81,7 @@ has every option and the kiln command.
   run. Two names of one service that would be one name are refused when the files are generated.
   `api=flat` writes only the lower layer under them, and every generated name has a doc comment. A
   reply that the core cannot take for the moment is kept and sent later, by the Link in Kotlin and
-  C++ and by the generated C service (the C part is being implemented).
+  C++ and by the generated C service (built; generator.md 12.7, "Kept replies", and plugin/README.md, "The C service API").
 - **The starter** (`examples/starter`, docs/generator.md 12.14) runs on both ends: a C device for a
   computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host, tested against each other
   over UDP on loopback and in memory. The code runs end to end in the tests of the plugin and of
