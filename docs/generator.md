@@ -63,7 +63,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 ### 2.3 Parameters
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet (2026-12-27) | required |
+| target | c, cpp, contract, kotlin, nanopb; several targets are joined with + (target=c+cpp+contract+kotlin+nanopb). nanopb writes the nanopb .options files (8.1) and is independent of role and api. docs (section 14) is not implemented yet (2026-12-27) | required |
 | api | flat, service: the service API of section 12 in each target; flat is the output of 7.2 to 7.4, byte for byte, the lower layer that the service API is built on | service (the constant DEFAULT_API in src/opts.rs holds it, one place to change) |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
@@ -185,7 +185,7 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | --- | --- |
 | A streaming method as a topic | acme.thermo.v1.Thermometer.ReplayReadings: a streaming method cannot be a topic (a streaming method is an acknowledged call: `delivery: best_effort` gives the error of any call, section 12.3) |
 | Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty or a message with no fields, found acme.thermo.v1.Ack |
-| Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
+| Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len. The text names the file, the field by its full name and the type that has no bound, then the rule to add: `string.max_len`, `bytes.max_len`, `repeated.max_items`, `map.max_pairs`; for an element or a map side it is `repeated.items.string.max_len`, `map.keys.string.max_len`, `map.values.bytes.max_len` and so on. The seven texts are pinned in tests/refusals.rs |
 | Payload too large | acme.thermo.v1.Snapshot: needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put |
 | Recursive message | acme/thermo/v1/thermo.proto: acme.thermo.v1.Node: message contains itself through field child; a bound cannot be computed |
 | Best effort call | acme.thermo.v1.Thermometer.SetInterval: a call must be acknowledged (link.yaml line 14) |
@@ -686,7 +686,62 @@ A size of 0 is a size: the constant stays `NAME_MAX_SIZE 0u` (google.protobuf.Em
 
 Sizes are upper bounds, never promises of equality. The constant NAME_MAX_SIZE is emitted per message; the generator checks every input and output of a live entry against max_message (default 1024, link.yaml may lower it), see "How the errors are reported" in section 3. A message with no fields is fixed (size 0) and is the only fixed one.
 
-Boundary: the generator computes the size to size the Link buffers. It does not write nanopb options and does not include the nanopb headers except through c_include for the type names. Nanopb needs max_size and max_count in a .options file to make its structs static. Buffers will derive that file from the same bounds (proposal 0029); until Buffers has the target, the example keeps a hand-written .options file with a header comment saying that it is hand-written and must match the proto bounds. A static assertion in the generated C (_Static_assert(acme_thermo_v1_Reading_size <= THERMO_LINK_READING_MAX_SIZE, "...")) is written when the parameter nanopb_assert=1 is set, so a wrong .options file fails at compile time. (Open decision 10.3.)
+Boundary: the generator computes the size to size the Link buffers, and, when the target nanopb is on, writes the nanopb .options files that make nanopb's structs as large as the bounds allow and no larger (8.1). It does not write the encoders and decoders (section 1), and it includes no nanopb header except through c_include for the type names. Buffers will own the .options file later (proposal 0029); the emitter is one module, src/emit/nanopb_options.rs, and nothing else uses it, so it moves to Buffers as it is. Open decision 10.3.
+
+### 8.1 The nanopb options file
+Why. Nanopb makes a string, bytes or repeated field of a message a callback unless an option gives it a size. The bounds of section 3 are already in the proto, so the file is derived from them and nobody writes it by hand.
+
+How it is asked for. A target, `target=c+nanopb` (2.3). A target says which files a run writes (c, contract and kotlin are files too); a parameter changes how the files are written, and none of them would change this file: it depends on the proto and its bounds only, not on role, api, c_include or the lock, so a device run and a host run write the same bytes. Without the target nothing is written, and nanopb needs nothing of the plugin: the core and the generated code do not depend on nanopb (13.3).
+
+Name and place. One file for each proto file `PATH.proto` that declares a message the link carries (below), named `PATH.options` in the output of the run: acme/thermo/v1/thermo.proto gives acme/thermo/v1/thermo.options. Nanopb reads the options of every proto it sees from `PATH.options`, searching the working directory, every `-I` of its own options and the directory of the first file; so one `--nanopb_opt=-IOUT`, with OUT the output directory of the plugin, finds every file of every package, for one proto or several. The `-f FILE` of nanopb is not used: it applies one file to every proto and nanopb then prints "did not match any fields" for each other file. A file to generate that declares a message the link carries always gets its file (with no line when it needs none, as the starter's); an imported file gets one only when it has lines. A file with no message of the link gets none. A later worker passes to nanopb: `--nanopb_opt=-IOUT` (and its usual -x for the proto files that need no code, such as buf/validate/validate.proto).
+
+What a line says. A line is the full proto name of a field (package, nested messages, field) and the options. Two nanopb options could be misread, so only these are used: `max_length` for a string, `max_size` for bytes, `max_count` for repeated fields and maps. Nanopb's `max_size` on a string counts the terminating zero (max_size 5 is 4 characters); `max_length` does not (max_length 4 is char[5]), so the number in the file is the largest number of bytes the string may hold, the same number as in section 8 above. It counts bytes, not characters: a string with `max_len: 16` gives `max_length:64` (4 bytes a character, as the size does), a string with `max_bytes` gives that number.
+
+| Field | Line |
+| --- | --- |
+| string (singular, optional, in a oneof) | `P.M.f max_length:N`, N = the bytes bound (max_bytes, len_bytes) if given, else the character bound x 4 |
+| bytes | `P.M.f max_size:N`, N = max_len |
+| repeated number, bool, enum or message | `P.M.f max_count:n`, n = max_items |
+| repeated string | `P.M.f max_count:n max_length:N`, N from the `items` bound |
+| repeated bytes | `P.M.f max_count:n max_size:N` |
+| map | `P.M.f max_count:n`, n = max_pairs, then one line for the entry: `P.M.FEntry.key max_length:N` for a string key, `P.M.FEntry.value max_length:N` or `max_size:N` for a string or bytes value. FEntry is protoc's name for the entry (the field name in CamelCase, then Entry: labels gives LabelsEntry) |
+| number, bool, enum, message | no line |
+
+Not used: `fixed_length` and `fixed_count` (they change the C type and make the encoder write the full length, so a shorter value no longer round trips), and `int_size` (a numeric bound is not turned into a narrower C type; section 8 below tells what that costs).
+
+Which messages. The messages the link carries: the input of every live item, the output of every live item that is not a topic, and every message reachable from them through a field or the value of a map (so google.protobuf.Duration is covered, and has no line). The other messages of a covered file are not covered: nanopb gives their strings, bytes, repeated fields and maps callbacks, and the file says so in a comment line that lists those of them that have such a field. The checks of section 3 apply to the covered messages only, so a message that nothing carries may stay unbounded.
+
+Deterministic bytes. Lines come sorted by message full name, in field order inside a message (the line of a map is followed by its entry lines), one line each, with `\n` ends and no time or path. The file begins with comment lines (`#`, which nanopb ignores): its own name, "Generated by protoc-gen-link from PATH.proto; do not edit it, change the buf.validate bounds of the proto", the meaning of max_length and max_size, the not-covered line, and when there is no line "No line: ...". Comments of the proto are not copied. The starter writes only comments:
+
+```
+# acme/thermo/v1/thermo.options
+# Generated by protoc-gen-link from acme/thermo/v1/thermo.proto; do not edit it, change the buf.validate bounds of the proto.
+# max_length is the most bytes of a string without its terminating zero; max_size is the most bytes of a bytes value.
+# No line: the messages the link carries have no string, bytes, repeated field or map.
+```
+
+Tests. tests/cases/nanopb_options (goldens: every kind of line, a nested message, a oneof, a map with string sides, a message nothing carries) and tests/cases/starter_nanopb. tests/nanopb.rs runs the real nanopb on both (LINK_NANOPB and LINK_NANOPB_PYTHON; one SKIPPED line when they are not set, a failure under LINK_NANOPB_REQUIRE=1): no `pb_callback_t` in the struct of a covered message, and one in the message that nothing carries; the C of tests/nanopb compiled with -Wall -Wextra -Werror; a message with every bounded field full encodes into exactly NAME_MAX_SIZE bytes, fails into one byte less, and decodes to the same values.
+
+### 8.2 Sizes: nanopb and the generated bound
+The size of nanopb (`TYPE_size`) is computed from the C struct: the options of 8.1 and numbers at the full width of their type. The generated bound (`NAME_MAX_SIZE`) is computed from the buf.validate bounds, numbers included. So with a correct options file nanopb's size is equal to ours, or larger where ours is tighter, and never smaller. Measured with nanopb 0.4.9.3 by tests/nanopb.rs (the table is printed by the test; the plugin's value is the `max_size` of the contract):
+
+| Message | nanopb TYPE_size | NAME_MAX_SIZE | Why they differ |
+| --- | --- | --- | --- |
+| acme.logbook.v1.ConfigureLogbookRequest | 42 | 42 | equal: a string of at most 10 characters is 40 bytes, tag and prefix 2 |
+| acme.logbook.v1.ConfigureLogbookResponse | 42 | 42 | equal |
+| acme.logbook.v1.PublishEntryRequest | 527 | 525 | 2 more: `values` is a packed repeated sint32 of 4; ours is tag + length + 4 x 5 = 22, nanopb counts a tag for each element, 4 x 6 = 24 |
+| acme.logbook.v1.PublishEntryResponse | 0 | 0 | equal: no fields |
+| acme.thermo.v1.PublishReadingRequest | 32 | 30 | 2 more: centi_celsius is sint32 in -5000..15000, 3 bytes for us, 5 for nanopb |
+| acme.thermo.v1.Reading (not a payload; ours is the 30 minus its tag and length) | 30 | 28 | the same 2 |
+| acme.thermo.v1.PublishReadingResponse | 0 | 0 | equal |
+| acme.thermo.v1.ConfigureReportingRequest | 24 | 24 | equal: the Duration bounds are not used by the size, and a Duration is 22 for both (int64 and int32 at 10 bytes) |
+| acme.thermo.v1.ConfigureReportingResponse | 24 | 24 | equal |
+| acme.thermo.v1.ReplayReadingsRequest | 11 | 2 | 9 more: count is int32 in 1..60, 1 byte for us, 10 for nanopb |
+| acme.thermo.v1.ReplayReadingsResponse | 32 | 30 | the 2 of Reading |
+
+The differences have two causes, and only two: a numeric bound or a packed repeated number makes ours tighter (nanopb does not read the bounds of numbers, and counts a tag for every element of an array because it cannot know that the element was packed); strings, bytes, maps, messages, oneofs and enums are equal (nanopb computes the size of an enum from its values, as we do). The same test fills every bounded field to its bound and encodes: the bytes written are exactly NAME_MAX_SIZE (525 for PublishEntryRequest, 30 for PublishReadingRequest, 2 for ReplayReadingsRequest), so ours is the tight one, and nanopb's is the size of the struct, not of the message.
+
+The rule that follows. The buffer that an adapter encodes into is NAME_MAX_SIZE bytes. A message that is outside the bounds of the proto (a sint32 of 20000, a number that the struct holds but the proto does not allow) may encode to more, and then it fails with BUFFER_TOO_SMALL; it never writes past the buffer. The check at compile time goes the other way: `TYPE_size >= NAME_MAX_SIZE`, so that the struct can hold every message the proto allows; an options file that is too small, or a missing line, fails to compile (a missing line gives a callback and no TYPE_size at all). The check `TYPE_size <= NAME_MAX_SIZE` that earlier drafts of 13.1 and 13.3 had is wrong: it fails for correct input whenever a numeric bound or a packed repeated number is in the proto (32 > 30 for the starter). There is no `nanopb_assert` parameter and never was in the code: an unknown parameter is an error (2.3), so the generated C writes no assertion; the adapter owns it (13.3).
 
 ## 9. How it runs
 ### 9.1 Under kiln, protoc and buf
@@ -762,7 +817,7 @@ Targets build text with plain string writers split by section; no template engin
 | --- | --- | --- |
 | 10.1 | Streaming methods: allow server streaming as a topic marker? | no: the three shapes are calls with kinds of their own (12.3); the plugin accepts them since 2026-12-27 (section 3) |
 | 10.2 | Schema digest in link.lock? | no: a field change would force a lock change on every proto edit; the digest is visible in the generated header diff |
-| 10.3 | Who writes nanopb options | Buffers (0029); until then hand-written, with the assertion of section 8 |
+| 10.3 | Who writes nanopb options | Buffers (0029) later; until then the plugin, with the target nanopb (8.1). The check at compile time is TYPE_size >= NAME_MAX_SIZE (8.2); there is no nanopb_assert parameter |
 | 10.4 | Longest common prefix search in the handshake | not in v1; costs a second SETUP round |
 | 10.5 | One lock per run covers all services of the run; per-service locks? | one lock per run, and all services of one application that share a link are generated in one run over all their protos, with one link.yaml and one link.lock (12.13.1); a project with several links (several device protocols) uses one run, one link.yaml and one lock for each link, and two table names when both tables are in one program |
 | 10.6 | Runtime names (tpp_link_*, tpp::link, codec struct, tpp_link_publish_msg, tpp_link_reply_msg) | api.md decides; generated code follows |
@@ -2386,7 +2441,7 @@ The generated code, in each language, needs four things from the codec of each p
 | A bound on the encoded size | `uint32_t max_size` of the struct, set by the generated `NAME_CODEC` macro from `NAME_MAX_SIZE`; a scratch smaller than it is BUFFER_TOO_SMALL | none in the interface; the generated `kNameMaxSize` constants are the bound, and an adapter may offer `static constexpr std::size_t kMaxSize`, which `Use` checks (below) | none (heap); `HOST_TO_DEVICE_MAX_SIZE`, `DEVICE_TO_HOST_MAX_SIZE` and `MAX_MESSAGE` of 7.4 are the constants |
 | The codec id of SETUP | field `codec_id` of the generated `thermo_link_codecs` (new, service layer only; `api=flat` has no such field) | `Thermometer::Codecs::kId`, a `tpp::link::Codec` | the generated constant `1` that `config()` writes into `LinkConfig.codecs`: the Kotlin Codec interface does not change in v1 |
 
-The bound exists for every payload type in v1, because an unbounded string, bytes, repeated field or map is an error of the generator (section 3). It is not something an adapter must compute: the generator knows it, writes it, and the check is one way. A codec's own bound (nanopb's `NAME_size`, when the codec is the nanopb adapter of 13.3) must be less than or equal to the generated one, so that every message the adapter's struct can hold fits the scratch: in C the macro `TPP_LINK_NANOPB_DEFINE` has a `_Static_assert` for it (the assertion of section 8, nanopb_assert, now always written by the adapter); in C++ `Use` has a `static_assert` when the codec has a `kMaxSize`. A codec of another wire format may have no bound; v1 has none, since link.yaml allows only `codec: protobuf` (section 2.4).
+The bound exists for every payload type in v1, because an unbounded string, bytes, repeated field or map is an error of the generator (section 3). It is not something an adapter must compute: the generator knows it, writes it, and the check is one way. A codec's own bound (nanopb's `NAME_size`, when the codec is the nanopb adapter of 13.3) must be greater than or equal to the generated one, so that the struct can hold every message the proto allows (8.2: nanopb's size is equal to ours or larger, never smaller; "less than or equal" would fail for correct input). The scratch is the generated bound, and a message outside the bounds of the proto fails to encode with BUFFER_TOO_SMALL, it never overruns: in C the macro `TPP_LINK_NANOPB_DEFINE` has a `_Static_assert` for the direction above (there is no nanopb_assert parameter of the plugin; the adapter writes it); in C++ `Use` has a `static_assert` of the same direction when the codec has a `kMaxSize`. A codec of another wire format may have no bound; v1 has none, since link.yaml allows only `codec: protobuf` (section 2.4).
 
 ### 13.2 The codec id
 The id that travels in SETUP is the entry of the CODECS TLV (section 6: [1] for protobuf; spec.md 9, Payload, codec ids). In v1 it is always TPP_LINK_CODEC_PROTOBUF, 1. The three places of 13.1 keep it next to the codecs, not in the generator, so that the owner of a codec states the wire format it speaks: the table unit (12.13.2) holds the list of codec ids, `tpp_link_hub_fill` puts it into `cfg->codecs`, and `thermo_link_use` refuses a `codecs->codec_id` that differs (TPP_LINK_E_INVALID_ARGUMENT); C++ gives `Codecs::kId` for `Config::codecs`; Kotlin keeps it as the constant written by `config()`.
@@ -2405,7 +2460,7 @@ nanopb, C: `include/tpp/link/nanopb.h`.
 
 ```c
 /* Defines acme_thermo_v1_PublishReadingRequest_link_encode and _link_decode over nanopb (pb_encode, pb_decode, TYPE_fields), and
-   _Static_assert(TYPE_size <= MAX_SIZE). MAX_SIZE is the generated THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE. */
+   _Static_assert(TYPE_size >= MAX_SIZE), see 8.2. MAX_SIZE is the generated THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE. */
 #define TPP_LINK_NANOPB_DEFINE(TYPE, MAX_SIZE)
 /* The initialiser of a tpp_link_codec: .encode, .decode, .max_size = MAX_SIZE (designated, in this order). */
 #define TPP_LINK_NANOPB_CODEC(TYPE, MAX_SIZE)

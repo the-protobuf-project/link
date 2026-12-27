@@ -163,7 +163,7 @@ Names of one service that meet (generator.md 12.4, 12.13.4 item 5), for role=bot
 
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
+| target | c, cpp, contract, kotlin, nanopb, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
 | config | path of link.yaml | none |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -182,11 +182,22 @@ The service API is the default (`api=service`); `api=flat` is the lower layer, s
 | cpp | `STEM.link.hpp` for each service | the same file, and beside it `STEM.service.hpp`; once for the run `NAME.table.hpp` |
 | kotlin | one file for each service (`PACKAGE/NAME.kt`) | one file for each service, with the same name and the service API in it; once for the run the table unit `PACKAGE/OBJECT.kt` |
 | contract | the contract file `*.link.json` of the run | the same file, with `stream_window_needed` |
+| nanopb | `PATH.options` for each proto file that declares a message the link carries | the same files (the target does not depend on `api` or `role`) |
 
 A program includes the flat header or the service header of a C or C++ service, never both (they declare the same names; the C service header says `#error` when the flat one is included). The golden cases that show the flat layer have `api=flat` in their params, so that their files are what they were before the default changed; the cases of the service API have `api=service`.
 
 Relative paths are opened from the working directory of the process that runs the plugin. An input that is not a
 CodeGeneratorRequest is an error on stderr and exit code 1; every other error is in the response.
+
+## The nanopb target
+
+`target=nanopb` writes the nanopb options file of each proto file that declares a message the link carries: `acme/thermo/v1/thermo.proto` gives `acme/thermo/v1/thermo.options` in the output directory, with one line for each bounded string (`max_length`, bytes without the terminating zero), bytes (`max_size`), repeated field and map (`max_count`, and the key and value of a map entry), all computed from the buf.validate bounds that the size already uses. Nanopb finds the files with one `--nanopb_opt=-IOUT`, OUT being the output directory of the plugin. A message that no live method carries has no line, and the file says so. generator.md 8.1 states the lines, the name and the place, and 8.2 the sizes (nanopb's `TYPE_size` is equal to `NAME_MAX_SIZE` or larger, never smaller). The emitter is src/emit/nanopb_options.rs and nothing else reads it. The cases are `nanopb_options` and `starter_nanopb`; tests/refusals.rs pins the seven texts of an unbounded field; tests/nanopb.rs runs the real nanopb on both cases:
+
+```sh
+LINK_NANOPB=/path/to/nanopb LINK_NANOPB_PYTHON=/path/to/venv/bin/python3 cargo test --test nanopb -- --nocapture
+```
+
+Without the two variables it prints one SKIPPED line; `LINK_NANOPB_REQUIRE=1` makes that a failure. The test only reads the nanopb folder and writes under cargo's target directory.
 
 ## Tests
 
