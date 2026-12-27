@@ -60,6 +60,7 @@ only the lower layer (docs/generator.md 2.3). The output directory `gen` has 13 
 | cpp | `acme/thermo/v1/thermo.service.hpp`, `acme/thermo/v1/thermo.link.hpp`, `link.table.hpp` |
 | kotlin | `acme/thermo/v1/link/ThermometerLink.kt`, `link/LinkTable.kt` |
 | contract | `acme/thermo/v1/thermo.link.json` |
+| nanopb | `acme/thermo/v1/thermo.options`: the options file that nanopb reads (the starter's has only comments: no string, bytes or repeated field). Add `nanopb` to the target to get it; [`docs/nanopb.md`](../../docs/nanopb.md) says how it is used |
 | lock | `link.lock`: the ids 32 (`ConfigureReporting`), 33 (`PublishReading`) and 34 (`ReplayReadings`) |
 
 Copy `gen/link.lock` to `link.lock` next to `link.yaml` and commit it: later runs read it, and it keeps the ids (docs/generator.md 4).
@@ -114,7 +115,7 @@ No `link.lock` is committed: the lock is written by the first run of the generat
 
 The device of this service, in C, is in the repository runtime-cpp, next to this one: [`link/examples/starter`](https://github.com/the-protobuf-project/runtime-cpp/tree/main/link/examples/starter). It compiles copies of the
 golden files of the cases `starter_device` and `starter_host` of the plugin (the six C files each, with `api=service` and the role; `golden_test.sh` there fails when a copy differs from the golden file here),
-a hand-written codec and a device that keeps the last 60 readings. All commands below are run in runtime-cpp.
+the messages and codecs of [nanopb](../../docs/nanopb.md) (zlib licence, not part of either repository) and a device that keeps the last 60 readings. All commands below are run in runtime-cpp.
 
 **The device on a computer.** It talks UDP on 127.0.0.1 and prints what it does:
 
@@ -128,7 +129,7 @@ and a replay past its deadline each reaching the device's `ended` step, and a re
 
 **The device in C++.** The same service has a second device in the same folder, [`link/examples/starter/cpp`](https://github.com/the-protobuf-project/runtime-cpp/tree/main/link/examples/starter/cpp), written with the
 C++ API: it compiles copies of the golden files of the case `starter_device` (`thermo.service.hpp`, `thermo.link.hpp` and `link.table.hpp`, generated with `target=cpp`, `api=service` and the role; its `device_golden_test` fails
-when a copy differs from the golden file here), a codec as `CodecFor<T>` specialisations, and a device that serves through `Thermometer::Use(...)` and its typed ports. It has the same behaviour and speaks
+when a copy differs from the golden file here), the same nanopb messages with `CodecFor<T>` specialisations over the nanopb adapter, and a device that serves through `Thermometer::Use(...)` and its typed ports. It has the same behaviour and speaks
 to the same hosts: `bazelisk run //link/examples/starter/cpp:starter_device_cpp -- 4000 4001`, `bazelisk test //link/examples/starter/cpp/...` (the host in C and the host in Kotlin against it), and the rows
 `starter-bluetooth-cpp` and `starter-udp-cpp` of the board's build script for the ESP32-S3. The section "C or C++" of the README of the device says how to choose.
 
@@ -152,5 +153,8 @@ set in menuconfig). Both are compiled and linked by the board's build script, wh
 bash link/platforms/boards/esp32s3/build.sh OUTPUT_DIRECTORY    # outside the repository; the rows starter-bluetooth-c and starter-udp-c
 ```
 
-The images are about 454 KB (Bluetooth) and 751 KB (UDP) and have never been flashed; the temperature of the firmware is a ramp, not the chip's sensor. The README of the device in runtime-cpp
+The images are about 462 KB (Bluetooth) and 758 KB (UDP) with nanopb (6.4 KB of that is nanopb) and have never been flashed; the temperature of the firmware is a ramp, not the chip's sensor. The README of the device in runtime-cpp
 has the sizes, the commands to generate the C files again, and what to change for a service of your own.
+
+The devices need the folder of a nanopb checkout (`TPP_NANOPB_DIR`: `common --repo_env=TPP_NANOPB_DIR=...` in the ignored `user.bazelrc` of runtime-cpp, or the variable for the board's script); without it Bazel skips them and says so. [`docs/nanopb.md`](../../docs/nanopb.md)
+has every command from this proto to the nanopb files and the sizes, and the licence (zlib, nanopb 0.4.9.3 tested).

@@ -29,6 +29,7 @@ runtime must pass, and the plugin. The code that runs is in the runtimes.
 | [`docs/generator.md`](docs/generator.md) | How `protoc-gen-link` maps a service to ids, channels and code. |
 | [`docs/vectors.md`](docs/vectors.md), [`vectors/`](vectors) | The test vectors and their format. |
 | [`docs/interop.md`](docs/interop.md) | The test that runs two runtimes against each other. |
+| [`docs/nanopb.md`](docs/nanopb.md) | From a proto to nanopb's messages and Link's codecs: the commands, the files, the builds and the sizes. |
 | [`plugin/`](plugin) | `protoc-gen-link`, in Rust. |
 
 | Runtime | Transports |
