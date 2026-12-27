@@ -89,6 +89,9 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                 "c" => {
                     files.push((format!("{stem}.link.h"), c_header::header(&ctx)));
                     files.push((format!("{stem}.link.c"), c_source::source(&ctx)));
+                    if o.api == opts::Api::Service {
+                        files.extend(crate::emit::c_service::files(&ctx));
+                    }
                 }
                 "cpp" => files.push((format!("{stem}.link.hpp"), cpp::header(&ctx))),
                 "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),

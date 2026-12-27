@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: bidi_stream
+    name: acme.stream.v1.Pump.Chat
+    input: acme.stream.v1.Item
+    output: acme.stream.v1.Item
+    hash: 74ec759f
+    digest: f430a572
+  - id: 33
+    kind: call
+    name: acme.stream.v1.Pump.Ping
+    input: acme.stream.v1.Item
+    output: acme.stream.v1.Done
+    hash: 67d6d3aa
+    digest: 18b5eea8
+  - id: 34
+    kind: server_stream
+    name: acme.stream.v1.Pump.Pull
+    input: acme.stream.v1.PullRequest
+    output: acme.stream.v1.Item
+    hash: 72c8bd70
+    digest: e84bf36c
+  - id: 35
+    kind: client_stream
+    name: acme.stream.v1.Pump.Push
+    input: acme.stream.v1.Item
+    output: acme.stream.v1.Done
+    hash: 85aeac8c
+    digest: d8b7e9e1

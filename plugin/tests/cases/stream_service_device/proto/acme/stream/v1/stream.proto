@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package acme.stream.v1;
+
+// A pump that moves items both ways.
+service Pump {
+  // Sends one item and gets the count back.
+  rpc Ping(Item) returns (Done);
+  // The host streams items; the device answers once at the end.
+  rpc Push(stream Item) returns (Done);
+  // One request, a stream of items.
+  rpc Pull(PullRequest) returns (stream Item);
+  // Items both ways.
+  rpc Chat(stream Item) returns (stream Item);
+}
+
+message Item {
+  uint32 value = 1;
+}
+message Done {
+  uint32 count = 1;
+}
+message PullRequest {
+  uint32 count = 1;
+}
