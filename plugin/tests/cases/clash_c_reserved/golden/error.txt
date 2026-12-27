@@ -5,3 +5,11 @@ acme.meter.v1.Meter.CallCtx: its C function meter_link_call_ctx is also the call
 acme.meter.v1.Meter.Codecs: its C function meter_link_codecs is also the codecs type of the service; rename the method in the proto
 acme.meter.v1.Meter.Poll: its C function meter_link_poll is also the poll function of the service file; rename the method in the proto
 acme.meter.v1.Meter.Pull and acme.meter.v1.Meter.PullSteps: both write the C function meter_link_pull_steps (the steps type of the first, the caller of the second); rename one of the methods in the proto
+acme.meter.v1.Meter.Keep: its C function meter_link_keep is also the keep function of the kept replies; rename the method in the proto
+acme.meter.v1.Meter.Offer: its C function meter_link_offer is also the offer function of the kept replies; rename the method in the proto
+acme.meter.v1.Meter.Answer: its C function meter_link_answer is also the answer function of the kept replies; rename the method in the proto
+acme.meter.v1.Meter.Over: its C function meter_link_over is also the over function of the kept replies; rename the method in the proto
+acme.meter.v1.Meter.Waiting: its C function meter_link_waiting is also the waiting function of the kept replies; rename the method in the proto
+acme.meter.v1.Meter.Step: its C function meter_link_step is also the step function of the service file; rename the method in the proto
+acme.meter.v1.Meter.Owns: its C function meter_link_owns is also the owner function of the service file; rename the method in the proto
+acme.meter.v1.Meter.OnEvent: its C function meter_link_on_event is also the event function of the service file; rename the method in the proto

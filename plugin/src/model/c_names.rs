@@ -94,11 +94,17 @@ pub fn service(s: &Service) -> Vec<W<'_>> {
     };
     when(serves, &[("@_call_ctx", "type", "the call context type of the service")]);
     when(slots, &[("@_slot", "type", "the slot type of the service"), ("@_take", "function", "the slot function of the service file")]);
-    when(call_stream || serve_stream, &[("@_find", "function", "the slot search function of the service file")]);
+    when(call_stream || serves, &[("@_find", "function", "the slot search function of the service file")]);
+    when(serve_stream, &[("@_ctx", "function", "the context function of the service file")]);
+    // A service that serves a call keeps a reply that the core refuses: these follow PREFIX_keep of c_service_keep.rs and c_service_event.rs.
     when(
-        serve_stream,
+        serves,
         &[
-            ("@_ctx", "function", "the context function of the service file"),
+            ("@_over", "function", "the over function of the kept replies"),
+            ("@_waiting", "function", "the waiting function of the kept replies"),
+            ("@_keep", "function", "the keep function of the kept replies"),
+            ("@_offer", "function", "the offer function of the kept replies"),
+            ("@_answer", "function", "the answer function of the kept replies"),
             ("@_step", "function", "the step function of the service file"),
             ("@_on_event", "function", "the event function of the service file"),
             ("@_owns", "function", "the owner function of the service file"),
@@ -111,12 +117,13 @@ pub fn service(s: &Service) -> Vec<W<'_>> {
     );
     when(any(&|m| m.op == Op::Serve && req_items(m)), &[("@_on_item", "function", "the item function of the service file")]);
     when(any(&|m| m.op == Op::Call && rep_items(m)), &[("@_on_ritem", "function", "the reply item function of the service file")]);
-    when(streams, &[("@_poll", "function", "the poll function of the service file")]);
+    when(streams || serves, &[("@_poll", "function", "the poll function of the service file")]);
     let mut v: Vec<W> = keep.into_iter().map(|(n, k, w)| W::plugin("", n, k, w)).collect();
     if slots {
         v.push(W::plugin("", format!("{pre}_SLOTS"), "macro", "the slots macro of the service"));
     }
-    if serve_stream {
+    if serves {
+        v.push(W::plugin("", format!("{pre}_REPLY_MAX_SIZE"), "macro", "the reply size macro of the service"));
         for n in ["END", "FAILED", "ENDED"] {
             v.push(W::plugin("", format!("{pre}_STEP_{n}"), "macro", "a step macro of the service file"));
         }
@@ -127,6 +134,11 @@ pub fn service(s: &Service) -> Vec<W<'_>> {
         v.extend(member(cp, i, m));
     }
     v
+}
+
+/// The names of NAME.service.h and NAME.service.c that sit at file level, as plain text: what the check of the clashes knows.
+pub fn file_names(s: &Service) -> Vec<String> {
+    service(s).into_iter().filter(|w| w.scope.is_empty()).map(|w| w.name).collect()
 }
 
 /// The functions and types of one member.

@@ -16,6 +16,7 @@ pub mod table;
 mod unit_names;
 
 pub use build::build;
+pub use c_names::file_names as c_service_file_names;
 
 use crate::digest::Digest;
 use crate::lock::Entry;

@@ -11,6 +11,14 @@ service Meter {
   rpc Poll(Sample) returns (Sample);
   rpc Pull(Sample) returns (stream Sample);
   rpc PullSteps(Sample) returns (Sample);
+  rpc Keep(Sample) returns (Sample);
+  rpc Offer(Sample) returns (Sample);
+  rpc Answer(Sample) returns (Sample);
+  rpc Over(Sample) returns (Sample);
+  rpc Waiting(Sample) returns (Sample);
+  rpc Step(Sample) returns (Sample);
+  rpc Owns(Sample) returns (Sample);
+  rpc OnEvent(Sample) returns (Sample);
 }
 
 message Sample {
