@@ -64,13 +64,13 @@ typedef struct pump_link_codecs {
 typedef struct pump_link_slot {
     pump_link *svc;
     uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */
-    uint8_t used, side, retry, kept;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later */
+    uint8_t used, side, retry, kept, blocked;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later. blocked: 0, 1 a send, put or end was refused for lack of room, 2 CAN_SEND came and the poll runs the ready step */
     void *user;
     union {
-        struct { void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep); } ping;
-        struct { void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep); } push;
-        struct { int32_t (*item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item); void (*done)(void *user, int32_t status); } pull;
-        struct { int32_t (*item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item); void (*done)(void *user, int32_t status); } chat;
+        struct { void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms); } ping;
+        struct { void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms); void (*ready)(void *user, uint32_t call_id, uint64_t now_ms); } push;
+        struct { int32_t (*item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms); void (*done)(void *user, int32_t status, uint64_t now_ms); } pull;
+        struct { int32_t (*item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms); void (*done)(void *user, int32_t status, uint64_t now_ms); void (*ready)(void *user, uint32_t call_id, uint64_t now_ms); } chat;
     } fn;
 } pump_link_slot;
 
@@ -79,6 +79,7 @@ struct pump_link {
     tpp_link_hub_node node;             /**< the node of the hub list; the first member */
     tpp_link *link;                     /**< the link, remembered by pump_link_use */
     const pump_link_codecs *codecs;          /**< the codecs, remembered by pump_link_use */
+    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */
     pump_link_slot slots[PUMP_LINK_SLOTS];   /**< the open calls of this side */
 };
 
@@ -87,36 +88,52 @@ int32_t pump_link_attach(tpp_link_hub *hub, pump_link *svc);
 /** After connect: remembers the link and the codecs; nothing is sent. INVALID_ARGUMENT for a NULL, a service that is not attached, a short struct or a codec_id other than TPP_LINK_CODEC_PROTOBUF. */
 int32_t pump_link_use(pump_link *svc, tpp_link *link, const pump_link_codecs *codecs);
 
-/** Call Ping (host to device, channel 2): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call Ping (host to device, channel 2): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Sends one item and gets the count back. */
-int32_t pump_link_ping(pump_link *svc, const acme_stream_v1_Item *req, void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep), void *user, uint64_t now_ms);
+int32_t pump_link_ping(pump_link *svc, const acme_stream_v1_Item *req, void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Client stream Push (host to device, channel 5): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; done runs once with the status and the decoded reply. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call Ping (host to device, channel 2): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
+ * Sends one item and gets the count back. */
+int32_t pump_link_cancel_ping(pump_link *svc, uint32_t call_id, uint64_t now_ms);
+
+/** Client stream Push (host to device, channel 5): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. The request is the items of put, then end; done runs once with the status and the decoded reply. ready (may be NULL) runs from the poll, once for each put or end that answered WOULD_BLOCK, after the TPP_LINK_EV_CAN_SEND that says to try again: it is the signal to put or end again, and it has no call to make of its own. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The host streams items; the device answers once at the end. */
-int32_t pump_link_push(pump_link *svc, void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep), void *user, uint32_t *call_id, uint64_t now_ms);
+int32_t pump_link_push(pump_link *svc, void (*done)(void *user, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms), void (*ready)(void *user, uint32_t call_id, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Client stream Push (host to device, channel 5): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
+/** Client stream Push (host to device, channel 5): sends one request item of the call call_id (copied); WOULD_BLOCK without credit (the ready callback of the call says when to try again), NOT_FOUND when the call is not an open call of this method.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_put_push(pump_link *svc, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms);
 
-/** Client stream Push (host to device, channel 5): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
+/** Client stream Push (host to device, channel 5): closes the request stream of the call call_id; OK means accepted: it goes behind the last item. WOULD_BLOCK as put does.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_end_push(pump_link *svc, uint32_t call_id, uint64_t now_ms);
 
-/** Server stream Pull (host to device, channel 3): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Client stream Push (host to device, channel 5): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
+ * The host streams items; the device answers once at the end. */
+int32_t pump_link_cancel_push(pump_link *svc, uint32_t call_id, uint64_t now_ms);
+
+/** Server stream Pull (host to device, channel 3): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * One request, a stream of items. */
-int32_t pump_link_pull(pump_link *svc, const acme_stream_v1_PullRequest *req, int32_t (*on_item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now_ms);
+int32_t pump_link_pull(pump_link *svc, const acme_stream_v1_PullRequest *req, int32_t (*on_item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms), void (*done)(void *user, int32_t status, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Bidi stream Chat (host to device, channel 6): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; on_item gets each reply item; done runs once. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Server stream Pull (host to device, channel 3): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
+ * One request, a stream of items. */
+int32_t pump_link_cancel_pull(pump_link *svc, uint32_t call_id, uint64_t now_ms);
+
+/** Bidi stream Chat (host to device, channel 6): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. The request is the items of put, then end; on_item gets each reply item; done runs once. ready (may be NULL) runs from the poll, once for each put or end that answered WOULD_BLOCK, after the TPP_LINK_EV_CAN_SEND that says to try again: it is the signal to put or end again, and it has no call to make of its own. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Items both ways. */
-int32_t pump_link_chat(pump_link *svc, int32_t (*on_item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now_ms);
+int32_t pump_link_chat(pump_link *svc, int32_t (*on_item)(void *user, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms), void (*done)(void *user, int32_t status, uint64_t now_ms), void (*ready)(void *user, uint32_t call_id, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Bidi stream Chat (host to device, channel 6): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
+/** Bidi stream Chat (host to device, channel 6): sends one request item of the call call_id (copied); WOULD_BLOCK without credit (the ready callback of the call says when to try again), NOT_FOUND when the call is not an open call of this method.
  * Items both ways. */
 int32_t pump_link_put_chat(pump_link *svc, uint32_t call_id, const acme_stream_v1_Item *item, uint64_t now_ms);
 
-/** Bidi stream Chat (host to device, channel 6): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
+/** Bidi stream Chat (host to device, channel 6): closes the request stream of the call call_id; OK means accepted: it goes behind the last item. WOULD_BLOCK as put does.
  * Items both ways. */
 int32_t pump_link_end_chat(pump_link *svc, uint32_t call_id, uint64_t now_ms);
+
+/** Bidi stream Chat (host to device, channel 6): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
+ * Items both ways. */
+int32_t pump_link_cancel_chat(pump_link *svc, uint32_t call_id, uint64_t now_ms);
 
 #endif

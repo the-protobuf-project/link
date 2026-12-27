@@ -135,9 +135,9 @@ static int32_t pump_link_answer(const pump_link_call_ctx *cx, uint32_t id, uint3
     return pump_link_keep(svc, s, cx, id, chan, state, status, bytes, len);
 }
 
-/** Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
  * Sends one item and gets the count back. */
-int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req), void *user) {
+int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req, uint64_t now_ms), void *user) {
     if (svc == NULL || fn == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
     if (svc->h_ping != NULL) return TPP_LINK_E_INVALID_ARGUMENT;   /* a second serve keeps the first handler */
     svc->h_ping = fn;
@@ -145,7 +145,7 @@ int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pum
     return TPP_LINK_OK;
 }
 
-/** Call Ping (host to device, channel 2): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call Ping (host to device, channel 2): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * Sends one item and gets the count back. */
 int32_t pump_link_reply_ping(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_DONE_MAX_SIZE];
@@ -159,7 +159,7 @@ int32_t pump_link_reply_ping(const pump_link_call_ctx *cx, int32_t status, const
     return pump_link_answer(cx, PUMP_LINK_ID_PING, 2u, 0u, 1u, status, len != 0u ? scratch : NULL, len, now_ms);
 }
 
-/** Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
+/** Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it. The handler answers the call with the reply function, usually from end.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_serve_push(pump_link *svc, const pump_link_push_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL || steps->end == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -169,7 +169,7 @@ int32_t pump_link_serve_push(pump_link *svc, const pump_link_push_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/** Client stream Push (host to device, channel 5): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Client stream Push (host to device, channel 5): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_reply_push(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_DONE_MAX_SIZE];
@@ -183,7 +183,7 @@ int32_t pump_link_reply_push(const pump_link_call_ctx *cx, int32_t status, const
     return pump_link_answer(cx, PUMP_LINK_ID_PUSH, 5u, 1u, 1u, status, len != 0u ? scratch : NULL, len, now_ms);
 }
 
-/** Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended, ready); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it; ready runs once after a send that answered WOULD_BLOCK, when the core says that sending can go on.
  * One request, a stream of items. */
 int32_t pump_link_serve_pull(pump_link *svc, const pump_link_pull_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->start == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -193,7 +193,7 @@ int32_t pump_link_serve_pull(pump_link *svc, const pump_link_pull_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/** Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
+/** Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room: the ready step of the call says when to try again. NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
  * One request, a stream of items. */
 int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_ITEM_MAX_SIZE];
@@ -205,7 +205,9 @@ int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_I
     if (s == NULL || s->kept != 0u) return TPP_LINK_E_NOT_FOUND;   /* over, or its finish or fail is kept */
     rc = pump_link_encode(&cx->codecs->item, item, scratch, sizeof scratch, &len);
     if (rc != TPP_LINK_OK) return rc;
-    return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    rc = tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    if (rc == TPP_LINK_E_WOULD_BLOCK || rc == TPP_LINK_OK) s->blocked = (uint8_t)(rc == TPP_LINK_OK ? 0u : 1u);   /* 1: the ready step runs after CAN_SEND */
+    return rc;
 }
 
 /** Server stream Pull (host to device, channel 3): ends the call with status OK and no payload; kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
@@ -215,14 +217,14 @@ int32_t pump_link_finish_pull(const pump_link_call_ctx *cx, uint64_t now_ms) {
     return pump_link_answer(cx, PUMP_LINK_ID_PULL, 3u, 1u, 2u, 0, NULL, 0u, now_ms);
 }
 
-/** Server stream Pull (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
+/** Server stream Pull (host to device, channel 3): ends the call with a status other than OK. Status OK (0) sends nothing and returns INVALID_ARGUMENT, as does a status above 16: a fail with OK would be a finish, which is the function for it. Kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
  * One request, a stream of items. */
 int32_t pump_link_fail_pull(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     if (cx == NULL || cx->svc == NULL || status == 0) return TPP_LINK_E_INVALID_ARGUMENT;
     return pump_link_answer(cx, PUMP_LINK_ID_PULL, 3u, 1u, 2u, status, NULL, 0u, now_ms);
 }
 
-/** Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended, ready); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it; ready runs once after a send that answered WOULD_BLOCK, when the core says that sending can go on.
  * Items both ways. */
 int32_t pump_link_serve_chat(pump_link *svc, const pump_link_chat_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -232,7 +234,7 @@ int32_t pump_link_serve_chat(pump_link *svc, const pump_link_chat_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/** Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
+/** Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room: the ready step of the call says when to try again. NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
  * Items both ways. */
 int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_ITEM_MAX_SIZE];
@@ -244,7 +246,9 @@ int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_I
     if (s == NULL || s->kept != 0u) return TPP_LINK_E_NOT_FOUND;   /* over, or its finish or fail is kept */
     rc = pump_link_encode(&cx->codecs->item, item, scratch, sizeof scratch, &len);
     if (rc != TPP_LINK_OK) return rc;
-    return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    rc = tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
+    if (rc == TPP_LINK_E_WOULD_BLOCK || rc == TPP_LINK_OK) s->blocked = (uint8_t)(rc == TPP_LINK_OK ? 0u : 1u);   /* 1: the ready step runs after CAN_SEND */
+    return rc;
 }
 
 /** Bidi stream Chat (host to device, channel 6): ends the call with status OK and no payload; kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
@@ -254,7 +258,7 @@ int32_t pump_link_finish_chat(const pump_link_call_ctx *cx, uint64_t now_ms) {
     return pump_link_answer(cx, PUMP_LINK_ID_CHAT, 6u, 1u, 2u, 0, NULL, 0u, now_ms);
 }
 
-/** Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
+/** Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK. Status OK (0) sends nothing and returns INVALID_ARGUMENT, as does a status above 16: a fail with OK would be a finish, which is the function for it. Kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
  * Items both ways. */
 int32_t pump_link_fail_chat(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     if (cx == NULL || cx->svc == NULL || status == 0) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -298,7 +302,7 @@ static int32_t pump_link_on_request(void *p, const tpp_link_request *r) {
         cx.call_id = r->call_id;
         cx.deadline_ms = r->deadline_ms;
         cx.svc = svc;
-        return svc->h_ping(svc->u_ping, &cx, &req);
+        return svc->h_ping(svc->u_ping, &cx, &req, tpp_link_now_ms(r->link));
     }
     case PUMP_LINK_ID_PUSH: {
         pump_link_call_ctx cx;
@@ -312,7 +316,7 @@ static int32_t pump_link_on_request(void *p, const tpp_link_request *r) {
         s->call_id = r->call_id;
         s->deadline_ms = r->deadline_ms;
         pump_link_ctx(svc, s, r->link, &cx);
-        if (svc->h_push->start != NULL) rc = svc->h_push->start(svc->u_push, &cx);
+        if (svc->h_push->start != NULL) rc = svc->h_push->start(svc->u_push, &cx, tpp_link_now_ms(r->link));
         if (rc != TPP_LINK_OK) s->used = 0u;
         return rc;
     }
@@ -332,7 +336,7 @@ static int32_t pump_link_on_request(void *p, const tpp_link_request *r) {
         s->call_id = r->call_id;
         s->deadline_ms = r->deadline_ms;
         pump_link_ctx(svc, s, r->link, &cx);
-        rc = svc->h_pull->start(svc->u_pull, &cx, &req);
+        rc = svc->h_pull->start(svc->u_pull, &cx, &req, tpp_link_now_ms(r->link));
         if (rc != TPP_LINK_OK) s->used = 0u;
         return rc;
     }
@@ -348,7 +352,7 @@ static int32_t pump_link_on_request(void *p, const tpp_link_request *r) {
         s->call_id = r->call_id;
         s->deadline_ms = r->deadline_ms;
         pump_link_ctx(svc, s, r->link, &cx);
-        if (svc->h_chat->start != NULL) rc = svc->h_chat->start(svc->u_chat, &cx);
+        if (svc->h_chat->start != NULL) rc = svc->h_chat->start(svc->u_chat, &cx, tpp_link_now_ms(r->link));
         if (rc != TPP_LINK_OK) s->used = 0u;
         return rc;
     }
@@ -374,7 +378,7 @@ static int32_t pump_link_on_item(void *p, const tpp_link_item *it) {
             return TPP_LINK_E_INVALID_ARGUMENT;
         }
         pump_link_ctx(svc, s, it->link, &cx);
-        rc = svc->h_push->item(svc->u_push, &cx, &item);
+        rc = svc->h_push->item(svc->u_push, &cx, &item, tpp_link_now_ms(it->link));
         s = pump_link_find(svc, TPP_LINK_SIDE_CALLEE, it->call_id, PUMP_LINK_ID_PUSH);   /* the handler may have ended the call */
         if (rc == TPP_LINK_OK && s != NULL) s->taken++;
         return rc;
@@ -390,7 +394,7 @@ static int32_t pump_link_on_item(void *p, const tpp_link_item *it) {
             return TPP_LINK_E_INVALID_ARGUMENT;
         }
         pump_link_ctx(svc, s, it->link, &cx);
-        rc = svc->h_chat->item(svc->u_chat, &cx, &item);
+        rc = svc->h_chat->item(svc->u_chat, &cx, &item, tpp_link_now_ms(it->link));
         s = pump_link_find(svc, TPP_LINK_SIDE_CALLEE, it->call_id, PUMP_LINK_ID_CHAT);   /* the handler may have ended the call */
         if (rc == TPP_LINK_OK && s != NULL) s->taken++;
         return rc;
@@ -400,52 +404,74 @@ static int32_t pump_link_on_item(void *p, const tpp_link_item *it) {
     }
 }
 
+/* Runs the ready step of the member that holds the slot s: the poll calls it once for a sender that was refused and whose CAN_SEND came. 1 when a step ran. */
+static int32_t pump_link_ready(pump_link *svc, pump_link_slot *s, uint64_t now_ms) {
+    pump_link_call_ctx cx;
+    if (s->side == TPP_LINK_SIDE_CALLEE) {
+        switch (s->id) {
+        case PUMP_LINK_ID_PULL:
+            if (svc->h_pull == NULL || svc->h_pull->ready == NULL) return 0;
+            pump_link_ctx(svc, s, svc->link, &cx);
+            svc->h_pull->ready(svc->u_pull, &cx, now_ms);
+            return 1;
+        case PUMP_LINK_ID_CHAT:
+            if (svc->h_chat == NULL || svc->h_chat->ready == NULL) return 0;
+            pump_link_ctx(svc, s, svc->link, &cx);
+            svc->h_chat->ready(svc->u_chat, &cx, now_ms);
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    return 0;
+}
+
 #define PUMP_LINK_STEP_END 1u
 #define PUMP_LINK_STEP_FAILED 2u
 #define PUMP_LINK_STEP_ENDED 3u
 
 /* Runs one step of the served call of push; the result matters for the END step only. */
-static int32_t pump_link_step_push(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status) {
+static int32_t pump_link_step_push(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status, uint64_t now_ms) {
     const pump_link_push_steps *st = svc->h_push;
     if (st == NULL) return TPP_LINK_OK;
-    if (step == PUMP_LINK_STEP_END) return st->end != NULL ? st->end(svc->u_push, cx) : TPP_LINK_OK;
+    if (step == PUMP_LINK_STEP_END) return st->end != NULL ? st->end(svc->u_push, cx, now_ms) : TPP_LINK_OK;
     if (step == PUMP_LINK_STEP_FAILED) {
-        if (st->failed != NULL) st->failed(svc->u_push, cx, status);
+        if (st->failed != NULL) st->failed(svc->u_push, cx, status, now_ms);
     } else if (st->ended != NULL) {
-        st->ended(svc->u_push, cx, status);
+        st->ended(svc->u_push, cx, status, now_ms);
     }
     return TPP_LINK_OK;
 }
 
 /* Runs one step of the served call of pull; the result matters for the END step only. */
-static int32_t pump_link_step_pull(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status) {
+static int32_t pump_link_step_pull(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status, uint64_t now_ms) {
     const pump_link_pull_steps *st = svc->h_pull;
     if (st == NULL) return TPP_LINK_OK;
     if (step == PUMP_LINK_STEP_END) return TPP_LINK_OK;
     if (step == PUMP_LINK_STEP_FAILED) {
-        if (st->failed != NULL) st->failed(svc->u_pull, cx, status);
+        if (st->failed != NULL) st->failed(svc->u_pull, cx, status, now_ms);
     } else if (st->ended != NULL) {
-        st->ended(svc->u_pull, cx, status);
+        st->ended(svc->u_pull, cx, status, now_ms);
     }
     return TPP_LINK_OK;
 }
 
 /* Runs one step of the served call of chat; the result matters for the END step only. */
-static int32_t pump_link_step_chat(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status) {
+static int32_t pump_link_step_chat(pump_link *svc, const pump_link_call_ctx *cx, uint32_t step, int32_t status, uint64_t now_ms) {
     const pump_link_chat_steps *st = svc->h_chat;
     if (st == NULL) return TPP_LINK_OK;
-    if (step == PUMP_LINK_STEP_END) return st->end != NULL ? st->end(svc->u_chat, cx) : TPP_LINK_OK;
+    if (step == PUMP_LINK_STEP_END) return st->end != NULL ? st->end(svc->u_chat, cx, now_ms) : TPP_LINK_OK;
     if (step == PUMP_LINK_STEP_FAILED) {
-        if (st->failed != NULL) st->failed(svc->u_chat, cx, status);
+        if (st->failed != NULL) st->failed(svc->u_chat, cx, status, now_ms);
     } else if (st->ended != NULL) {
-        st->ended(svc->u_chat, cx, status);
+        st->ended(svc->u_chat, cx, status, now_ms);
     }
     return TPP_LINK_OK;
 }
 
 /* Runs a step of the served call call_id, if this service holds it. ENDED frees the slot first, so nothing the handler does runs the step twice.
    A call whose finish, fail or reply is kept has ended for its handler: no step runs for it, and ENDED only frees it. */
-static void pump_link_step(pump_link *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status) {
+static void pump_link_step(pump_link *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status, uint64_t now_ms) {
     pump_link_slot *s = pump_link_find(svc, TPP_LINK_SIDE_CALLEE, call_id, 0u);
     pump_link_call_ctx cx;
     uint32_t id;
@@ -460,13 +486,13 @@ static void pump_link_step(pump_link *svc, tpp_link *link, uint32_t call_id, uin
     if (step == PUMP_LINK_STEP_ENDED) s->used = 0u;
     switch (id) {
     case PUMP_LINK_ID_PUSH:
-        rc = pump_link_step_push(svc, &cx, step, status);
+        rc = pump_link_step_push(svc, &cx, step, status, now_ms);
         break;
     case PUMP_LINK_ID_PULL:
-        rc = pump_link_step_pull(svc, &cx, step, status);
+        rc = pump_link_step_pull(svc, &cx, step, status, now_ms);
         break;
     case PUMP_LINK_ID_CHAT:
-        rc = pump_link_step_chat(svc, &cx, step, status);
+        rc = pump_link_step_chat(svc, &cx, step, status, now_ms);
         break;
     default:
         break;
@@ -477,31 +503,36 @@ static void pump_link_step(pump_link *svc, tpp_link *link, uint32_t call_id, uin
     }
 }
 
-/* A session or call event (hub): the steps of a served stream, the end of every served call when the session is lost, and CAN_SEND, which wakes the poll. */
+/* A session or call event (hub): the steps of a served stream, the end of every served call when the session is lost, and CAN_SEND, which wakes the poll and marks the senders that wait for it. */
 static void pump_link_on_event(void *p, const tpp_link_event *e) {
     pump_link *svc = (pump_link *)p;
     uint32_t i;
+    (void)svc;
+    (void)i;
     switch (e->code) {
     case TPP_LINK_EV_REQUEST_END:
-        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_END, 0);
+        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_END, 0, tpp_link_now_ms(e->link));
         break;
     case TPP_LINK_EV_STREAM_FAILED:
-        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_FAILED, e->arg2);
+        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_FAILED, e->arg2, tpp_link_now_ms(e->link));
         break;
     case TPP_LINK_EV_CALL_CANCELLED:
-        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_CANCELLED);
+        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_CANCELLED, tpp_link_now_ms(e->link));
         break;
     case TPP_LINK_EV_CALL_EXPIRED:
-        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_DEADLINE_EXCEEDED);
-        break;
-    case TPP_LINK_EV_CAN_SEND:
-        svc->can_send = 1u;
+        pump_link_step(svc, e->link, (uint32_t)e->arg, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_DEADLINE_EXCEEDED, tpp_link_now_ms(e->link));
         break;
     case TPP_LINK_EV_LOST:
         for (i = 0u; i < PUMP_LINK_SLOTS; i++) {   /* read again at each turn: a step may end other calls */
             if (svc->slots[i].used != 0u && svc->slots[i].side == TPP_LINK_SIDE_CALLEE) {
-                pump_link_step(svc, e->link, svc->slots[i].call_id, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_UNAVAILABLE);
+                pump_link_step(svc, e->link, svc->slots[i].call_id, PUMP_LINK_STEP_ENDED, TPP_LINK_STATUS_UNAVAILABLE, tpp_link_now_ms(e->link));
             }
+        }
+        break;
+    case TPP_LINK_EV_CAN_SEND:   /* the senders that were refused wait for the poll to tell them */
+        svc->can_send = 1u;
+        for (i = 0u; i < PUMP_LINK_SLOTS; i++) {
+            if (svc->slots[i].used != 0u && svc->slots[i].blocked == 1u) svc->slots[i].blocked = 2u;
         }
         break;
     default:
@@ -535,8 +566,15 @@ static int32_t pump_link_poll(void *p, uint64_t now_ms) {
         for (i = 0u; i < PUMP_LINK_SLOTS; i++) {
             if (svc->slots[i].used != 0u && svc->slots[i].side == TPP_LINK_SIDE_CALLEE && svc->slots[i].retry != 0u) {
                 svc->slots[i].retry = 0u;
-                pump_link_step(svc, svc->link, svc->slots[i].call_id, PUMP_LINK_STEP_END, 0);
+                pump_link_step(svc, svc->link, svc->slots[i].call_id, PUMP_LINK_STEP_END, 0, now_ms);
                 any = 1;
+            }
+        }
+        for (i = 0u; i < PUMP_LINK_SLOTS; i++) {   /* once for each sender that was refused; it may refuse itself again and wait for the next CAN_SEND */
+            pump_link_slot *s = &svc->slots[i];
+            if (s->used != 0u && s->blocked == 2u && s->kept == 0u) {
+                s->blocked = 0u;
+                if (pump_link_ready(svc, s, now_ms) != 0) any = 1;
             }
         }
     }

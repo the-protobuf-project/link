@@ -69,37 +69,39 @@ typedef struct pump_link_call_ctx {
     uint32_t call_id, deadline_ms;       /**< the id of the call; deadline_ms: what was left at delivery of the REQUEST */
     pump_link *svc;                          /**< private: the service that holds the call */
 } pump_link_call_ctx;
-/** Client stream Push (host to device, channel 5): the steps of a served call, all run in the callbacks of the link (api.md section 2). A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
+/** Client stream Push (host to device, channel 5): the steps of a served call, all run in the callbacks of the link (api.md section 2). Every step gets now_ms, the time of the call into the runtime that led to it. A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
  * The host streams items; the device answers once at the end. */
 typedef struct pump_link_push_steps {
-    int32_t (*start)(void *user, const pump_link_call_ctx *cx);                        /**< the REQUEST arrived */
-    int32_t (*item)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *item);   /**< a request item; the poll consumes it after OK */
-    int32_t (*end)(void *user, const pump_link_call_ctx *cx);        /**< the request stream ended; BUSY runs it again after CAN_SEND */
-    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status);   /**< a reply item or grant failed for the caller; optional */
-    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status);    /**< the call ended without the handler; optional */
+    int32_t (*start)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);                        /**< the REQUEST arrived */
+    int32_t (*item)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms);   /**< a request item; the poll consumes it after OK */
+    int32_t (*end)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);        /**< the request stream ended; BUSY runs it again after CAN_SEND */
+    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);   /**< a reply item or grant failed for the caller; optional */
+    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);    /**< the call ended without the handler; optional */
 } pump_link_push_steps;
-/** Server stream Pull (host to device, channel 3): the steps of a served call, all run in the callbacks of the link (api.md section 2). A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
+/** Server stream Pull (host to device, channel 3): the steps of a served call, all run in the callbacks of the link (api.md section 2). Every step gets now_ms, the time of the call into the runtime that led to it. A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
  * One request, a stream of items. */
 typedef struct pump_link_pull_steps {
-    int32_t (*start)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_PullRequest *req);                        /**< the REQUEST arrived */
-    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status);   /**< a reply item or grant failed for the caller; optional */
-    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status);    /**< the call ended without the handler; optional */
+    int32_t (*start)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_PullRequest *req, uint64_t now_ms);                        /**< the REQUEST arrived */
+    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);   /**< a reply item or grant failed for the caller; optional */
+    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);    /**< the call ended without the handler; optional */
+    void (*ready)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);   /**< a send that was refused for lack of room can go on (after CAN_SEND, run by the poll); optional */
 } pump_link_pull_steps;
-/** Bidi stream Chat (host to device, channel 6): the steps of a served call, all run in the callbacks of the link (api.md section 2). A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
+/** Bidi stream Chat (host to device, channel 6): the steps of a served call, all run in the callbacks of the link (api.md section 2). Every step gets now_ms, the time of the call into the runtime that led to it. A step that returns int32_t answers TPP_LINK_OK (taken) or TPP_LINK_E_BUSY (have it sent again). ended runs once, last, with CANCELLED, DEADLINE_EXCEEDED or UNAVAILABLE, only for a call the handler did not end itself; after it send and finish return NOT_FOUND.
  * Items both ways. */
 typedef struct pump_link_chat_steps {
-    int32_t (*start)(void *user, const pump_link_call_ctx *cx);                        /**< the REQUEST arrived */
-    int32_t (*item)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *item);   /**< a request item; the poll consumes it after OK */
-    int32_t (*end)(void *user, const pump_link_call_ctx *cx);        /**< the request stream ended; BUSY runs it again after CAN_SEND */
-    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status);   /**< a reply item or grant failed for the caller; optional */
-    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status);    /**< the call ended without the handler; optional */
+    int32_t (*start)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);                        /**< the REQUEST arrived */
+    int32_t (*item)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms);   /**< a request item; the poll consumes it after OK */
+    int32_t (*end)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);        /**< the request stream ended; BUSY runs it again after CAN_SEND */
+    void (*failed)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);   /**< a reply item or grant failed for the caller; optional */
+    void (*ended)(void *user, const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);    /**< the call ended without the handler; optional */
+    void (*ready)(void *user, const pump_link_call_ctx *cx, uint64_t now_ms);   /**< a send that was refused for lack of room can go on (after CAN_SEND, run by the poll); optional */
 } pump_link_chat_steps;
 
 /** One open call of this side (private). side and call_id together name it: the two call tables number their calls apart. */
 typedef struct pump_link_slot {
     pump_link *svc;
     uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */
-    uint8_t used, side, retry, kept;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later */
+    uint8_t used, side, retry, kept, blocked;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later. blocked: 0, 1 a send, put or end was refused for lack of room, 2 CAN_SEND came and the poll runs the ready step */
     void *user;
     uint8_t kept_status;                /**< the status of the kept answer */
     uint16_t kept_len, kept_chan;       /**< its payload bytes, and the channel of its method */
@@ -114,7 +116,7 @@ struct pump_link {
     const pump_link_codecs *codecs;          /**< the codecs, remembered by pump_link_use */
     uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */
     uint32_t kept_seq;                  /**< the order number of the latest kept reply */
-    int32_t (*h_ping)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req); void *u_ping;   /**< the handler of ping and its user pointer */
+    int32_t (*h_ping)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req, uint64_t now_ms); void *u_ping;   /**< the handler of ping and its user pointer */
     const pump_link_push_steps *h_push; void *u_push;   /**< the handler of push and its user pointer */
     const pump_link_pull_steps *h_pull; void *u_pull;   /**< the handler of pull and its user pointer */
     const pump_link_chat_steps *h_chat; void *u_chat;   /**< the handler of chat and its user pointer */
@@ -126,27 +128,27 @@ int32_t pump_link_attach(tpp_link_hub *hub, pump_link *svc);
 /** After connect: remembers the link and the codecs; nothing is sent. INVALID_ARGUMENT for a NULL, a service that is not attached, a short struct or a codec_id other than TPP_LINK_CODEC_PROTOBUF. */
 int32_t pump_link_use(pump_link *svc, tpp_link *link, const pump_link_codecs *codecs);
 
-/** Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
  * Sends one item and gets the count back. */
-int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req), void *user);
+int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req, uint64_t now_ms), void *user);
 
-/** Call Ping (host to device, channel 2): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call Ping (host to device, channel 2): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * Sends one item and gets the count back. */
 int32_t pump_link_reply_ping(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms);
 
-/** Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
+/** Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it. The handler answers the call with the reply function, usually from end.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_serve_push(pump_link *svc, const pump_link_push_steps *steps, void *user);
 
-/** Client stream Push (host to device, channel 5): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Client stream Push (host to device, channel 5): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_reply_push(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms);
 
-/** Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended, ready); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it; ready runs once after a send that answered WOULD_BLOCK, when the core says that sending can go on.
  * One request, a stream of items. */
 int32_t pump_link_serve_pull(pump_link *svc, const pump_link_pull_steps *steps, void *user);
 
-/** Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
+/** Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room: the ready step of the call says when to try again. NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
  * One request, a stream of items. */
 int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms);
 
@@ -154,15 +156,15 @@ int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_I
  * One request, a stream of items. */
 int32_t pump_link_finish_pull(const pump_link_call_ctx *cx, uint64_t now_ms);
 
-/** Server stream Pull (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
+/** Server stream Pull (host to device, channel 3): ends the call with a status other than OK. Status OK (0) sends nothing and returns INVALID_ARGUMENT, as does a status above 16: a fail with OK would be a finish, which is the function for it. Kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
  * One request, a stream of items. */
 int32_t pump_link_fail_pull(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);
 
-/** Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended, ready); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. Every step gets now_ms, the time of the call into the runtime that led to it; ready runs once after a send that answered WOULD_BLOCK, when the core says that sending can go on.
  * Items both ways. */
 int32_t pump_link_serve_chat(pump_link *svc, const pump_link_chat_steps *steps, void *user);
 
-/** Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
+/** Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room: the ready step of the call says when to try again. NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).
  * Items both ways. */
 int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms);
 
@@ -170,7 +172,7 @@ int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_I
  * Items both ways. */
 int32_t pump_link_finish_chat(const pump_link_call_ctx *cx, uint64_t now_ms);
 
-/** Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
+/** Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK. Status OK (0) sends nothing and returns INVALID_ARGUMENT, as does a status above 16: a fail with OK would be a finish, which is the function for it. Kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.
  * Items both ways. */
 int32_t pump_link_fail_chat(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms);
 

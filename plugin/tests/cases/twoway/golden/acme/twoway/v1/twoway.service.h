@@ -68,17 +68,17 @@ typedef struct relay_link_call_ctx {
 typedef struct relay_link_slot {
     relay_link *svc;
     uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */
-    uint8_t used, side, retry, kept;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later */
+    uint8_t used, side, retry, kept, blocked;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later. blocked: 0, 1 a send, put or end was refused for lack of room, 2 CAN_SEND came and the poll runs the ready step */
     void *user;
     uint8_t kept_status;                /**< the status of the kept answer */
     uint16_t kept_len, kept_chan;       /**< its payload bytes, and the channel of its method */
     uint32_t kept_order;                /**< the order number: the lower goes first */
     uint8_t reply[RELAY_LINK_REPLY_MAX_SIZE];   /**< the encoded payload of a kept reply */
     union {
-        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep); } ask_device;
-        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep); } ask_host;
-        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep); } ask_device_late;
-        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep); } ask_host_late;
+        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms); } ask_device;
+        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms); } ask_host;
+        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms); } ask_device_late;
+        struct { void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms); } ask_host_late;
     } fn;
 } relay_link_slot;
 
@@ -89,10 +89,10 @@ struct relay_link {
     const relay_link_codecs *codecs;          /**< the codecs, remembered by relay_link_use */
     uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */
     uint32_t kept_seq;                  /**< the order number of the latest kept reply */
-    int32_t (*h_ask_device)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req); void *u_ask_device;   /**< the handler of ask_device and its user pointer */
-    int32_t (*h_ask_host)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req); void *u_ask_host;   /**< the handler of ask_host and its user pointer */
-    int32_t (*h_ask_device_late)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req); void *u_ask_device_late;   /**< the handler of ask_device_late and its user pointer */
-    int32_t (*h_ask_host_late)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req); void *u_ask_host_late;   /**< the handler of ask_host_late and its user pointer */
+    int32_t (*h_ask_device)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms); void *u_ask_device;   /**< the handler of ask_device and its user pointer */
+    int32_t (*h_ask_host)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms); void *u_ask_host;   /**< the handler of ask_host and its user pointer */
+    int32_t (*h_ask_device_late)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms); void *u_ask_device_late;   /**< the handler of ask_device_late and its user pointer */
+    int32_t (*h_ask_host_late)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms); void *u_ask_host_late;   /**< the handler of ask_host_late and its user pointer */
     relay_link_slot slots[RELAY_LINK_SLOTS];   /**< the open calls of this side */
 };
 
@@ -101,51 +101,67 @@ int32_t relay_link_attach(tpp_link_hub *hub, relay_link *svc);
 /** After connect: remembers the link and the codecs; nothing is sent. INVALID_ARGUMENT for a NULL, a service that is not attached, a short struct or a codec_id other than TPP_LINK_CODEC_PROTOBUF. */
 int32_t relay_link_use(relay_link *svc, tpp_link *link, const relay_link_codecs *codecs);
 
-/** Call AskDevice (host to device, channel 2): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call AskDevice (host to device, channel 2): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The host asks the device (channel 2). */
-int32_t relay_link_ask_device(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep), void *user, uint64_t now_ms);
+int32_t relay_link_ask_device(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Call AskDevice (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call AskDevice (host to device, channel 2): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
  * The host asks the device (channel 2). */
-int32_t relay_link_serve_ask_device(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req), void *user);
+int32_t relay_link_cancel_ask_device(relay_link *svc, uint32_t call_id, uint64_t now_ms);
 
-/** Call AskDevice (host to device, channel 2): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call AskDevice (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+ * The host asks the device (channel 2). */
+int32_t relay_link_serve_ask_device(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms), void *user);
+
+/** Call AskDevice (host to device, channel 2): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The host asks the device (channel 2). */
 int32_t relay_link_reply_ask_device(const relay_link_call_ctx *cx, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms);
 
-/** Call AskHost (device to host, channel 2): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call AskHost (device to host, channel 2): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The device asks the host (channel 2, the channel of AskDevice). */
-int32_t relay_link_ask_host(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep), void *user, uint64_t now_ms);
+int32_t relay_link_ask_host(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Call AskHost (device to host, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call AskHost (device to host, channel 2): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
  * The device asks the host (channel 2, the channel of AskDevice). */
-int32_t relay_link_serve_ask_host(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req), void *user);
+int32_t relay_link_cancel_ask_host(relay_link *svc, uint32_t call_id, uint64_t now_ms);
 
-/** Call AskHost (device to host, channel 2): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call AskHost (device to host, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+ * The device asks the host (channel 2, the channel of AskDevice). */
+int32_t relay_link_serve_ask_host(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms), void *user);
+
+/** Call AskHost (device to host, channel 2): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The device asks the host (channel 2, the channel of AskDevice). */
 int32_t relay_link_reply_ask_host(const relay_link_call_ctx *cx, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms);
 
-/** Call AskDeviceLate (host to device, channel 3): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call AskDeviceLate (host to device, channel 3): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The host asks the device again (channel 3). */
-int32_t relay_link_ask_device_late(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep), void *user, uint64_t now_ms);
+int32_t relay_link_ask_device_late(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Call AskDeviceLate (host to device, channel 3): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call AskDeviceLate (host to device, channel 3): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
  * The host asks the device again (channel 3). */
-int32_t relay_link_serve_ask_device_late(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req), void *user);
+int32_t relay_link_cancel_ask_device_late(relay_link *svc, uint32_t call_id, uint64_t now_ms);
 
-/** Call AskDeviceLate (host to device, channel 3): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call AskDeviceLate (host to device, channel 3): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+ * The host asks the device again (channel 3). */
+int32_t relay_link_serve_ask_device_late(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms), void *user);
+
+/** Call AskDeviceLate (host to device, channel 3): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The host asks the device again (channel 3). */
 int32_t relay_link_reply_ask_device_late(const relay_link_call_ctx *cx, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms);
 
-/** Call AskHostLate (device to host, channel 3): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call AskHostLate (device to host, channel 3): starts the call: deadline_ms is the deadline of the whole call in milliseconds, 0 for the default of the method (the macro of its deadline); call_id (may be NULL) gets the id of the call, for the cancel function and the put and end functions. A deadline above 2097151 ms is INVALID_ARGUMENT. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The device asks the host again (channel 3). */
-int32_t relay_link_ask_host_late(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep), void *user, uint64_t now_ms);
+int32_t relay_link_ask_host_late(relay_link *svc, const acme_twoway_v1_Probe *req, void (*done)(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms), void *user, uint32_t deadline_ms, uint32_t *call_id, uint64_t now_ms);
 
-/** Call AskHostLate (device to host, channel 3): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call AskHostLate (device to host, channel 3): cancels the open call call_id of this method that this side issued: done runs inside with TPP_LINK_STATUS_CANCELLED, and the callee's ended step follows. NOT_FOUND when call_id is not an open call of this method (it ended, it was never issued, or it is a call of another method), NOT_OPEN before use.
  * The device asks the host again (channel 3). */
-int32_t relay_link_serve_ask_host_late(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req), void *user);
+int32_t relay_link_cancel_ask_host_late(relay_link *svc, uint32_t call_id, uint64_t now_ms);
 
-/** Call AskHostLate (device to host, channel 3): answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
+/** Call AskHostLate (device to host, channel 3): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later (now_ms is the time of the receive that delivered the request), and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+ * The device asks the host again (channel 3). */
+int32_t relay_link_serve_ask_host_late(relay_link *svc, int32_t (*fn)(void *user, const relay_link_call_ctx *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms), void *user);
+
+/** Call AskHostLate (device to host, channel 3): answers the call: status 0 sends rep (NULL sends the empty payload, the message with every field at its default), another status sends no payload and ignores rep; a status below 0 or above 16 sends nothing and returns INVALID_ARGUMENT. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.
  * The device asks the host again (channel 3). */
 int32_t relay_link_reply_ask_host_late(const relay_link_call_ctx *cx, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms);
 
