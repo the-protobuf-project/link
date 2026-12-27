@@ -1,0 +1,10 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: topic
+    name: acme.beacon.v1.Beacon.Blink
+    input: acme.beacon.v1.Pulse
+    output: acme.beacon.v1.Ack
+    hash: ed664014
+    digest: 6e348479

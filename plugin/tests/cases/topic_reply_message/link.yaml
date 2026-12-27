@@ -1,0 +1,6 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.beacon.v1.Beacon.Blink"
+    kind: topic
+    direction: device_to_host

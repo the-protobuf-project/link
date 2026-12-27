@@ -1,0 +1,1 @@
+--link_out: acme.beacon.v1.Beacon.Blink: a topic must return google.protobuf.Empty or a message with no fields, found acme.beacon.v1.Ack

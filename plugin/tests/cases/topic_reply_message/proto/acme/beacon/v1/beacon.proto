@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package acme.beacon.v1;
+
+// A beacon that blinks.
+service Beacon {
+  // The device announces a blink. The reply is a message with no fields and is never sent.
+  rpc Blink(Pulse) returns (Ack);
+}
+
+message Pulse {
+  uint32 count = 1;
+}
+message Ack {}

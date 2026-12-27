@@ -27,12 +27,17 @@ pub fn mref(req: &Request, sz: &mut Sizer, full: &str) -> MessageRef {
     MessageRef { full_name: full.into(), file, package, max_size: sz.message(full), fixed: sz.fixed(full) }
 }
 
-/// The checks of one method against link.yaml; the errors name the method.
+/// True when the message is google.protobuf.Empty or has no fields: what a topic may name as its reply (generator.md 10.7).
+fn no_fields(req: &Request, full: &str) -> bool {
+    full == EMPTY || req.messages.iter().any(|m| m.full_name == full && m.fields.is_empty())
+}
+
+/// The checks of one method against link.yaml; the errors name the method. bad_reply is the reply of a topic that has fields.
 fn check(
     name: &str,
     shape: Shape,
     kind: Kind,
-    out: &str,
+    bad_reply: Option<&str>,
     d: &crate::config::KindDefaults,
     r: Option<&crate::config::MethodRule>,
     errs: &mut Vec<String>,
@@ -41,8 +46,8 @@ fn check(
     if topic && shape.streams() {
         errs.push(format!("{name}: a streaming method cannot be a topic"));
     }
-    if topic && !shape.streams() && out != EMPTY {
-        errs.push(format!("{name}: a topic must return {EMPTY}, found {out}"));
+    if let (true, Some(out)) = (topic && !shape.streams(), bad_reply) {
+        errs.push(format!("{name}: a topic must return {EMPTY} or a message with no fields, found {out}"));
     }
     let delivery = r.and_then(|r| r.delivery.clone()).unwrap_or(d.delivery.clone());
     let line = r.map_or(String::new(), |r| format!(" (link.yaml line {})", r.line));
@@ -94,7 +99,7 @@ pub fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<Str
             let shape = Shape::of(m.client_streaming, m.server_streaming);
             let topic = kind == Kind::Topic && !shape.streams();
             let d = if topic { &cfg.topic } else { &cfg.call };
-            check(&name, shape, kind, &m.output, d, r, errs);
+            check(&name, shape, kind, (!no_fields(req, &m.output)).then_some(m.output.as_str()), d, r, errs);
             let blank = MessageRef { full_name: String::new(), file: String::new(), package: String::new(), max_size: 0, fixed: false };
             let mut item = Item {
                 position: 0,

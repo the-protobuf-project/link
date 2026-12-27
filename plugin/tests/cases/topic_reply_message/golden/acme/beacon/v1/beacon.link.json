@@ -1,0 +1,54 @@
+{
+  "channels_needed": 2,
+  "digests": [
+      "00000000",
+      "6e348479"
+  ],
+  "entries": [
+    {
+      "digest": "6e348479",
+      "hash": "ed664014",
+      "id": 32,
+      "input": "acme.beacon.v1.Pulse",
+      "kind": "topic",
+      "name": "acme.beacon.v1.Beacon.Blink",
+      "output": "acme.beacon.v1.Ack",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 256,
+  "schema_digest": {"hex": "88836196", "u32": 2522973064},
+  "services": [
+    {
+      "c_prefix": "beacon_link",
+      "cpp_namespace": "acme::beacon::v1::link",
+      "doc": "A beacon that blinks.",
+      "file": "acme/beacon/v1/beacon.proto",
+      "full_name": "acme.beacon.v1.Beacon",
+      "items": [
+        {
+          "channel": 1,
+          "deadline_ms": 5000,
+          "delivery": "best_effort",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "The device announces a blink.",
+          "full_name": "acme.beacon.v1.Beacon.Blink",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "acme/beacon/v1/beacon.proto", "fixed": false, "full_name": "acme.beacon.v1.Pulse", "max_size": 6},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "blink",
+          "output": {"file": "acme/beacon/v1/beacon.proto", "fixed": true, "full_name": "acme.beacon.v1.Ack", "max_size": 0},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "beacon",
+      "package": "acme.beacon.v1"
+    }
+  ]
+}
