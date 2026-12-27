@@ -1,0 +1,1 @@
+target=kotlin,config=link.yaml,lock=link.lock,api=service,role=host

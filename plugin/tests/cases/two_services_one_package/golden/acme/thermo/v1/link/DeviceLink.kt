@@ -2,44 +2,25 @@
 package acme.thermo.v1.link
 
 import dev.tpp.link.Codec
+import dev.tpp.link.Link
 import dev.tpp.link.Method
-import dev.tpp.link.core.LinkConfig
+import dev.tpp.link.ports.UnaryPort
+import link.LinkTable
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The Link table of acme.thermo.v1.Device: ids, channels, digests and sizes. General facts of a
+ * The Link table of acme.thermo.v1.Device: ids, channels, deadlines and sizes. General facts of a
  * device.
  */
 public object DeviceLink {
-    /** The entries of the table, removed ones included (n); LinkConfig.namesCount. */
-    public const val NAMES_COUNT: Int = 4
-
-    /** d(0)..d(n): the digests of the table prefixes; LinkConfig.namesDigests (spec 9.3). */
-    public val NAMES_DIGESTS: List<UInt> =
-        listOf(
-            0x00000000u,
-            0x5b758f8fu,
-            0x02ef73f0u,
-            0xc1c3928eu,
-            0xc57c532cu,
-        )
-
-    /** The digest of the payload schemas; LinkConfig.schemaDigest. */
-    public const val SCHEMA_DIGEST: UInt = 0xbf42331bu
-
-    /** The channels the table uses: the highest channel plus one. */
-    public const val CHANNELS_NEEDED: Int = 5
-
     /** The largest payload the host sends, in bytes. */
     public const val HOST_TO_DEVICE_MAX_SIZE: Int = 0
 
     /** The largest payload the device sends, in bytes. */
     public const val DEVICE_TO_HOST_MAX_SIZE: Int = 24
 
-    /** The largest payload in either direction, at least 1; LinkConfig.maxMessage. */
-    public const val MAX_MESSAGE: Int = 24
-
-    /** The ids of the removed entries; the table keeps them so that an id is never reused. */
-    public val RETIRED: List<Int> = emptyList()
+    /** 1 when a live method of this service streams, else 0; the table unit takes the largest. */
+    public const val STREAM_WINDOW_NEEDED: Int = 0
 
     /**
      * Call ReportUptime: host to device, channel 4, acknowledged. Reports the time since the device
@@ -54,18 +35,20 @@ public object DeviceLink {
     public const val REPORT_UPTIME_DEADLINE_MS: Int = 5000
 
     /**
-     * [base] with the settings that depend on this table: channels, largest payload, names and schema
-     * digests, codec. The caller sets the rest (packet size, timers, slots).
+     * The service object of acme.thermo.v1.Device over [link], which it borrows: it never closes it and
+     * sends nothing by itself.
+     *
+     * @param link a link made with [LinkTable.config]
+     * @param codecs the Topic and Method values over the codecs of the caller
+     * @throws IllegalArgumentException when [link] was not made with the table of this run
      */
-    public fun config(base: LinkConfig = LinkConfig()): LinkConfig =
-        base.copy(
-            channels = maxOf(base.channels, CHANNELS_NEEDED),
-            maxMessage = MAX_MESSAGE,
-            namesCount = NAMES_COUNT,
-            namesDigests = NAMES_DIGESTS,
-            schemaDigest = SCHEMA_DIGEST,
-            codecs = listOf(1),
-        )
+    public fun <TReportUptimeRequest : Any, TReportUptimeResponse : Any> use(
+        link: Link,
+        codecs: DeviceLinkCodecs<TReportUptimeRequest, TReportUptimeResponse>,
+    ): DeviceService<TReportUptimeRequest, TReportUptimeResponse> {
+        LinkTable.check(link)
+        return DeviceService(link, codecs)
+    }
 }
 
 /**
@@ -89,4 +72,22 @@ public class DeviceLinkCodecs<TReportUptimeRequest : Any, TReportUptimeResponse 
             reportUptimeRequestCodec,
             reportUptimeResponseCodec,
         )
+}
+
+/**
+ * The members of acme.thermo.v1.Device, each named after its proto method, for both roles: the host
+ * and the device sides of one link. Made by [DeviceLink.use].
+ *
+ * @param TReportUptimeRequest the payload type acme.thermo.v1.ReportUptimeRequest
+ * @param TReportUptimeResponse the payload type acme.thermo.v1.ReportUptimeResponse
+ * @param link the link, borrowed
+ * @param codecs the Topic and Method values
+ */
+public class DeviceService<TReportUptimeRequest : Any, TReportUptimeResponse : Any>(
+    link: Link,
+    codecs: DeviceLinkCodecs<TReportUptimeRequest, TReportUptimeResponse>,
+) {
+    /** ReportUptime: calls (invoke) and serves. */
+    public val reportUptime: UnaryPort<TReportUptimeRequest, TReportUptimeResponse> =
+        UnaryPort(link, codecs.reportUptime, DeviceLink.REPORT_UPTIME_DEADLINE_MS.milliseconds)
 }

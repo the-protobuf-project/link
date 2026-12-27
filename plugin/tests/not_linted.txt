@@ -28,6 +28,9 @@ cases/stream_shapes | A client stream, a server stream, a bidi stream and a call
 cases/stream_service | The Pump of stream_shapes with api=service and a channel of its own for Chat: the C service API of every stream shape; AIP wants resources and standard methods.
 cases/stream_service_device | The same as stream_service for role=device.
 cases/stream_service_host | The same as stream_service for role=host.
+cases/kotlin_stream | The Pump of stream_shapes with api=service for the Kotlin service API of every stream shape; AIP wants resources and standard methods.
+cases/kotlin_stream_device | The same as kotlin_stream for role=device.
+cases/kotlin_stream_host | The same as kotlin_stream for role=host.
 cases/stream_errors | Error case: a stream that is a topic and a best-effort stream; its golden is the error text.
 cases/topic_reply_error | Error case: a topic whose reply message has a field; its golden is the error text.
 cases/topic_reply_message | A topic whose reply is a message with no fields (Ack), as generator.md 10.7 allows; AIP wants a resource.

@@ -2,38 +2,29 @@
 package acme.thermo.v1.link
 
 import dev.tpp.link.Codec
+import dev.tpp.link.Link
 import dev.tpp.link.Method
+import dev.tpp.link.ServerStreamMethod
 import dev.tpp.link.Topic
-import dev.tpp.link.core.LinkConfig
+import dev.tpp.link.ports.ServerStreamPort
+import dev.tpp.link.ports.TopicPort
+import dev.tpp.link.ports.UnaryPort
+import link.LinkTable
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The Link table of acme.thermo.v1.Thermometer: ids, channels, digests and sizes. A thermometer on a
+ * The Link table of acme.thermo.v1.Thermometer: ids, channels, deadlines and sizes. A thermometer on a
  * device.
  */
 public object ThermometerLink {
-    /** The entries of the table, removed ones included (n); LinkConfig.namesCount. */
-    public const val NAMES_COUNT: Int = 3
-
-    /** d(0)..d(n): the digests of the table prefixes; LinkConfig.namesDigests (spec 9.3). */
-    public val NAMES_DIGESTS: List<UInt> = listOf(0x00000000u, 0xdff62635u, 0x6114f203u, 0xf96d1da9u)
-
-    /** The digest of the payload schemas; LinkConfig.schemaDigest. */
-    public const val SCHEMA_DIGEST: UInt = 0x2dd3c53du
-
-    /** The channels the table uses: the highest channel plus one. */
-    public const val CHANNELS_NEEDED: Int = 4
-
     /** The largest payload the host sends, in bytes. */
     public const val HOST_TO_DEVICE_MAX_SIZE: Int = 24
 
     /** The largest payload the device sends, in bytes. */
     public const val DEVICE_TO_HOST_MAX_SIZE: Int = 30
 
-    /** The largest payload in either direction, at least 1; LinkConfig.maxMessage. */
-    public const val MAX_MESSAGE: Int = 30
-
-    /** The ids of the removed entries; the table keeps them so that an id is never reused. */
-    public val RETIRED: List<Int> = emptyList()
+    /** 1 when a live method of this service streams, else 0; the table unit takes the largest. */
+    public const val STREAM_WINDOW_NEEDED: Int = 1
 
     /** Topic PublishReading: device to host, channel 1, best effort. Publishes one temperature reading. */
     public const val PUBLISH_READING_ID: Int = 33
@@ -59,19 +50,45 @@ public object ThermometerLink {
      */
     public const val REPLAY_READINGS_ID: Int = 34
 
+    /** The channel of ReplayReadings. */
+    public const val REPLAY_READINGS_CHANNEL: Int = 3
+
+    /** The default deadline of ReplayReadings in ms: the whole call, the stream included. */
+    public const val REPLAY_READINGS_DEADLINE_MS: Int = 10000
+
     /**
-     * [base] with the settings that depend on this table: channels, largest payload, names and schema
-     * digests, codec. The caller sets the rest (packet size, timers, slots).
+     * The service object of acme.thermo.v1.Thermometer over [link], which it borrows: it never closes it
+     * and sends nothing by itself.
+     *
+     * @param link a link made with [LinkTable.config]
+     * @param codecs the Topic and Method values over the codecs of the caller
+     * @throws IllegalArgumentException when [link] was not made with the table of this run
      */
-    public fun config(base: LinkConfig = LinkConfig()): LinkConfig =
-        base.copy(
-            channels = maxOf(base.channels, CHANNELS_NEEDED),
-            maxMessage = MAX_MESSAGE,
-            namesCount = NAMES_COUNT,
-            namesDigests = NAMES_DIGESTS,
-            schemaDigest = SCHEMA_DIGEST,
-            codecs = listOf(1),
-        )
+    public fun <
+        TPublishReadingRequest : Any,
+        TConfigureReportingRequest : Any,
+        TConfigureReportingResponse : Any,
+        TReplayReadingsRequest : Any,
+        TReplayReadingsResponse : Any,
+    > use(
+        link: Link,
+        codecs: ThermometerLinkCodecs<
+            TPublishReadingRequest,
+            TConfigureReportingRequest,
+            TConfigureReportingResponse,
+            TReplayReadingsRequest,
+            TReplayReadingsResponse,
+        >,
+    ): ThermometerService<
+        TPublishReadingRequest,
+        TConfigureReportingRequest,
+        TConfigureReportingResponse,
+        TReplayReadingsRequest,
+        TReplayReadingsResponse,
+    > {
+        LinkTable.check(link)
+        return ThermometerService(link, codecs)
+    }
 }
 
 /**
@@ -81,14 +98,26 @@ public object ThermometerLink {
  * @param TPublishReadingRequest the payload type acme.thermo.v1.PublishReadingRequest
  * @param TConfigureReportingRequest the payload type acme.thermo.v1.ConfigureReportingRequest
  * @param TConfigureReportingResponse the payload type acme.thermo.v1.ConfigureReportingResponse
+ * @param TReplayReadingsRequest the payload type acme.thermo.v1.ReplayReadingsRequest
+ * @param TReplayReadingsResponse the payload type acme.thermo.v1.ReplayReadingsResponse
  * @param publishReadingRequestCodec the codec of acme.thermo.v1.PublishReadingRequest
  * @param configureReportingRequestCodec the codec of acme.thermo.v1.ConfigureReportingRequest
  * @param configureReportingResponseCodec the codec of acme.thermo.v1.ConfigureReportingResponse
+ * @param replayReadingsRequestCodec the codec of acme.thermo.v1.ReplayReadingsRequest
+ * @param replayReadingsResponseCodec the codec of acme.thermo.v1.ReplayReadingsResponse
  */
-public class ThermometerLinkCodecs<TPublishReadingRequest : Any, TConfigureReportingRequest : Any, TConfigureReportingResponse : Any>(
+public class ThermometerLinkCodecs<
+    TPublishReadingRequest : Any,
+    TConfigureReportingRequest : Any,
+    TConfigureReportingResponse : Any,
+    TReplayReadingsRequest : Any,
+    TReplayReadingsResponse : Any,
+>(
     publishReadingRequestCodec: Codec<TPublishReadingRequest>,
     configureReportingRequestCodec: Codec<TConfigureReportingRequest>,
     configureReportingResponseCodec: Codec<TConfigureReportingResponse>,
+    replayReadingsRequestCodec: Codec<TReplayReadingsRequest>,
+    replayReadingsResponseCodec: Codec<TReplayReadingsResponse>,
 ) {
     /** Topic PublishReading: id 33, channel 1. */
     public val publishReading: Topic<TPublishReadingRequest> =
@@ -106,4 +135,53 @@ public class ThermometerLinkCodecs<TPublishReadingRequest : Any, TConfigureRepor
             configureReportingRequestCodec,
             configureReportingResponseCodec,
         )
+
+    /** Server stream ReplayReadings: id 34, channel 3. */
+    public val replayReadings: ServerStreamMethod<TReplayReadingsRequest, TReplayReadingsResponse> =
+        ServerStreamMethod(
+            ThermometerLink.REPLAY_READINGS_ID,
+            ThermometerLink.REPLAY_READINGS_CHANNEL,
+            replayReadingsRequestCodec,
+            replayReadingsResponseCodec,
+        )
+}
+
+/**
+ * The members of acme.thermo.v1.Thermometer, each named after its proto method, for both roles: the
+ * host and the device sides of one link. Made by [ThermometerLink.use].
+ *
+ * @param TPublishReadingRequest the payload type acme.thermo.v1.PublishReadingRequest
+ * @param TConfigureReportingRequest the payload type acme.thermo.v1.ConfigureReportingRequest
+ * @param TConfigureReportingResponse the payload type acme.thermo.v1.ConfigureReportingResponse
+ * @param TReplayReadingsRequest the payload type acme.thermo.v1.ReplayReadingsRequest
+ * @param TReplayReadingsResponse the payload type acme.thermo.v1.ReplayReadingsResponse
+ * @param link the link, borrowed
+ * @param codecs the Topic and Method values
+ */
+public class ThermometerService<
+    TPublishReadingRequest : Any,
+    TConfigureReportingRequest : Any,
+    TConfigureReportingResponse : Any,
+    TReplayReadingsRequest : Any,
+    TReplayReadingsResponse : Any,
+>(
+    link: Link,
+    codecs: ThermometerLinkCodecs<
+        TPublishReadingRequest,
+        TConfigureReportingRequest,
+        TConfigureReportingResponse,
+        TReplayReadingsRequest,
+        TReplayReadingsResponse,
+    >,
+) {
+    /** PublishReading: publishes (invoke) and subscribes. */
+    public val publishReading: TopicPort<TPublishReadingRequest> = TopicPort(link, codecs.publishReading)
+
+    /** ConfigureReporting: calls (invoke) and serves. */
+    public val configureReporting: UnaryPort<TConfigureReportingRequest, TConfigureReportingResponse> =
+        UnaryPort(link, codecs.configureReporting, ThermometerLink.CONFIGURE_REPORTING_DEADLINE_MS.milliseconds)
+
+    /** ReplayReadings: calls (invoke, a Flow) and serves. */
+    public val replayReadings: ServerStreamPort<TReplayReadingsRequest, TReplayReadingsResponse> =
+        ServerStreamPort(link, codecs.replayReadings, ThermometerLink.REPLAY_READINGS_DEADLINE_MS.milliseconds)
 }

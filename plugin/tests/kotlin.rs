@@ -95,7 +95,7 @@ fn kotlin_numbers_are_the_numbers_of_the_c_target() {
     let mut seen = 0;
     for case in cases {
         let out = generate("numbers", &case, "c,kotlin");
-        let (mut c, mut k) = (vec![], vec![]);
+        let (mut c, mut k, mut table) = (vec![], vec![], None);
         let mut all = vec![];
         files(&out, &mut all);
         for f in &all {
@@ -105,11 +105,17 @@ fn kotlin_numbers_are_the_numbers_of_the_c_target() {
                 c.push(from_c(&h, &fs::read_to_string(f).unwrap()));
             } else if name.ends_with(".kt") {
                 let text = fs::read_to_string(f).unwrap();
-                // The table unit of api=service has the numbers of the whole link, not of a service: tests/table.rs compares it.
-                if !text.contains("public fun check(link: Link)") {
+                // The table unit of api=service has the numbers of the whole link; a service file of api=service has none, so the
+                // numbers of every service are those of the table (tests/table.rs compares the table with the C table unit).
+                if text.contains("public fun check(link: Link)") {
+                    table = Some(from_kotlin(&text));
+                } else if text.contains("NAMES_COUNT: Int = ") {
                     k.push(from_kotlin(&text));
                 }
             }
+        }
+        if let Some(t) = table {
+            k = vec![t; c.len()];
         }
         c.sort();
         k.sort();

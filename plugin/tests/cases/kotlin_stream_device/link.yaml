@@ -1,0 +1,15 @@
+version: v1
+max_message: 256
+services:
+  - match: "acme.stream.v1.Pump"
+    c_prefix: pump_link
+methods:
+  - match: "acme.stream.v1.Pump.Push"
+    channel: 5
+    deadline_ms: 20000
+  - match: "acme.stream.v1.Pump.Pull"
+    channel: 3
+    deadline_ms: 10000
+  - match: "acme.stream.v1.Pump.Chat"
+    channel: 4
+    deadline_ms: 15000

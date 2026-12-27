@@ -82,14 +82,24 @@ fn the_cpp_table_unit_has_the_numbers_of_the_service_files() {
 }
 
 #[test]
-fn the_kotlin_table_unit_has_the_numbers_of_the_service_files() {
+fn the_kotlin_table_unit_has_the_numbers_of_the_c_table_unit() {
+    let hexes = |t: &str| -> Vec<String> {
+        t.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| w.len() == 11 && w.starts_with("0x")).map(String::from).collect()
+    };
     for case in CASES {
-        let t = golden(case, "link/LinkTable.kt");
+        let (t, h, c) = (golden(case, "link/LinkTable.kt"), golden(case, "link.table.h"), golden(case, "link.table.c"));
+        assert_eq!(kt(&t, "NAMES_COUNT"), def(&h, "_N").trim_end_matches('u'), "{case}: NAMES_COUNT");
+        assert_eq!(kt(&t, "CHANNELS_NEEDED"), def(&h, "_CHANNELS_NEEDED").trim_end_matches('u'), "{case}: CHANNELS_NEEDED");
+        assert_eq!(kt(&t, "SCHEMA_DIGEST"), def(&h, "_SCHEMA_DIGEST"), "{case}: SCHEMA_DIGEST");
+        let digests = &t[t.find("val NAMES_DIGESTS").unwrap()..];
+        assert_eq!(
+            hexes(digests.split(')').next().unwrap()),
+            hexes(c.split("_prefix_digests[").nth(1).unwrap().split('}').next().unwrap()),
+            "{case}"
+        );
+        assert_eq!(kt(&t, "RETIRED"), "emptyList()", "{case}: no removed entry in this case");
         for f in find(case, "Link.kt") {
-            let s = golden(case, &f);
-            for key in ["NAMES_COUNT", "NAMES_DIGESTS", "SCHEMA_DIGEST", "CHANNELS_NEEDED", "RETIRED"] {
-                assert_eq!(kt(&t, key), kt(&s, key), "{case} {f} {key}");
-            }
+            assert!(!golden(case, &f).contains("NAMES_COUNT"), "{case} {f}: the numbers of the link are in the table unit only");
         }
     }
 }
