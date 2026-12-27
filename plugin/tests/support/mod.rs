@@ -33,8 +33,8 @@ pub fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
 }
 
-/// Extracts link/include and link/src of the runtime checkout (LINK_RUNTIME_CPP, else ../../runtime-cpp) at HEAD, merged,
-/// into work/runtime/src and returns work/runtime.
+/// Extracts link/include, link/src and link/hub (the hub source lands at src/hub.c) of the runtime checkout (LINK_RUNTIME_CPP, else
+/// ../../runtime-cpp) at HEAD, merged, into work/runtime/src and returns work/runtime.
 /// Without the checkout the test `name` panics, or, with LINK_E2E_SKIP=1, prints "SKIPPED" and this returns None.
 pub fn runtime_snapshot(name: &str, work: &Path) -> Option<PathBuf> {
     let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../runtime-cpp");
@@ -52,7 +52,7 @@ pub fn runtime_snapshot(name: &str, work: &Path) -> Option<PathBuf> {
     let snap = work.join("runtime");
     let src = snap.join("src");
     fs::create_dir_all(&src).unwrap();
-    let archive = format!("git -C '{}' archive HEAD link/include link/src", runtime.display());
+    let archive = format!("git -C '{}' archive HEAD link/include link/src link/hub", runtime.display());
     sh(work, "sh", &s(&["-c", &format!("{archive} | tar -x --strip-components=2 -C '{}'", src.display())]));
     Some(snap)
 }
