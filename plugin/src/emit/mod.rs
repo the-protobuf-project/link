@@ -13,6 +13,8 @@ pub mod c_service_types;
 pub mod c_source;
 pub mod contract;
 pub mod cpp;
+pub mod cpp_service;
+pub mod cpp_service_class;
 pub mod kotlin;
 pub mod kotlin_service;
 pub mod kotlin_service_class;

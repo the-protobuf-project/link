@@ -1,7 +1,7 @@
 //! The whole run: request in, response out.
 
 use crate::config::{self, Config};
-use crate::emit::{Ctx, c_header, c_source, contract, cpp, kotlin, table_c, table_cpp, table_kotlin};
+use crate::emit::{Ctx, c_header, c_source, contract, cpp, cpp_service, kotlin, table_c, table_cpp, table_kotlin};
 use crate::facts::{self, Facts};
 use crate::model;
 use crate::opts::{self, LockMode};
@@ -93,7 +93,12 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                         files.extend(crate::emit::c_service::files(&ctx));
                     }
                 }
-                "cpp" => files.push((format!("{stem}.link.hpp"), cpp::header(&ctx))),
+                "cpp" => {
+                    files.push((format!("{stem}.link.hpp"), cpp::header(&ctx)));
+                    if o.api == opts::Api::Service {
+                        files.push((format!("{stem}.{}.hpp", cpp_service::SERVICE_SUFFIX), cpp_service::file(&ctx)));
+                    }
+                }
                 "kotlin" if o.api == opts::Api::Service => {
                     files.push((crate::model::kotlin::path(s), crate::emit::kotlin_service::file(&ctx)));
                 }
