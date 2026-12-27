@@ -16,7 +16,7 @@ Status: design. The field tables are in [messages.md](messages.md); this file sa
 | ListUpdateAttempts | server stream | updater to device | control | 10 s | The history of the device, newest first. |
 | PublishUpdateProgress | topic, best effort | device to updater | control | none | Offset and state while an attempt runs. |
 | PublishUpdateEvent | topic, acknowledged | device to updater | control | none | A change of state that the updater should not miss. |
-| CheckUpdate (later, not in the first code) | unary call | device to updater | control | 5 s | The device announces its facts and asks whether there is an offer; the answer is a manifest or none. Makes a pull model possible (tracking.md section 5). |
+| CheckUpdate (later, not in the first code) | unary call | device to updater | control | 5 s | The device announces its facts and asks whether there is an offer; the answer is a manifest or none. Makes a pull model possible (tracking.md section 6). |
 
 Two channels, because a stream holds the in-flight position of its channel while an item is in flight (spec.md 7.7): with the transfer on the control channel a CancelUpdate or a status read would answer WOULD_BLOCK during the transfer. The ids come from the lock in order of full name, new entries appended (generator.md 4.2). A product that already uses channels 1 to 3 needs a link built with at least two more channels (spec.md section 13: default 4, at most 16).
 

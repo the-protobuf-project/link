@@ -51,7 +51,7 @@ The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one o
 | Duplicate and stale copies | The pair repeats a message | Link absorbs it (spec.md 5.2); the device sees no second item. |
 | Slow flash | The fake slot makes write take 50 ms of simulated time | No BUSY at the Link level, no more than stream_window items unconsumed, the grants follow the writes. |
 | stream_window above S | Link configured with W above staging_count | The core refuses to start (INVALID_ARGUMENT). |
-| No streaming | Either side with stream_window 0 | UploadImage is refused before the REQUEST; status shows UNSUPPORTED_BY_LINK. |
+| No streaming | Either side with stream_window 0 | UploadImage is refused before the REQUEST; the updater records the outcome "unsupported". |
 
 ## 5. Content: a bad image, a bad signature, a downgrade
 

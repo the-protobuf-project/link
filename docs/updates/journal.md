@@ -12,7 +12,7 @@ The core needs three durable things. The platform decides where they live (an NV
 | History | Records of 96 bytes, one per attempt that ended, newest kept. At least 8, at most 32. | The same rule. |
 | Manifest | The 176 bytes of the signed manifest of the active attempt, with its attempt_id and a CRC. One copy is enough: it is written before the OFFERED record that names it. | A read returns the whole blob that was last written whole, or "none". |
 
-A store that cannot keep the rule (a raw flash with no care) is not a store; the fake store of the tests keeps it by construction and the adaptors must show how they do (platform.md section 7).
+A store that cannot keep the rule (a raw flash with no care) is not a store; the fake store of the tests keeps it by construction and the adaptors must show how they do (platform-map.md section 3).
 
 ## 2. The record
 

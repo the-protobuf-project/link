@@ -40,7 +40,7 @@ The updater may be the same program as the publisher in a test, and never needs 
 | A call that cannot be mistaken for another | Method ids from the lock, names digest | spec.md 9.3 | Both peers must agree on the table. |
 | A channel that a stream may hold | Channels 1..15, window 1 per channel | spec.md 6.1, 7.7 | The transfer has a channel of its own; control calls, so that cancel works during a transfer, are on another. |
 
-Streaming must be usable in the session: both peers send stream_window of at least 1 (spec.md 7.7). When it is not, a call to UploadImage is refused before the REQUEST and updates reports UNSUPPORTED_BY_LINK. There is no unary fallback in v1 (rejected: a second path with its own tests, and a call costs REQUEST, ACK, REPLY, ACK where an item costs ITEM and ACK, spec.md 7.1 and 7.3).
+Streaming must be usable in the session: both peers send stream_window of at least 1 (spec.md 7.7). When it is not, a call to UploadImage is refused before the REQUEST and the updater records the outcome "unsupported" (tracking.md section 2). There is no unary fallback in v1 (rejected: a second path with its own tests, and a call costs REQUEST, ACK, REPLY, ACK where an item costs ITEM and ACK, spec.md 7.1 and 7.3).
 
 ## 5. What updates must not assume
 
