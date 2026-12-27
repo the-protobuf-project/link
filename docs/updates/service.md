@@ -59,6 +59,7 @@ Statuses are those of google.rpc.Code as spec.md 7.5 lists them. The ones a devi
 | OUT_OF_RANGE | A chunk starts beyond the stored offset: a gap. The call ends; the updater reads the status. |
 | ABORTED | The attempt ended while the call ran (CancelUpdate during an upload). |
 | DATA_LOSS | The slot or the journal failed during this call, or the digest check at apply failed. The attempt is FAILED with the matching reason. |
+| UNAVAILABLE | An UploadImage call arrives while chunks of an earlier call are still being written: a pause; the updater reads the status until the offset stops rising and tries again (transfer.md section 3). |
 | UNIMPLEMENTED | Not sent by the handler: Link answers it for an id the device does not have (spec.md 7.5). |
 | INTERNAL | The core met a state that cannot happen. The attempt is FAILED with STORE_ERROR and the device logs a counter. |
 
@@ -75,7 +76,7 @@ The device doing its job can say no: a version that is too old, a battery that i
 | GetUpdateStatus, ListUpdateAttempts | none, read only | Same data, live. | Same. |
 | OfferUpdate | attempt_id and the body of the manifest | ALREADY_ACCEPTED with the live offset and state. The same id after the attempt ended: ALREADY_ACCEPTED with the ended state. | A fresh offer. |
 | UploadImage item | attempt_id and offset | offset equal to the stored offset: written. offset plus length at most the stored offset: dropped, counted, OK. offset below the stored offset and the end beyond it: only the part from the stored offset on is written. Beyond the stored offset: OUT_OF_RANGE. | The same chunk is sent again. |
-| UploadImage call | attempt_id | After UNAVAILABLE the updater reads the status and starts a new call at the stored offset. | Same. |
+| UploadImage call | attempt_id | After UNAVAILABLE the updater reads the status and starts a new call at the stored offset. A call that starts while staged chunks remain gets UNAVAILABLE at once. | Same. |
 | ApplyUpdate | attempt_id | SWITCHING, TRIAL or CONFIRMED of that attempt: ALREADY_ACCEPTED with the state. | READY: applied. |
 | ConfirmUpdate | attempt_id | CONFIRMED: OK with CONFIRMED. ROLLED_BACK or FAILED: FAILED_PRECONDITION. | In a trial: the host's confirm is recorded. |
 | RollbackUpdate | attempt_id | ROLLED_BACK: OK with that state. CONFIRMED: FAILED_PRECONDITION (a rollback after a confirm is a new offer of an older image, which the rules of manifest.md section 3 judge). | In a trial: rolled back. |
@@ -86,4 +87,4 @@ The Link CANCEL of an UploadImage call, its deadline, and the loss of the sessio
 
 ## 6. Busy and on battery
 
-The application supplies a precheck hook (platform-app.md section 1). The device calls it at OfferUpdate, at the first item of each UploadImage call and at ApplyUpdate. It returns OK, BUSY or BATTERY_LOW. At OfferUpdate and ApplyUpdate a refusal is decision REFUSED with that reason and retry_after_s from the hook. At the first item of an upload call a refusal ends the call with FAILED_PRECONDITION; the attempt stays and the updater tries again later. While chunks flow the device does not abort for the battery: a flash erase on a low battery is a risk that the journal survives and that the product accepts by its threshold (an open question for the owner, plan.md Q6).
+The application supplies a precheck hook (platform-app.md section 1). The device calls it at OfferUpdate, at the first item of each UploadImage call and at ApplyUpdate. It returns OK, BUSY or BATTERY_LOW. At OfferUpdate and ApplyUpdate a refusal is decision REFUSED with that reason and retry_after_s from the hook. At the first item of an upload call a refusal ends the call with status OK, the unchanged stored_offset, the reason and retry_after_s in UploadImageResponse (a refusal is an answer, section 4); the attempt stays and the updater tries again later. While chunks flow the device does not abort for the battery: a flash erase on a low battery is a risk that the journal survives and that the product accepts by its threshold (an open question for the owner, plan.md Q6).

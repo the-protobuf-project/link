@@ -32,7 +32,7 @@ Status: design. Field numbers are assigned in the order of these tables when the
 | | security_version | uint32 | | From the manifest. |
 | | reset_reason | uint32 | 0..7 | For ROLLED_BACK: why the boot that found the rollback happened (platform.md, tpp_updates_reset); else 0. |
 
-An attempt_id is a nonzero 32-bit number that the updater picks at random for each decision to offer a release to a device (never derived from the device or the release, so that a retry of a failed release is a new attempt). A collision is a chance of 8 in 2^32 against the history of 8; it is detected, not trusted: an offer whose attempt_id exists with another manifest digest is refused (service.md section 5).
+An attempt_id is a nonzero 32-bit number that the updater picks at random for each decision to offer a release to a device (never derived from the device or the release, so that a retry of a failed release is a new attempt). A collision is a chance of 8 in 2^32 against the history of 8; it is detected, not trusted: an offer whose attempt_id exists with another manifest body is refused (compared byte for byte) (service.md section 5).
 
 ## 2. Enumerations
 
@@ -84,7 +84,7 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | CONFIRM_TIMEOUT | 32 | rollback | No confirm within the trial timeout. |
 | HOST_ROLLBACK | 33 | rollback | RollbackUpdate. |
 | NOT_SWITCHED | 34 | rollback | The journal says SWITCHING and no trial was seen (states.md section 4). |
-| VERSION_MISMATCH | 35 | rollback | The image that booted does not have the offered version. |
+| VERSION_MISMATCH | 35 | rollback | The image that booted is not the offered one: its tag, or its version when the platform gives no tag, differs. |
 
 | Decision | Value | Meaning |
 | --- | --- | --- |
@@ -116,6 +116,8 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | UploadImageResponse | attempt_id | fixed32 | | |
 | | stored_offset | uint32 | | Offset held by the device when the stream ended. |
 | | state | UpdateState | | |
+| | reason | UpdateReason | | NONE, or BUSY or BATTERY_LOW when the precheck refused the call at its first item; stored_offset is then unchanged. |
+| | retry_after_s | uint32 | 0..86400 | A hint with that reason. |
 | ApplyUpdateRequest | attempt_id | fixed32 | | |
 | | reboot_delay_ms | uint32 | 200..60000 | Wait between the reply and the restart, so that the reply is acknowledged. 0 means the device default (1000). |
 | ApplyUpdateResponse | decision | Decision | | ACCEPTED, ALREADY_ACCEPTED or REFUSED (reason BUSY, BATTERY_LOW, TRIAL_PENDING). |

@@ -10,7 +10,7 @@ The image travels in one or more calls of UploadImage. A call is one segment: it
 2. Open UploadImage. The REQUEST has no payload (spec.md 7.7, table of methods), so the first item names the attempt.
 3. Send items from the offset, each with its own offset, while Link has credit; wait for CAN_SEND when it has none.
 4. At the end of the image send END and read the REPLY: stored_offset equal to size means the device has everything.
-5. If the call ends in any other way, go to step 1. The updater counts consecutive segments that gained no byte; at 3 it stops and records the attempt as stalled (it is not a device state).
+5. If the call ends in any other way, go to step 1. The updater counts consecutive segments that gained no byte; at 3 it stops and records the attempt as stalled (it is not a device state). An answer UNAVAILABLE from the device is a pause and not a segment (section 3).
 
 ## 2. Chunk size
 
@@ -32,7 +32,7 @@ An item is one acknowledged message, so a chunk costs ITEM and ACK, where a unar
 | 3 | Updates core, in its poll | Takes the oldest staged chunk, checks its offset (service.md section 5), calls slot write, and when the write returned calls consume for that item. |
 | 4 | Link | The grant is built when consumed has moved far enough (spec.md 7.7 rule 3) and goes to the updater; the updater may send more. |
 
-The device keeps S staging buffers of chunk_size bytes (default S = 2, so 384 bytes at 192). Link lets the sender have up to W unconsumed items, with W the stream_window of the device, so S must be at least W. The core checks this when the link is configured and refuses (INVALID_ARGUMENT) a stream_window above S. A slow flash makes the grant late and the updater waits; nothing overflows, and no BUSY is used. The poll does at most one slot operation or one verify block (at most 1 KiB read) per call, then returns, so Link's timers run between operations (spec.md 1, every entry point runs due timers first).
+The device keeps S staging buffers of chunk_size bytes (default S = 2, so 384 bytes at 192). Link lets the sender have up to W unconsumed items, with W the stream_window of the device, so S must be at least W. The core checks this when the link is configured and refuses (INVALID_ARGUMENT) a stream_window above S. A slow flash makes the grant late and the updater waits; nothing overflows, and no BUSY is used. Staging belongs to the attempt, not to the call. When a call ends (a Link CANCEL, its deadline, or the loss of the session) the staged chunks are still written. The core closes its record of the open call on CALL_CANCELLED, CALL_EXPIRED and SESSION_LOST (spec.md 8.7 frees a served call on a session loss with no CALL_EXPIRED), so a new call is not refused for an old one. A new UploadImage that arrives while chunks of an earlier call are still staged would have a fresh credit of W and no free buffer, and the core cannot answer BUSY, so it answers the REQUEST at once with UNAVAILABLE. The updater reads GetUpdateStatus until the offset stops rising and opens the call again. The poll does at most one slot operation or one verify block (at most 1 KiB read) per call, then returns, so Link's timers run between operations (spec.md 1, every entry point runs due timers first).
 
 ## 4. A session that ends in the middle of a chunk
 
@@ -48,7 +48,7 @@ The updater never assumes that a sent chunk was written, and the device never as
 
 ## 5. Gaps, repeats and overlap
 
-The device accepts a chunk when offset is at most the stored offset. It writes the bytes from the stored offset on (none, when offset plus length is not beyond it). A chunk that starts beyond the stored offset ends the call with OUT_OF_RANGE, and the updater reads the status. A chunk of another attempt_id than the call's first item ends the call with INVALID_ARGUMENT. A second UploadImage call while one is open is FAILED_PRECONDITION. The device never writes outside [0, size) and never beyond slot_capacity, whatever the updater sends.
+The device accepts a chunk when offset is at most the stored offset. It writes the bytes from the stored offset on (none, when offset plus length is not beyond it). A chunk that starts beyond the stored offset ends the call with OUT_OF_RANGE, and the updater reads the status. A chunk of another attempt_id than the call's first item ends the call with INVALID_ARGUMENT. A second UploadImage call while one is open is FAILED_PRECONDITION; one that arrives while staged chunks of an earlier call remain is UNAVAILABLE (section 3). The device never writes outside [0, size) and never beyond slot_capacity, whatever the updater sends.
 
 ## 6. A hash per chunk, or only over the whole image: decided
 
