@@ -1,0 +1,7 @@
+"""The updates service as a Bazel package: it only exports the serialized descriptor set of its protos, for tests of other modules."""
+
+package(default_visibility = ["//visibility:public"])
+
+# The FileDescriptorSet of the five files of proto/tpp/updates/v1 with their imports (README.md says which command writes it and
+# tools/check_updates_descriptor.sh checks it).
+exports_files(["updates.binpb"])
