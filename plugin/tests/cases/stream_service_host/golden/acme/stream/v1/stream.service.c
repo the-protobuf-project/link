@@ -42,10 +42,8 @@ static int32_t pump_link_encode(const tpp_link_codec *c, const void *m, uint8_t 
 
 /* A streaming call needs an open session and a peer with a stream window (the core cannot know which methods stream). */
 static int32_t pump_link_stream_ready(const pump_link *svc) {
-    tpp_link_peer_info pi;
+    tpp_link_peer_info pi = {TPP_LINK_HEAD(tpp_link_peer_info)};
     int32_t rc;
-    memset(&pi, 0, sizeof pi);
-    pi.struct_size = (uint32_t)sizeof pi;
     rc = tpp_link_get_peer_info(svc->link, &pi);
     if (rc != TPP_LINK_OK) return rc;
     if (pi.state != TPP_LINK_STATE_OPEN) return TPP_LINK_E_NOT_OPEN;
