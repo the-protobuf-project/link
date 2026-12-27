@@ -1,9 +1,9 @@
 # Link interop test: the linkpeer 1 protocol
 
-Two Link runtimes (one in C, one in Kotlin, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
+Two Link runtimes (one in C, one in Kotlin, one in Go, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
 traffic; each peer holds one link and does only what a command line tells it. Everything is text on the peer's stdin and stdout, so a
 peer can be written from this page alone. There are two profiles: lockstep (sections 1 to 5: the orchestrator owns the clock) and real time over
-UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin (api.md sections 2 and 7 give the
+UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin, the Go side link/internal/peer and link/cmd/linkpeer in runtime-go (section 9; api.md sections 2 and 7 give the
 API a peer wraps; spec.md section 7.6 gives the checks; section 8 adds streaming calls).
 
 <p align="center">
@@ -342,8 +342,26 @@ A call that ends UNAVAILABLE is not a failure but it is not an item count either
 
 ### 8.7 The tests, and the Kotlin peer
 
-The tests are in link/tests/interop/BUILD.bazel and stream_tests.bzl of runtime-cpp: for each pairing cc, ck, kc and kk (c = the C peer, k = the Kotlin peer, the first letter is side A): the scenarios (`stream_scenarios_*_test`), the long runs mild (window 4,4), reorder-heavy (windows 1,15) and harsh (windows 15,2, calls of 60 items), and for the three pairings with a Kotlin peer the equality tests (`stream_equal_*_test`): the same run with the Kotlin peer on one side or both must write the same trace as two C peers, byte for byte. `stream_fault_dup_delivery_test` has the C peers deliver every item twice and expects the run to fail.
+The tests are in link/tests/interop/BUILD.bazel and stream_tests.bzl of runtime-cpp: for each pairing cc, ck, kc and kk (c = the C peer, k = the Kotlin peer, the first letter is side A; with the Go peer, g, also cg and gc): the scenarios (`stream_scenarios_*_test`), the long runs mild (window 4,4), reorder-heavy (windows 1,15) and harsh (windows 15,2, calls of 60 items), and for the three pairings with a Kotlin peer the equality tests (`stream_equal_*_test`): the same run with the Kotlin peer on one side or both must write the same trace as two C peers, byte for byte. `stream_fault_dup_delivery_test` has the C peers deliver every item twice and expects the run to fail.
 
 The tests of a pairing with a k run `run_cross.sh`. The Kotlin peer is a program of the other repository, so it must be built there before: `cd runtime-kotlin && bazelisk build //link/tests/interop:peer_deploy.jar --repo_env=ANDROID_HOME=...`. The script finds the jar at `TPP_KOTLIN_PEER_JAR`, or at ../runtime-kotlin/bazel-bin/link/tests/interop/peer_deploy.jar next to the repository, and java at `TPP_JAVA`, `JAVA_HOME`, or on the path. When the jar or java is missing the test **fails** and prints the command to build it; only with `TPP_INTEROP_KOTLIN=skip` in the test environment does it print SKIPPED and pass, and that run proves nothing about the Kotlin peer. The test log names both peers in its first line (`peers: A=k B=c (c = C peer ..., k = Kotlin peer ...peer_deploy.jar)`) and the header of the orchestrator prints the two command lines.
 
 The Kotlin side of the peer (runtime-kotlin/link/tests/interop) has the same commands, and its own tests (StreamTest in the peer test suite) run one pair of Kotlin peers through the grammar of this section, with no bad link.
+
+## 9. The peers, and how to build the Go one
+
+| peer | where | built with | profiles |
+|---|---|---|---|
+| C | link/tests/interop of runtime-cpp | `bazelisk build //link/tests/interop:peer` | lockstep, real time with `--bad`, streaming (section 8) |
+| Kotlin | link/tests/interop of runtime-kotlin | `bazelisk build //link/tests/interop:peer_deploy.jar`, run as `java -jar` (section 8.7) | lockstep, real time without `--bad`, streaming |
+| Go | link/cmd/linkpeer of runtime-go (the code is link/internal/peer) | `cd link && go build -o linkpeer ./cmd/linkpeer`: one static binary | lockstep, real time without `--bad`, streaming |
+
+The Go peer's lockstep profile drives `core.Core` alone, with the time of each command: no goroutine, no clock. Its real-time profile is one owner goroutine over the same
+core and a UDP socket on 127.0.0.1 (a reader goroutine for stdin and one for the socket only pass lines and datagrams on). Like the Kotlin peer it has no bad link of its own: it exits with 2 for
+`--bad` (section 6.1), so the orchestrator runs it with `--profile none` in real time; the bad link of a lockstep run is the orchestrator's.
+
+The tests of the C and Go pairings (cg: the C peer is side A and the Go peer side B; gc: the other way) are in link/tests/interop of runtime-cpp (go_tests.bzl and stream_tests.bzl). They run
+`run_cross.sh` with a g in the pairing, which finds the binary at `TPP_INTEROP_GO` or at ../runtime-go/link/linkpeer next to that repository. The binary is no input of Bazel: the tests are tagged `external`
+and `local`, and `bazelisk test --test_env=TPP_INTEROP_GO=PATH` hands the path over. With `TPP_INTEROP_GO=skip` every such test prints SKIPPED and passes, and counts for nothing. A missing binary
+fails the test and the message gives the go build command. A binary older than the newest non-test .go file of the packages it is built from (`cmd/linkpeer`, `internal/peer`, `core`, `wire`, and go.mod,
+go.sum) fails it too, naming that file; those files are looked for in the folder named by `TPP_GO_SOURCES`, else in the nearest parent folder of the binary that holds go.mod and cmd/linkpeer.
