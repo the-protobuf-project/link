@@ -1269,6 +1269,31 @@ case rx_bs2_fd_unit_ends_at_block_end
   can_rx max_packet=240 bs=2 stmin=0 room=1 frames=10BC0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E,213F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D,227E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBC -> fc:300200 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBC ctr=-
 end
 
+case rx_sf_fd_escape_len_7
+  ref 4.8 Frames: 00 and L with L of 7 or less in a frame of more than 8 bytes is taken (a Link sender never makes it)
+  # FD frame of 12 bytes: 00 07, the 7 bytes 01..07, then CC x3 (2 + 7 = 9): F = 12 is above 8, so the form is 00 and
+  # L; the unit is the 7 bytes
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=000701020304050607CCCCCC -> unit:01020304050607 ctr=-
+end
+
+case rx_sf_fd_escape_len_1
+  ref 4.8 Frames: 00 and L with L of 7 or less in a frame of more than 8 bytes is taken
+  # FD frame of 12 bytes: 00 01 AA then CC x9: the unit AA
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=0001AACCCCCCCCCCCCCCCCCC -> unit:AA ctr=-
+end
+
+case rx_sf_fd_escape_len_5_fd64
+  ref 4.8 Frames: 00 and L with L of 7 or less in a frame of 64 bytes is taken
+  # FD frame of 64 bytes: 00 05, the 5 bytes 01..05, then CC x57: 2 + 5 = 7 fits; the unit is the 5 bytes
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=00050102030405CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC -> unit:0102030405 ctr=-
+end
+
+case rx_sf_form_8_byte_frame_0l
+  ref 4.8 Frames: in a frame of 8 bytes 0L is the form, also in CAN FD
+  # frame 07 01..07 (8 bytes, F = 8, not above 8): 0L with L = 7: the unit is the 7 bytes
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=0701020304050607 -> unit:01020304050607 ctr=-
+end
+
 
 # can_rx: the length limit max_packet + 4, the escape, and no room: FC OVFLW (4.8 Receiver, Unit size). An FC OVFLW is
 # written fc:320000: the BS and STmin bytes are 00 (4.8 Frames); no counter is checked
@@ -1498,6 +1523,92 @@ case rx_fc_during_reception
   can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,300000,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_UNEXPECTED
 end
 
+case rx_cf_short_not_last_classic
+  ref 4.8 Receiver: a CF that is shorter than the FF frame and cannot finish the unit ends the reception, CAN_BAD_FRAME
+  # unit of 27: FF 6 bytes, then CF1 21 + 5 bytes (a frame of 6 bytes, F = 6 below the 8 of the FF); 21 bytes are
+  # still missing
+  # F - 1 = 5 < 21: not the last CF: the reception ends, the partial unit is dropped, CAN_BAD_FRAME (and not CAN_SEQ:
+  # N = 1 is right)
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_short_not_last_then_next_cf
+  ref 4.8 Receiver: after that, no reception is waiting: the next CF is CAN_UNEXPECTED
+  # as above, then CF2 22 0C..12: the reception is over, so a CF with no reception: CAN_UNEXPECTED (one fault, two
+  # frames, two counts)
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B,220C0D0E0F101112 -> fc:300000 ctr=CAN_BAD_FRAME,CAN_UNEXPECTED
+end
+
+case rx_cf_short_not_last_then_sf
+  ref 4.8 Receiver: after that the receiver is idle: an SF is a new unit and not CAN_UNEXPECTED
+  # as above, then the SF 01 EE: handed over; no reception was waiting, so only CAN_BAD_FRAME is counted
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B,01EE -> fc:300000 unit:EE ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_pci_only_not_last
+  ref 4.8 Receiver: a CF of one byte (the PCI only) is short and not the last
+  # unit of 27: FF, then CF1 as the one byte 21: F - 1 = 0 < 21 missing: CAN_BAD_FRAME, the reception ends
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,21 -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_short_holds_rest_exact
+  ref 4.8 Receiver: a shorter CF that holds all the missing bytes is the last CF and is taken
+  # unit of 12: FF 6 + CF1 21 + 6 bytes (a frame of 7 bytes): 12 - 6 = 6 missing, F - 1 = 6: the last CF; the unit is
+  # complete
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=100C010203040506,210708090A0B0C -> fc:300000 unit:0102030405060708090A0B0C ctr=-
+end
+
+case rx_cf_short_one_byte_too_few
+  ref 4.8 Receiver: a shorter CF one byte short of the rest is not the last: CAN_BAD_FRAME
+  # unit of 13: FF 6 + CF1 21 + 6 bytes (a frame of 7 bytes): 7 missing, F - 1 = 6 < 7: the reception ends,
+  # CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=100D010203040506,210708090A0B0C -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_short_second_cf_not_last
+  ref 4.8 Receiver: the rule is for every CF, not only the first
+  # unit of 27: FF, CF1 full (7 bytes), then CF2 22 + 4 bytes (a frame of 5 bytes): 14 missing, F - 1 = 4 < 14:
+  # CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,220E0F1011 -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_short_wrong_n_is_seq
+  ref 4.8 Receiver: a CF with another N than expected is judged by its N first: CAN_SEQ only
+  # unit of 27: FF, then a short CF with N = 2 (expected 1): CAN_SEQ; its length is not looked at, so no CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,220708090A -> fc:300000 ctr=CAN_SEQ
+end
+
+case rx_cf_longer_than_ff_frame
+  ref 4.8 Receiver: a CF longer than the FF frame ends the reception, CAN_BAD_FRAME
+  # FD, TX_DL 12, unit of 30: FF 10 1E + 10 bytes (a frame of 12); CF1 21 + 15 bytes (a frame of 16, above the 12 of
+  # the FF)
+  # F = 16 > 12: CAN_BAD_FRAME, the reception ends
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101E0102030405060708090A,210B0C0D0E0F10111213141516171819 -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_fd_last_holds_rest_f12
+  ref 4.8 Receiver: FD, the last CF in a frame of 12 holds 11 bytes: a unit that lacks 11 is complete
+  # FD, TX_DL 64, unit of 73: FF 10 49 + 62 bytes; CF1 21 + 11 bytes (a frame of 12): 73 - 62 = 11 missing, F - 1 =
+  # 11: complete
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10490102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E,213F40414243444546474849 -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F40414243444546474849 ctr=-
+end
+
+case rx_cf_fd_short_one_byte_too_few
+  ref 4.8 Receiver: FD, a CF in a frame of 12 when 12 bytes are missing: CAN_BAD_FRAME
+  # FD, TX_DL 64, unit of 74: FF 10 4A + 62 bytes; CF1 21 + 11 bytes (a frame of 12): 12 missing, F - 1 = 11 < 12
+  # the CF is shorter than the FF frame (64) and not the last: CAN_BAD_FRAME, the reception ends
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=104A0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E,213F40414243444546474849 -> fc:300000 ctr=CAN_BAD_FRAME
+end
+
+case rx_cf_fd_full_cf_last_filled
+  ref 4.8 Receiver: FD, a CF of the full frame length that holds the rest and padding is taken
+  # FD, TX_DL 64, unit of 100: FF 10 64 + 62 bytes; CF1 21 + 38 bytes + CC x25 (a frame of 64, as a stack that fills
+  # to the full length)
+  # 38 missing, F - 1 = 63: the CF has the FF frame length, so it is not "shorter"; the 25 CC are beyond the length:
+  # complete
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=10640102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E,213F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F6061626364CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F6061626364 ctr=-
+end
+
 
 # can_rx: frames that are dropped and counted CAN_BAD_FRAME, nothing sent (4.8 Frames, the list of the drops)
 
@@ -1634,6 +1745,146 @@ case rx_after_bad_frame_next_sf
   # frame 40 AA (bad), then SF 01 BB
   # CAN_BAD_FRAME, then the unit BB
   can_rx max_packet=240 bs=0 stmin=0 room=1 frames=40AA,01BB -> unit:BB ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_nibble_8_classic
+  ref 4.8 Frames: an SF whose low nibble is 8 to 15 is never taken (classic: it cannot fit)
+  # classic frame 08 01..07 (8 bytes): L = 8 needs 1 + 8 = 9 bytes, the frame has 8: CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=0801020304050607 -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_nibble_15_classic
+  ref 4.8 Frames: an SF whose low nibble is 8 to 15 is never taken (classic: it cannot fit)
+  # classic frame 0F 01..07: L = 15 does not fit: CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=0F01020304050607 -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_nibble_8_fd12
+  ref 4.8 Frames: an SF whose low nibble is 8 to 15 is never taken, also when it fits an FD frame
+  # FD frame of 12 bytes: 08, the 8 bytes 01..08, then CC CC CC (1 + 8 = 9 fits in 12)
+  # the form is the one that a frame of 12 bytes does not have (F above 8: 00 and L): CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=080102030405060708CCCCCC -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_nibble_15_fd16
+  ref 4.8 Frames: an SF whose low nibble is 8 to 15 is never taken, also when it fits an FD frame
+  # FD frame of 16 bytes: 0F, the 15 bytes 01..0F (1 + 15 = 16 fits exactly): the wrong form for F = 16: CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=0F0102030405060708090A0B0C0D0E0F -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_short_form_fd12
+  ref 4.8 Frames: in a frame of more than 8 bytes the SF form is 00 and L, not 0L
+  # FD frame of 12 bytes: 05, the 5 bytes 01..05, then CC x6 (1 + 5 = 6 fits); F = 12 is above 8: 0L is not the form:
+  # CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=050102030405CCCCCCCCCCCC -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_short_form_fd64
+  ref 4.8 Frames: in a frame of more than 8 bytes the SF form is 00 and L, not 0L
+  # FD frame of 64 bytes: 01 AA then CC x62: L = 1 fits, but 0L is not the form of a 64-byte frame: CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=01AACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_escape_in_8_byte_frame
+  ref 4.8 Frames: in a frame of 8 bytes or less the form is 0L: 00 is an SF of length 0
+  # frame 00 05 01 02 03 04 05 CC (8 bytes): F = 8 is not above 8, so the form is 0L and 00 is an SF of length 0
+  # CAN_BAD_FRAME (the frame would fit 00 and L, but only a frame of more than 8 bytes has that form)
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=00050102030405CC -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_ff_in_7_byte_frame
+  ref 4.8 Frames: an FF is in a frame of at least 8 bytes
+  # frame 10 0A 01 02 03 04 05 (7 bytes): length 10 is above what an SF holds (7), but the frame has fewer than 8
+  # bytes: CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=100A0102030405 -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_ff_in_4_byte_frame
+  ref 4.8 Frames: an FF is in a frame of at least 8 bytes
+  # frame 10 14 AA BB (4 bytes): length 20: CAN_BAD_FRAME, no FC
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=1014AABB -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_pci_during_reception_goes_on
+  ref 4.8 Frames: a frame that is malformed by itself is dropped and counted; the reception goes on
+  # unit of 27: FF, CF1, then the frame 40 AA (PCI type 4: CAN_BAD_FRAME), then CF2 and CF3
+  # the bad frame changes nothing: the unit is completed, FC once; counters: CAN_BAD_FRAME only (not CAN_UNEXPECTED,
+  # not CAN_SEQ)
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,40AA,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_empty_during_reception_goes_on
+  ref 4.8 Frames: a frame of no data byte during a reception is dropped and counted; the reception goes on
+  # unit of 27: FF, CF1, an empty frame (-), CF2, CF3: CAN_BAD_FRAME, and the unit is completed
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,-,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_length_0_during_reception_goes_on
+  ref 4.8 Frames: an SF of length 0 during a reception does not restart it; the reception goes on
+  # unit of 27: FF, CF1, the frame 00 (an SF of length 0), CF2, CF3: CAN_BAD_FRAME only; a good SF would have ended
+  # the reception
+  # the unit is completed
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,00,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_ff_length_7_during_reception_goes_on
+  ref 4.8 Frames: an FF that is malformed does not restart a reception; the reception goes on
+  # unit of 27: FF, CF1, then 10 07 01..06 (an FF of length 7: what an SF holds: CAN_BAD_FRAME), CF2, CF3
+  # a good FF would have ended the reception (CAN_UNEXPECTED); this one is dropped, and the unit is completed
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,1007010203040506,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_form_during_reception_goes_on
+  ref 4.8 Frames: an SF of the wrong form during a reception is dropped; the reception goes on
+  # unit of 27: FF, CF1, then 0A 01..07 (a low nibble of 10, which does not fit), CF2, CF3: CAN_BAD_FRAME only, the
+  # unit is completed
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,0A01020304050607,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_fc_one_byte_during_reception
+  ref 4.8 Frames: an FC of one byte is malformed first: CAN_BAD_FRAME and not CAN_UNEXPECTED
+  # unit of 27: FF, CF1, the frame 30 (an FC too short for its PCI, and no transfer waits for it), CF2, CF3
+  # CAN_BAD_FRAME wins over CAN_UNEXPECTED; the reception goes on
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,30,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_fc_two_bytes_no_transfer
+  ref 4.8 Frames: a malformed FC with no transfer waiting is CAN_BAD_FRAME only
+  # frame 30 00 (an FC of 2 bytes) at a node with no transfer under way: malformed, so CAN_BAD_FRAME and not
+  # CAN_UNEXPECTED
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=3000 -> ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_fc_two_bytes_ovflw_no_transfer
+  ref 4.8 Frames: a malformed FC with no transfer waiting is CAN_BAD_FRAME only, whatever its status
+  # frame 32 00 (an FC OVFLW of 2 bytes), no transfer under way: CAN_BAD_FRAME only
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=3200 -> ctr=CAN_BAD_FRAME
+end
+
+case rx_good_fc_no_transfer_still_unexpected
+  ref 4.8 Frames: a well formed FC with no transfer waiting is CAN_UNEXPECTED, as before
+  # frame 30 00 00 (3 bytes), no transfer under way: well formed, no engine waits for it: CAN_UNEXPECTED only
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=300000 -> ctr=CAN_UNEXPECTED
+end
+
+case rx_bad_frame_does_not_use_n
+  ref 4.8 Frames: a bad frame does not take the sequence number: the next CF with the expected N is taken
+  # unit of 27: FF, CF1 (N = 1), a bad frame 41 AA, CF2 (N = 2 is still the expected one), CF3: no CAN_SEQ
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,41AA,220E0F1011121314,2315161718191A1B -> fc:300000 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=CAN_BAD_FRAME
+end
+
+case rx_bad_sf_then_good_sf_during_reception
+  ref 4.8 Frames: a bad SF is dropped, then a good SF during the reception ends it as usual
+  # unit of 27: FF, CF1, the SF 05 AA BB (L = 5 does not fit: CAN_BAD_FRAME), then the SF 01 CC (a good SF: ends the
+  # reception, CAN_UNEXPECTED,
+  # and is a new unit)
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,05AABB,01CC -> fc:300000 unit:CC ctr=CAN_BAD_FRAME,CAN_UNEXPECTED
+end
+
+case rx_bad_during_reception_unit_not_complete
+  ref 4.8 Frames: with the unit not complete the receiver waits (the timeout N_Cr is not a case of this file)
+  # unit of 27: FF, CF1, a bad frame 40 AA: nothing else happens; no unit, no second FC; CAN_BAD_FRAME
+  can_rx max_packet=240 bs=0 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,40AA -> fc:300000 ctr=CAN_BAD_FRAME
 end
 
 

@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (298 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (335 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
