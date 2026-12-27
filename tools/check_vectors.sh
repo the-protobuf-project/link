@@ -133,8 +133,8 @@ function step(   i, p, v) {
   else if (kw == "cobs_encode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !ishex(T[4])) err("cobs_encode BYTES -> BYTES") }
   else if (kw == "mqtt_topic") { kvs(2, "prefix:x device:x dir:q", 0); if (n != 6 || T[5] != "->" || !(ishex(T[6]) || T[6] == "ERROR")) err("mqtt_topic prefix=BYTES device=BYTES dir=DIR -> BYTES|ERROR") }
   else if (kw == "mqtt_parse_topic") { kvs(2, "prefix:x topic:x dir:q", 0); if (n != 6 || T[5] != "->" || !(ishex(T[6]) || T[6] == "ERROR")) err("mqtt_parse_topic prefix=BYTES topic=BYTES dir=DIR -> BYTES|ERROR") }
-  else if (kw == "mqtt_unit_size") { kvs(2, "c:n p:o topic:n props:n", 0); if (n != 7 || T[6] != "->" || !(isnum(T[7]) || T[7] == "DOWN")) err("mqtt_unit_size c=N p=N|- topic=N props=N -> N|DOWN") }
-  else if (kw == "mqtt_inflight") { kvs(2, "rm:o", 0); if (n != 4 || T[3] != "->" || !isnum(T[4])) err("mqtt_inflight rm=N|- -> N") }
+  else if (kw == "mqtt_unit_size") { kvs(2, "c:n p:o topic:n props:n", 0); if (n != 7 || T[6] != "->" || !(isnum(T[7]) || T[7] == "DOWN" || T[7] == "INVALID_ARGUMENT")) err("mqtt_unit_size c=N p=N|- topic=N props=N -> N|DOWN|INVALID_ARGUMENT") }
+  else if (kw == "mqtt_inflight") { kvs(2, "rm:o", 0); if (n != 4 || T[3] != "->" || !(isnum(T[4]) || T[4] == "PROTOCOL_ERROR")) err("mqtt_inflight rm=N|- -> N|PROTOCOL_ERROR") }
   else if (kw == "cobs_decode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !(ishex(T[4]) || T[4] == "ERROR")) err("cobs_decode BYTES -> BYTES|ERROR") }
   # --- security (vsec): steps that only set something ---
   else if (kw == "ephemeral") { if (n != 2 || length(T[2]) != 64 || T[2] !~ /^[0-9A-F]+$/) err("ephemeral KEY (64 hex digits)") }

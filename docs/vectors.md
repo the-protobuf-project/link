@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (107 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax.
 
 ### What each file holds
 
@@ -267,12 +267,17 @@ the device to the host) or `to-device`. A line of these functions may be longer 
 - `mqtt_parse_topic prefix=BYTES topic=BYTES dir=DIR -> BYTES` or `-> ERROR`: the device_id of a received topic name, compared byte for byte.
   ERROR for any name that is not `<prefix>/<device_id>/<direction>` with that prefix, that direction and a valid device_id: another direction,
   another prefix, an extra or a missing level, an invalid device_id. The prefix given is valid.
-- `mqtt_unit_size c=N p=N topic=N props=N -> N` or `-> DOWN`: the unit size U of 4.7 Unit size. `c` is C; `p` is the Maximum Packet Size
-  of the CONNACK, or `-` when it is absent; `topic` is the length of the topic name; `props` is the length of the properties field with its own
-  length byte (1 for none, 4 with a Topic Alias). The result is U = min(65535, C, P - H), with H = 1 + R + 2 + topic + 2 + props, where R
-  is the length of the remaining length field (1 below 128, 2 below 16384, 3 below 2097152) of a PUBLISH packet whose payload is U; with no
-  P it is min(65535, C). `DOWN` when U is below 20: the binding does not report transport up.
-- `mqtt_inflight rm=N -> N`: the in-flight limit N, the smaller of 64 and the Receive Maximum of the CONNACK (`-` when absent, 65535).
+- `mqtt_unit_size c=N p=N topic=N props=N -> N`, `-> DOWN` or `-> INVALID_ARGUMENT`: the unit size U of 4.7 Unit size. `c` is C; `p` is the
+  Maximum Packet Size of the CONNACK, or `-` when it is absent; `topic` is the length of the topic name (the full name, also with a Topic
+  Alias); `props` is the length of the properties field with its own length byte (1 for none, 4 with a Topic Alias). U is the largest
+  payload, not above min(65535, C), whose whole PUBLISH packet is not above P: 1 + R + 2 + topic + 2 + props + U bytes, where R is the length
+  of the remaining length field of that packet (1 below 128, 2 below 16384, 3 below 2097152). When a packet of P bytes exists this is
+  U = P - H with H = 1 + R + 2 + topic + 2 + props; for P = 130 and P = 16387, the size of no packet, it is the U of P - 1. With no P it is
+  min(65535, C). `DOWN` when U is below 20: the binding does not report transport up. `INVALID_ARGUMENT` when C is below 20, whatever P is:
+  the binding refuses to start.
+- `mqtt_inflight rm=N -> N` or `-> PROTOCOL_ERROR`: the in-flight limit N, the smaller of 64 and the Receive Maximum of the CONNACK (`-` when
+  absent, 65535). `PROTOCOL_ERROR` for 0: a protocol error of the broker (MQTT 5 section 3.2.2.3.3), the binding sends DISCONNECT with reason
+  code 0x82, closes the connection and does not report transport up.
 
 ## 3. How a harness runs a link case
 
