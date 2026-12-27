@@ -123,6 +123,10 @@ RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
 kiln plugin test                             # testdata/thermometer under kiln and protoc
 ```
 
+Lint (tests/lint.rs): every case of tests/cases passes `kiln -D warnings` with no rule off, except the cases listed in
+tests/not_linted.txt, which gives the reason of each. A case in neither set, a listed case that no longer exists and a
+listed case that now passes all fail the test. Add a new case with a proto that passes lint, or list it with a reason.
+
 The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //link/tests/generated/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 
 The compile test (tests/compile.rs) builds every golden .c, .h and .hpp of tests/cases and testdata with
