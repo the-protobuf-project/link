@@ -1,0 +1,97 @@
+# Updates: the state machine of the device
+
+Status: design. The journal and the store behind it are in [journal.md](journal.md); the platform calls named here are in [platform.md](platform.md). Rule of the whole file: before the device does anything that it cannot undo, it writes down that it is about to; after a restart it reads that note and what the platform says, and decides from both. The platform is the authority on what boots; the journal is the authority on what the attempt was.
+
+## 1. States
+
+| State | In the journal | What is true | Calls that are allowed |
+| --- | --- | --- | --- |
+| IDLE | No (no record, or the latest one is an end state) | No attempt is active. | OfferUpdate; reads. |
+| OFFERED | Yes, with the manifest saved | The manifest passed manifest.md section 3. The slot is untouched. | UploadImage, CancelUpdate, OfferUpdate (the same one). |
+| DOWNLOADING | Yes, with the durable offset | The slot is being written from 0. Bytes below the durable offset are intact; above it they are junk. | UploadImage, CancelUpdate. |
+| VERIFYING | Yes | All bytes are on the slot; the digest is read back and compared. | CancelUpdate (stops at the next block). |
+| READY | Yes | The digest matched. Nothing boots from the slot yet. | ApplyUpdate, CancelUpdate. |
+| SWITCHING | Yes | The device wrote that it will mark the slot for one trial boot, did, and restarts. | None that change the attempt (a repeat of apply is answered). |
+| TRIAL | Yes | The new image runs once and is not confirmed. A restart for any reason rolls back. | ConfirmUpdate, RollbackUpdate. |
+| CONFIRMED | Yes (end state) | The new image is permanent. | OfferUpdate. |
+| ROLLED_BACK | Yes (end state, with reason) | The old image runs again. | OfferUpdate. |
+| FAILED | Yes (end state, with reason) | The attempt ended before the switch, or the switch did not happen. The old image runs. | OfferUpdate. |
+
+IDLE is derived, not stored. An end state stays readable in GetUpdateStatus and in the history until a new offer is accepted, so the updater can learn the outcome of an attempt that ended while nobody was connected.
+
+## 2. Transitions: what is written, in what order
+
+"Journal X" is one append of a record (journal.md section 2). Writes are listed in the order they are done. A step that changes the platform comes after the journal record that announces it, except a confirm, which follows the platform (section 5).
+
+| # | From | Event and guard | Durable steps, in order | To |
+| --- | --- | --- | --- | --- |
+| 1 | IDLE, or an end state | OfferUpdate passes the checks of manifest.md section 3 | store the manifest; journal OFFERED (offset 0) | OFFERED |
+| 2 | OFFERED | The first item arrives (offset 0); the precheck hook says OK | journal DOWNLOADING (offset 0); slot begin (erases) | DOWNLOADING |
+| 3 | DOWNLOADING | A write crosses a multiple of erase_size | slot sync; journal DOWNLOADING (offset = the boundary) | DOWNLOADING |
+| 4 | DOWNLOADING | The offset reaches size | slot sync; slot finish; journal VERIFYING (offset = size) | VERIFYING |
+| 5 | VERIFYING | The digest read back equals the manifest | journal READY | READY |
+| 6 | VERIFYING | The digest differs, or a read fails | journal FAILED (DIGEST_MISMATCH or SLOT_ERROR) | FAILED |
+| 7 | DOWNLOADING | A slot write, sync or finish fails | journal FAILED (SLOT_ERROR, or PLATFORM_REJECTED when finish refused the image) | FAILED |
+| 8 | OFFERED to READY | CancelUpdate | journal FAILED (CANCELLED) | FAILED |
+| 9 | READY | ApplyUpdate; the precheck says OK; the digest and the signature verify again (journal.md section 5) | journal SWITCHING; boot mark trial; reply; wait; restart | SWITCHING |
+| 10 | READY | ApplyUpdate; the new check fails | journal FAILED (DIGEST_MISMATCH or SIGNATURE_RECHECK) | FAILED |
+| 11 | READY | ApplyUpdate; boot mark trial fails | journal FAILED (BOOT_ERROR) | FAILED |
+| 12 | TRIAL | Health OK and the confirm mode is met (section 5) | boot confirm; journal CONFIRMED with the new security floor | CONFIRMED |
+| 13 | TRIAL | The health hook says FAILED, or the trial times out, or RollbackUpdate | journal ROLLED_BACK (HEALTH_FAILED, CONFIRM_TIMEOUT, HOST_ROLLBACK); boot request rollback; restart | ROLLED_BACK |
+| 14 | any end state | An end state is written | the same record is appended to the history (journal.md section 7) | |
+
+Rows 1 to 11 and 13 are the only transitions the application's calls cause. The rest happen at a restart (section 4).
+
+## 3. A power cut at any point
+
+The core numbers every durable step of the table above. For each pair of neighbouring steps, a cut between them leaves the state of the left one in the journal and the matching platform state, and the next start repairs forward or ends the attempt cleanly. The windows that matter:
+
+| Cut between | Journal says | Platform has | The next start does |
+| --- | --- | --- | --- |
+| The manifest and OFFERED | IDLE or an end state | Nothing | Nothing. The updater repeats the offer: a fresh one. |
+| OFFERED and the reply | OFFERED | Nothing | The repeated offer gets ALREADY_ACCEPTED with offset 0. |
+| DOWNLOADING (0) and the slot erase | DOWNLOADING at 0 | A slot that may be half erased | Slot begin erases again from 0. |
+| A slot write and the next checkpoint | DOWNLOADING at an older boundary | More bytes than the journal counts | Slot begin resumes at the boundary (erases from there); the updater sends from the boundary. |
+| The last slot sync and VERIFYING | DOWNLOADING at an older boundary | All bytes | The same: at most erase_size bytes are sent again. |
+| VERIFYING and READY | VERIFYING | All bytes | The digest is read again; the result is the same. |
+| READY, and the end of the new check at apply | READY | Nothing pending | Nothing. The updater repeats the apply. |
+| The SWITCHING record and boot mark trial | SWITCHING | Nothing pending, old image | Row 3 of section 4: ROLLED_BACK (NOT_SWITCHED). The slot may be offered again as a new attempt. |
+| Boot mark trial and the restart | SWITCHING | The slot is pending | The restart goes on (row 2 of section 4). |
+| The first boot of the new image and the TRIAL record | SWITCHING | The new image, unconfirmed | The new image writes TRIAL (row 4). |
+| Any reset during the trial | TRIAL | The platform reverted | The old image writes ROLLED_BACK (TRIAL_RESET) (row 6). |
+| Boot confirm and the CONFIRMED record | TRIAL | The image is confirmed | The next start writes CONFIRMED (row 7). |
+| A journal append and its end | The older record, or the new one | | A record that is cut has a bad CRC and is skipped; the older record is current (journal.md section 2). |
+
+The invariants that the tests check after every cut (tests.md section 2): the state is one of section 1; the running image is never one whose digest was not verified; the old slot is never written during an attempt; bytes below the durable offset equal the image; the platform's confirmed flag and the journal agree after the restore.
+
+## 4. What a start does (restore)
+
+At start the core reads the latest valid journal record and asks boot for its info (platform.md section 3), then follows the first row that matches. Trial states of the platform are NONE, PENDING (marked, not yet booted), RUNNING_UNCONFIRMED (the target runs on trial), REVERTED (the target failed its trial; the old image runs).
+
+| # | Journal | Platform | Action |
+| --- | --- | --- | --- |
+| 1 | none, or an end state | any | IDLE. A platform that says RUNNING_UNCONFIRMED with no matching attempt is an unknown image: the core confirms nothing and the application decides (counted). |
+| 2 | SWITCHING | PENDING | Restart again; stay SWITCHING. |
+| 3 | SWITCHING | NONE, running slot is the old one | Journal ROLLED_BACK (NOT_SWITCHED). |
+| 4 | SWITCHING | RUNNING_UNCONFIRMED, running slot is the target, version equals to_version | Journal TRIAL; start the trial timer; keep awake on. |
+| 5 | SWITCHING | RUNNING_UNCONFIRMED, version differs | Journal ROLLED_BACK (VERSION_MISMATCH); request rollback; restart. |
+| 6 | TRIAL | REVERTED, or NONE with the old slot running | Journal ROLLED_BACK (TRIAL_RESET); the reset reason of boot info goes into the record. |
+| 7 | TRIAL | Confirmed, target running | Journal CONFIRMED (the confirm was made, the record was not). |
+| 8 | TRIAL | RUNNING_UNCONFIRMED | The core restarted without a reset: stay TRIAL, timer restarts. |
+| 9 | OFFERED | any | Stay. The manifest must read back with the same attempt_id, or journal FAILED (STORE_ERROR). |
+| 10 | DOWNLOADING | any | Stay, live offset = the durable offset. |
+| 11 | VERIFYING | any | Read the digest again. |
+| 12 | READY | any | Stay. The slot is checked again at apply, not here. |
+
+## 5. Confirm: who, when, and the timeout
+
+A trial boot is the first and only boot of the new image: any reset before the confirm sends the platform back to the old image (MCUboot: "Absent a confirm command, revert back on next boot", mcuboot.h; ESP-IDF: a reset in the pending state is aborted, esp_flash_partitions.h). So during the trial the device holds the application's keep-awake hook on: a deep sleep is a reset.
+
+| Setting (application) | Meaning | Recommended default |
+| --- | --- | --- |
+| confirm_mode | HOST: health OK and ConfirmUpdate. SELF: health OK for healthy_ms. HOST_OR_SELF: health OK and either. | HOST_OR_SELF |
+| healthy_ms | Time the health hook must stay OK for SELF. | 600000 (the firmware design's 10 minutes, marked an assumption there) |
+| trial_timeout_ms | From the start of the trial; at the end without a confirm the core rolls back. | 1800000 |
+| health hook | Returns OK, NOT_YET or FAILED. The application puts here what "works" means for the product, including "the link opened again" (the firmware design's rule). | |
+
+Who calls what: the updater calls ConfirmUpdate when it sees state TRIAL and the version it offered; the core calls boot confirm itself, never the application. The host's confirm is only a condition; a FAILED health hook always wins. After a confirm the old slot is left as it is (no call reads it in v1; ESP-IDF's erase of it is not used). A failed request rollback does not stop the restart: the platform's own rule on the next boot decides.
