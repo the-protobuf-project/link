@@ -126,6 +126,12 @@ bazelisk test //link/examples/starter:computer_test --test_output=all  # the dev
 The test shows the session open with 3 names, three readings, `ConfigureReporting` changing the interval, `ReplayReadings` returning the ring in order to a slow consumer, a count of 61 refused, a cancelled replay
 and a replay past its deadline each reaching the device's `ended` step, and a replay that works after each.
 
+**The device in C++.** The same service has a second device in the same folder, [`link/examples/starter/cpp`](https://github.com/the-protobuf-project/runtime-cpp/tree/main/link/examples/starter/cpp), written with the
+C++ API: it compiles copies of the golden files of the case `starter_device` (`thermo.service.hpp`, `thermo.link.hpp` and `link.table.hpp`, generated with `target=cpp`, `api=service` and the role; its `device_golden_test` fails
+when a copy differs from the golden file here), a codec as `CodecFor<T>` specialisations, and a device that serves through `Thermometer::Use(...)` and its typed ports. It has the same behaviour and speaks
+to the same hosts: `bazelisk run //link/examples/starter/cpp:starter_device_cpp -- 4000 4001`, `bazelisk test //link/examples/starter/cpp/...` (the host in C and the host in Kotlin against it), and the rows
+`starter-bluetooth-cpp` and `starter-udp-cpp` of the board's build script for the ESP32-S3. The section "C or C++" of the README of the device says how to choose.
+
 **The host in Kotlin.** The host of the starter in Kotlin is a program of the repository runtime-kotlin (`link/examples/starter`, deploy jar `host_deploy.jar`), built from the Kotlin files of the case `starter`.
 `cross_test` starts the device and that jar on two UDP ports on 127.0.0.1 and expects the lines `host: session open: names agreed 3, schemas equal true`, `host: PublishReading: ...`, `host: ConfigureReporting: ...`
 and `host: ReplayReadings: ... items in order`, and exit code 0:
