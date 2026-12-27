@@ -1215,11 +1215,11 @@ A peer that cannot inject packets cannot cause a handler to run twice (section 7
 | Flag bit 3 on DATA and ACK, with the header as associated data | leaves channel, kind and seq in clear and departs from Noise's rule for transport messages |
 | An implicit counter on bindings that are RELIABLE | saves 4 bytes of 244 and costs a second wire format, a second set of vectors and a session that dies when two counters drift |
 
-### 10.9 Cost (informative; estimates, not measured)
+### 10.9 Cost (informative; the size of the code is measured, the other figures are estimates)
 
 - On the wire: 21 bytes a packet; the handshake is 2 messages of 53 bytes plus their ACKs.
 - Work: two X25519 operations per side per session.
-- Code: Link's own code about 2 to 3 KB on Cortex-M4 at -Os, plus the library's X25519, ChaCha20-Poly1305, SHA-256 and HMAC (roughly 8 to 14 KB of Mbed TLS when not linked already; the ChaCha20-Poly1305 option of ESP-IDF's Mbed TLS is off by default).
+- Code: Link's own code, measured 2026-12-28 in the C core: 4,210 bytes of text on Cortex-M4 at -Os with streaming and counters on (3,604 in the library files and 606 in the hooks of the core), plus the library's X25519, ChaCha20-Poly1305, SHA-256 and HMAC (roughly 8 to 14 KB of Mbed TLS when not linked already; the ChaCha20-Poly1305 option of ESP-IDF's Mbed TLS is off by default).
 - State: about 230 bytes more per link (two keys, counters, the replay window, and for the handshake the hash, the chaining key and the ephemeral key). The library's stack use during X25519 is outside the stack figure of the core (section 13). A SEALED packet is decrypted before its inner packet is read, and a receiver whose input is read-only (the C entry point `tpp_link_receive` takes a const input) must decrypt into a buffer of its own: the inner packet is at most own max_packet - 21 bytes (223 for 244, at most 65514, sections 3.7 and 4.2). That buffer is memory that the caller gives, like every other (section 13), and the 230 bytes do not include it. A runtime whose receive buffer is its own may decrypt in place and needs none.
 - A build without the feature pays nothing.
 
@@ -1366,12 +1366,12 @@ The earlier proposal of 8 KB for the whole core, and the budgets of its parts (p
 
 The figure covers the library's own frames. It does not cover the application's callbacks (calls through function pointers are not relocations; the frame of the function that calls the callback is included), memcpy and memset (counted as 0 bytes), the interrupt frame, an RTOS context, or a crypto library. It is a static sum along the worst path, not a run: no program that paints the stack was run (nothing in the repository reports it), so for the library's own frames it is an upper bound, not an observation. The earlier proposal of 256 bytes was not met (532 measured) and is replaced.
 
-The two features add the following. The streaming figure is what the C core measured; the security figures are estimates that are not measured and have no budget yet:
+The two features add the following. The streaming figure is what the C core measured; the code figure of security is measured and the state and library figures are estimates; security has no budget yet:
 
 | Feature | Code | Notes |
 |---|---|---|
 | Streaming (measured) | 2,940 bytes of text on Cortex-M4 (21,495 against 18,555), 4,338 on rv32imc (28,545 against 24,207); the earlier estimate was 1.2 to 1.8 KB. A build without streaming still holds the public streaming functions, which answer UNSUPPORTED | no new buffer; state below |
-| Security, Link's own code | about 2 to 3 KB; 0 without it. Security has its own budget when it is measured | state: about 230 bytes more per link |
+| Security, Link's own code | measured 2026-12-28 in the C core: 4,210 bytes of text on Cortex-M4 at -Os with streaming and counters on (25,705 with the option against 21,495 without it; 3,604 in the library files and 606 in the hooks of the core); 0 without it. Security has its own budget when the project sets one | state: about 230 bytes more per link |
 | Security, the library (X25519, ChaCha20-Poly1305, SHA-256, HMAC) | roughly 8 to 14 KB of Mbed TLS when not linked already | the library's stack use during X25519 is outside the stack figure of the core |
 
 **State budget (informative), computed from the layout of the C core's state for a 32-bit target (armv7m, clang record layout; not a built binary); the C core holds itself to it with a compile-time check of the state size for a 32-bit target.** The layout holds the fields of this design (a core may lay them out differently but MUST stay inside the budget). Timers are stored as u32 milliseconds (wrapping; every timer of this specification is below 2^31 ms), although the API passes u64 now_ms. A stored time (for example the time the last HELLO was taken) that is 2^31 ms or more in the past must be treated as long past, not as in the future. When 2^31 ms or more pass between two entry points, every running timer counts as due. Sizes are for a 32-bit target with 4-byte pointers; a part is padded at its end to a multiple of 4. The session is 76 bytes because it keeps the last now (u64), since the next-deadline query takes no time argument, and it also holds the can-send flag, the time the last frame was taken and 16-bit codec ids; the reassembly slot is 16 bytes because it keeps the message id.
