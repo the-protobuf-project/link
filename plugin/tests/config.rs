@@ -40,7 +40,8 @@ fn parameters() {
     assert!(opts::parse("config=x").unwrap_err().contains("target is required"));
     let p = opts::parse("target=c+cpp;contract,facts=f.json,lock_mode=check").unwrap();
     assert_eq!((p.targets, p.facts.as_deref()), (vec!["c".into(), "cpp".into(), "contract".into()], Some("f.json")));
-    assert!(opts::parse("target=go").unwrap_err().contains("unknown target"));
+    assert!(opts::parse("target=java").unwrap_err().contains("unknown target"));
+    assert!(opts::parse("target=go,api=flat").unwrap_err().contains("only the service API"));
 }
 
 #[test]
@@ -63,6 +64,6 @@ fn kotlin_is_a_target() {
     assert_eq!(opts::parse("target=c+kotlin+contract").unwrap().targets, ["c", "kotlin", "contract"]);
     assert_eq!(opts::parse("target=kotlin,config=x.yaml").unwrap().targets, ["kotlin"]);
     assert_eq!(opts::parse("target=c+nanopb").unwrap().targets, ["c", "nanopb"]);
-    assert_eq!(opts::parse("target=java").unwrap_err(), "unknown target \"java\" (c, cpp, contract, kotlin, nanopb)");
-    assert!(opts::parse("config=x").unwrap_err().contains("(c, cpp, contract, kotlin, nanopb)"));
+    assert_eq!(opts::parse("target=java").unwrap_err(), "unknown target \"java\" (c, cpp, contract, kotlin, go, nanopb)");
+    assert!(opts::parse("config=x").unwrap_err().contains("(c, cpp, contract, kotlin, go, nanopb)"));
 }

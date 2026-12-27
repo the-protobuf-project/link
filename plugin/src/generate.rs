@@ -1,7 +1,7 @@
 //! The whole run: request in, response out.
 
 use crate::config::{self, Config};
-use crate::emit::{Ctx, c_header, c_source, contract, cpp, cpp_service, kotlin, table_c, table_cpp, table_kotlin};
+use crate::emit::{Ctx, c_header, c_source, contract, cpp, cpp_service, go_service, kotlin, table_c, table_cpp, table_go, table_kotlin};
 use crate::facts::{self, Facts};
 use crate::model;
 use crate::opts::{self, LockMode};
@@ -68,6 +68,7 @@ fn table_unit(m: &model::Model, o: &opts::Opts) -> Vec<(String, String)> {
             }
             "cpp" => files.push((format!("{name}.table.hpp"), table_cpp::header(m, o.role))),
             "kotlin" => files.push((m.table_kotlin_path(), table_kotlin::file(m))),
+            "go" => files.push((m.table_go_path(), table_go::file(m))),
             _ => {}
         }
     }
@@ -103,6 +104,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                     files.push((crate::model::kotlin::path(s), crate::emit::kotlin_service::file(&ctx)));
                 }
                 "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),
+                "go" => files.push((crate::model::go::path(s), go_service::file(&ctx))),
                 "contract" if n == 0 => {
                     let name = if single { stem.clone() } else { "link".into() };
                     files.push((format!("{name}.link.json"), contract::contract(&ctx)));

@@ -49,6 +49,8 @@ pub struct File {
     pub package: String,
     /// Services declared here.
     pub services: Vec<Service>,
+    /// The option go_package of the file, else empty.
+    pub go_package: String,
 }
 
 /// The whole request.
@@ -89,6 +91,7 @@ fn file(b: &[u8], req: &mut Request) -> Result<(), String> {
             _ => {}
         }
     }
+    f.go_package = fields(opts).find(|(n, _)| *n == 11).map(|(_, v)| v.s()).unwrap_or_default();
     let feat = Feat::defaults(&syntax, edition).from_options(opts, 50);
     let mut si = 0u64;
     for (n, v) in fields(b) {

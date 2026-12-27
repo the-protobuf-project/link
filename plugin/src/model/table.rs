@@ -21,6 +21,10 @@ pub struct Table {
     pub kotlin_package: String,
     /// Kotlin object and file name: table.kotlin_name, default the upper camel case of NAME plus Table.
     pub kotlin_name: String,
+    /// Go directory of the table unit: the path of table.go_package, default NAME.
+    pub go_package: String,
+    /// Go package name of the table unit: the name after the semicolon of table.go_package, else the last element of its path.
+    pub go_pkg: String,
     /// The proto files of the services of the run, sorted and each once: the Source of the generated header.
     pub sources: Vec<String>,
     /// The number of table entries, removed ones included (n).
@@ -58,6 +62,7 @@ pub fn build(
 ) -> Table {
     let rule = &cfg.table;
     let name = rule.name.clone().unwrap_or_else(|| "link".into());
+    let go_spec = rule.go_package.clone().unwrap_or(name.clone());
     let items = || svcs.iter().flat_map(|s| &s.items);
     let retired: Vec<u32> = entries.iter().filter(|e| e.removed).map(|e| e.id).collect();
     let own: u32 = svcs.iter().map(|s| members(s, opts.role).handlers_needed).sum();
@@ -69,6 +74,8 @@ pub fn build(
         cpp_namespace: rule.cpp_namespace.clone().unwrap_or(format!("{name}_table")),
         kotlin_package: rule.kotlin_package.clone().unwrap_or(name.clone()),
         kotlin_name: rule.kotlin_name.clone().unwrap_or(format!("{}Table", upper_camel(&name))),
+        go_package: crate::names_go::split(&go_spec).0.to_string(),
+        go_pkg: crate::names_go::package_name(&go_spec),
         name,
         sources,
         count: entries.len() as u32,
@@ -83,6 +90,10 @@ pub fn build(
 }
 
 impl Model {
+    /// The output path of the Go table unit: the directory of table.go_package, then NAME.table.go.
+    pub fn table_go_path(&self) -> String {
+        format!("{}/{}.table.go", self.table.go_package, self.table.name)
+    }
     /// The output path of the Kotlin table unit: the package as directories, then the name and .kt.
     pub fn table_kotlin_path(&self) -> String {
         format!("{}/{}.kt", self.table.kotlin_package.replace('.', "/"), self.table.kotlin_name)

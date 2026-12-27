@@ -1,4 +1,4 @@
-//! The emitters, one per target: c, cpp, contract and kotlin. They only spell names; the Model decided everything else.
+//! The emitters, one per target: c, cpp, contract, kotlin and go. They only spell names; the Model decided everything else.
 
 pub mod c_header;
 pub mod c_header_calls;
@@ -20,6 +20,9 @@ pub mod contract;
 pub mod cpp;
 pub mod cpp_service;
 pub mod cpp_service_class;
+pub mod go_service;
+pub mod go_service_fmt;
+pub mod go_service_port;
 pub mod kotlin;
 pub mod kotlin_service;
 pub mod kotlin_service_class;
@@ -29,6 +32,7 @@ pub mod kotlin_table;
 pub mod nanopb_options;
 pub mod table_c;
 pub mod table_cpp;
+pub mod table_go;
 pub mod table_kotlin;
 
 use crate::model::{Item, MessageRef, Service};

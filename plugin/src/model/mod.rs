@@ -5,6 +5,7 @@ mod c_names;
 mod candidates;
 mod clash;
 pub mod cpp_names;
+pub mod go;
 mod hints;
 pub mod kotlin;
 pub mod members;
@@ -161,6 +162,12 @@ pub struct Service {
     pub kotlin_package: String,
     /// Kotlin name of the object and the file (set when the target kotlin is on).
     pub kotlin_name: String,
+    /// Go directory of the generated file, the same as its import path below the module (set when the target go is on).
+    pub go_package: String,
+    /// Go package name of the generated file (set when the target go is on).
+    pub go_pkg: String,
+    /// Go name of the service object, and of the file as snake case (set when the target go is on).
+    pub go_name: String,
     /// Live methods in file order.
     pub items: Vec<Item>,
 }
@@ -180,6 +187,8 @@ pub struct Model {
     pub channels_needed: u64,
     /// The values of the whole link, written once by the table unit under api=service.
     pub table: table::Table,
+    /// The Go type of each payload message, by proto full name (set when the target go is on).
+    pub go_types: std::collections::BTreeMap<String, go::GoType>,
     /// The configured largest payload.
     pub max_message: u64,
     /// Warnings for stderr; never in an output file.
