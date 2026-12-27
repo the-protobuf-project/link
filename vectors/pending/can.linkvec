@@ -1218,6 +1218,57 @@ case rx_two_units_in_turn
   can_rx max_packet=240 bs=0 stmin=0 room=1 frames=100E010203040506,210708090A0B0C0D,220E,1008010203040506,210708 -> fc:300000 unit:0102030405060708090A0B0C0D0E fc:300000 unit:0102030405060708 ctr=-
 end
 
+case rx_bs2_unit_ends_at_block_end
+  ref 4.8 Receiver: no FC after the BS-th CF when that CF completes the unit
+  # unit of 20 bytes: FF 6 + CF1 7 + CF2 7 = 20; BS 2, STmin 5: FC 30 02 05 after the FF
+  # CF2 is the 2nd CF of its block, the BS-th, and the length 20 is reached with it: the unit is handed over and no
+  # 2nd FC is sent
+  can_rx max_packet=240 bs=2 stmin=5 room=1 frames=1014010203040506,210708090A0B0C0D,220E0F1011121314 -> fc:300205 unit:0102030405060708090A0B0C0D0E0F1011121314 ctr=-
+end
+
+case rx_bs1_unit_ends_at_block_end
+  ref 4.8 Receiver: BS 1, a unit of FF and one CF: no FC after that CF
+  # unit of 13 bytes: FF 6 + CF1 7; BS 1: every CF ends a block; FC 30 01 00 after the FF; CF1 completes the unit: no
+  # 2nd FC
+  can_rx max_packet=240 bs=1 stmin=0 room=1 frames=100D010203040506,210708090A0B0C0D -> fc:300100 unit:0102030405060708090A0B0C0D ctr=-
+end
+
+case rx_bs1_unit_20_one_fc_per_cf
+  ref 4.8 Receiver: BS 1, an FC after each CF but the one that completes the unit
+  # unit of 20 bytes: FF 6 + CF1 7 + CF2 7; BS 1, STmin 0
+  # FC 30 01 00 after the FF; CF1: 13 of 20 bytes, the block (1 CF) is over and the unit is not: FC 30 01 00; CF2
+  # completes the unit: no FC
+  can_rx max_packet=240 bs=1 stmin=0 room=1 frames=1014010203040506,210708090A0B0C0D,220E0F1011121314 -> fc:300100 fc:300100 unit:0102030405060708090A0B0C0D0E0F1011121314 ctr=-
+end
+
+case rx_bs3_unit_ends_at_block_end
+  ref 4.8 Receiver: BS 3, the 3rd CF completes the unit
+  # unit of 27 bytes: FF 6 + CF1, CF2, CF3 of 7; BS 3: FC 30 03 00 after the FF; CF3 is the BS-th and completes the
+  # unit: no 2nd FC
+  can_rx max_packet=240 bs=3 stmin=0 room=1 frames=101B010203040506,210708090A0B0C0D,220E0F1011121314,2315161718191A1B -> fc:300300 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B ctr=-
+end
+
+case rx_bs2_last_cf_short_at_block_end
+  ref 4.8 Receiver: the BS-th CF is the last and is shorter: no FC
+  # unit of 19 bytes: FF 6 + CF1 7 + CF2 6 (22 0E..13: 1 + 6 bytes); BS 2: FC 30 02 00 after the FF
+  # CF2 is the BS-th CF and the length 19 is reached with it: no 2nd FC
+  can_rx max_packet=240 bs=2 stmin=0 room=1 frames=1013010203040506,210708090A0B0C0D,220E0F10111213 -> fc:300200 unit:0102030405060708090A0B0C0D0E0F10111213 ctr=-
+end
+
+case rx_bs2_unit_ends_in_second_block
+  ref 4.8 Receiver: BS 2, a unit of 4 CFs: an FC after CF2, none after CF4
+  # unit of 34 bytes: FF 6 + 4 CFs of 7; BS 2, STmin 1: FC 30 02 01 after the FF and after CF2 (20 of 34 bytes)
+  # CF4 is the BS-th CF of the 2nd block and completes the unit: no 3rd FC
+  can_rx max_packet=240 bs=2 stmin=1 room=1 frames=1022010203040506,210708090A0B0C0D,220E0F1011121314,2315161718191A1B,241C1D1E1F202122 -> fc:300201 fc:300201 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122 ctr=-
+end
+
+case rx_bs2_fd_unit_ends_at_block_end
+  ref 4.8 Receiver: FD, the BS-th CF completes the unit: no FC
+  # FD, TX_DL 64, unit of 188 bytes: FF 10 BC + 62 bytes, CF1 21 + 63 bytes, CF2 22 + 63 bytes (62 + 63 + 63 = 188)
+  # BS 2: FC 30 02 00 after the FF; CF2 is the BS-th and completes the unit: no 2nd FC
+  can_rx max_packet=240 bs=2 stmin=0 room=1 frames=10BC0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E,213F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D,227E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBC -> fc:300200 unit:0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBC ctr=-
+end
+
 
 # can_rx: the length limit max_packet + 4, the escape, and no room: FC OVFLW (4.8 Receiver, Unit size). An FC OVFLW is
 # written fc:320000: the BS and STmin bytes are 00 (4.8 Frames); no counter is checked
