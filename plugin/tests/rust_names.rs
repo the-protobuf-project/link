@@ -26,7 +26,7 @@ fn names_are_written_as_prost_build_writes_them() {
 
 #[test]
 fn a_module_path_has_identifiers_and_a_known_start() {
-    for ok in ["crate", "crate::pb", "my_protos", "::my_protos::gen", "super::pb", "self::a", "super::super::x", "a::r#type"] {
+    for ok in ["crate", "crate::pb", "my_protos", "::my_protos::generated", "super::pb", "self::a", "super::super::x", "a::r#type"] {
         assert!(is_module_path(ok), "{ok}");
     }
     for bad in ["", "::", "a::", "a::::b", "a-b", "1a", "a::type", "a::crate", "::crate", "a b", "crate::self"] {
@@ -54,7 +54,7 @@ fn the_keys_of_the_rust_target_are_checked() {
     assert_eq!(ok.services[0].rust_name.as_deref(), Some("Meter"));
     assert_eq!(ok.table.rust_dir.as_deref(), Some("gen"));
     assert_eq!(ok.rust_crate.as_deref(), Some("crate::pb"));
-    assert_eq!(ok.rust_paths, [("a.b".to_string(), "crate::x".to_string(), 9)]);
+    assert_eq!(ok.rust_paths, [("a.b".to_string(), "crate::x".to_string(), 10)]);
     assert!(
         err("services:\n  - match: a\n    rust_name: meter\n").contains("services[].rust_name must be an upper camel case Rust identifier")
     );
