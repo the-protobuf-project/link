@@ -2044,7 +2044,7 @@ that runs the loop, before Connect or Use, and keeps it until the conn is closed
 |---|---|
 | One shared type | wake is a member of Connection and tpp_link_conn_wake takes the conn: the same call over UDP, serial, Bluetooth and memory |
 | An interrupt and any task | the driver's wake hook is one call of the OS port, tpp_os_signal_wake, which is valid in both contexts (first table) |
-| No allocation, no lock beyond the OS port's critical section | the hook touches one signal; a signal is a FreeRTOS task notification, a Zephyr semaphore or one byte written to a pipe. check_no_alloc covers the new symbols |
+| No allocation, no lock beyond the OS port's critical section | the hook touches one signal; a signal is a FreeRTOS task notification, a Zephyr semaphore or one byte written to a pipe. check_no_alloc.sh, given the archives of the conn layer, the UDP, serial, memory and Bluetooth drivers and the OS and UART ports by hand, finds no allocator (its default scope is the core) |
 | A wake with nobody waiting is kept | the signal keeps it: the next wait returns at once. The conn did not grow |
 | One wake ends one wait | wakes coalesce in a signal: two wakes with nobody waiting end one wait, and the next one sleeps; a wake during a wait ends only that wait |
 | wait returns as if the time had run out | the wait hook returns OK, as it does when it returns early. The "woken" result is not carried: Status::ok() is value() == 0 and the callers compare with OK; a loop pumps and reads its own flags |
