@@ -1073,7 +1073,7 @@ the REQUEST of a request stream has no payload, the END comes after the last ITE
   this side or, for `call`, the peer (`tpp_link_peer_info.stream_window`) has no window: nothing is sent.
 - `Incoming<T>` is what a handler of a served method or the item handler of a call is told: `step` (`Step::Start` the REQUEST arrived, `Step::Item`, `Step::End` the caller
   closed its stream (`Ev::RequestEnd`), `Step::Failed` a reply item or a grant ended with a status other than Ok (`Ev::StreamFailed`; `status` says which), `Step::Ended` the call
-  ended without the handler (below)), `call_id`, and
+  ended without the handler (below), `Step::Ready` a refused send can be tried again (below)), `call_id`, and
   `value`, the decoded item (the request itself at `Step::Start` of a reply stream). A handler that returns Ok for an item has taken it, and the layer consumes it
   (`link.consume`) as soon as the core has counted it; `in.keep()` says "not yet", and the application consumes later with `link.consume(Side::Callee, id, n, now)`
   (`Side::Caller` for reply items). `Step::End` and `Step::Failed` are events: a reply that finds no room is answered `WouldBlock` or `Busy`, and the layer runs the step
@@ -1085,9 +1085,18 @@ the REQUEST of a request stream has no payload, the END comes after the last ITE
   `NotFound`, and a handler treats `NotFound` from any of them as the end of the call too (the second signal, for a copy that lives outside its state). Its return value is ignored. The `Link`
   does not run it when it is destroyed. The caller side needs no step: `done` runs once with the status that ended the call (`Cancelled` for its own `cancel()`, `DeadlineExceeded`,
   `Unavailable` for a session lost or closed, or the callee's own status), and the slot of the call is free when it runs.
-- `RequestStreamCall<Item>` is a `Call` with `send(const Item&)`, `send(const Item&, now)`, `end()` and `end(now)`. `StreamReply<Item>` is what the callee keeps: `send(const Item&)`,
-  `finish()` (the REPLY, status Ok, no payload), `fail(Rpc)` and `call_id()`. A send returns `WouldBlock` when there is no credit or the channel's position is held (a long
-  stream should have a channel of its own, spec.md section 7.7); `Ev::CanSend` says when to try again, and the loop below just tries on every turn.
+- `Step::Ready` tells a sender that was refused that it can try again (generator.md 12.8: the `ready` step of the C service layer). A send of a `StreamReply` that answers `WouldBlock` marks its
+  call (one mark for each call, however many sends were refused), and at the next `Ev::CanSend`, after the parked replies and the retried End and Failed steps, the handler of a reply stream or of both streams
+  is run once with `Step::Ready` (`value` is null, `status` is Ok, its result is ignored). It is never run for a call whose send was not refused, nor after `Step::Ended`, nor after the handler's own `finish()`
+  or `fail()` was accepted or kept. It is a signal to try again and not a promise: the send in it can answer `WouldBlock` again, and `Step::Ready` follows the next `Ev::CanSend`. The handler of a request
+  stream with one reply sends no items and gets none.
+- `RequestStreamCall<Item>` is a `Call` with `send(const Item&)`, `send(const Item&, now)`, `end()`, `end(now)` and `bool ready()`. `ready()` is the caller's side of `Step::Ready`: true once after a `send` or `end`
+  of this call answered `WouldBlock` and an `Ev::CanSend` has come since; reading it clears it; false for a call that is over, an empty handle, and a call none of whose sends was refused. It is a poll and not a
+  callable on purpose: a stored callable would cost every entry of the table of results awaited another function pointer and closure (40 bytes on a 64-bit machine, in every build, streaming or not);
+  the two flags are padding bytes of the entry, so no size changed. `StreamReply<Item>` is what the callee keeps: `send(const Item&)`,
+  `finish()` (the REPLY, status Ok, no payload), `fail(Rpc)` and `call_id()`. `fail(Rpc::Ok)` of a `StreamReply`, and `Reply::fail(Rpc::Ok)`, send nothing and return `InvalidArgument` (a failure with Ok would be a
+  finish; the call stays open). A send returns `WouldBlock` when there is no credit or the channel's position is held (a long
+  stream should have a channel of its own, spec.md section 7.7); `Ev::CanSend` says when to try again for the link, `Step::Ready` and `ready()` for the sender that was refused, and the loop below just tries on every turn.
 - On `LinkBase` the four sends of the C core, with the time kept like the other entry points: `Status send_item(call_id, std::span<const std::byte>, now)`,
   `Status end(call_id, now)`, `Status send_ritem(call_id, std::span<const std::byte>, now)` and `Status consume(Side, call_id, n, now)`, where `Side` is `Side::Caller` or `Side::Callee`.
 - `Link<Limits>` holds two slots (`StreamSlot`) for each entry of `max_calls`, none without a window; no heap. `Ev::RequestEnd` and `Ev::StreamFailed` are
