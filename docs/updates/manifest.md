@@ -11,7 +11,7 @@ Fixed-width integers are unsigned and little endian, as in spec.md section 1.
 | 0 | 8 | magic | ASCII `TPPUMNF1`. It is also the domain separation of the signature: a signature over another kind of message cannot be taken for one over a manifest. |
 | 8 | 1 | layout | 1. Another value is BAD_MANIFEST. |
 | 9 | 1 | digest_alg | 1 = SHA-256. |
-| 10 | 1 | sig_alg | 1 = Ed25519 (RFC 8032, the test algorithm), 2 = ECDSA P-256 with SHA-256, signature as r then s, 32 bytes each. Inside the signed bytes, so the algorithm cannot be swapped by an attacker. 0 and others: UNSUPPORTED_ALG. |
+| 10 | 1 | sig_alg | 1 = Ed25519 (RFC 8032, the test algorithm), 2 = ECDSA P-256 with SHA-256, signature as r then s, 32 bytes each, big endian. Inside the signed bytes, so the algorithm cannot be swapped by an attacker. 0 and others: UNSUPPORTED_ALG. |
 | 11 | 1 | target | The image index. 0 in v1; other values: UNSUPPORTED_TARGET (room for MCUboot's several images). |
 | 12 | 4 | image_size | Bytes of the image, 1..slot_capacity. |
 | 16 | 32 | image_digest | SHA-256 over the image_size bytes of the image, exactly as they are on the slot from offset 0. |
@@ -41,7 +41,7 @@ Every step names its reason (messages.md section 2). The first failure refuses t
 | 4 | product_id equals the device's; bit hw_rev of hw_mask is set; audience is zero or the device's. | WRONG_PRODUCT, WRONG_HARDWARE, WRONG_AUDIENCE |
 | 5 | image_size is at most slot_capacity. | TOO_LARGE |
 | 6 | The application has a key for key_id; the signature over body verifies. | UNKNOWN_KEY, BAD_SIGNATURE |
-| 7 | version is not lower than the running version (equal is allowed: a repair of the same version with another digest, as the firmware design allows); security_version is not below security_floor; the running version is not below min_current_version. | DOWNGRADE, SECURITY_VERSION_LOW, MIN_VERSION |
+| 7 | version is not lower than the running version (equal is allowed when the digest differs from that of the last confirmed attempt: a repair of the same version, as the firmware design allows; the same digest is SAME_IMAGE); security_version is not below security_floor; the running version is not below min_current_version. | DOWNGRADE, SAME_IMAGE, SECURITY_VERSION_LOW, MIN_VERSION |
 
 Checks 2 to 5 and 7 are on claims of the body; they are trusted only because step 6 covers the body. The device does not trust them alone: the image's own version is read again after the trial boot (states.md section 4, VERSION_MISMATCH), because the manifest and the image could disagree if the publisher made a mistake. A signature check is not run before step 5, so a flood of offers cannot make the device compute many signatures on malformed input.
 
