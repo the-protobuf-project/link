@@ -30,6 +30,7 @@ Status: design. Field numbers are assigned in the order of these tables when the
 | | from_version, to_version | Version | | Version running when the attempt began, and the offered one. |
 | | image_digest | bytes | exactly 32 | SHA-256 of the image, from the manifest. The updater compares it with its own. |
 | | security_version | uint32 | | From the manifest. |
+| | reset_reason | uint32 | 0..7 | For ROLLED_BACK: why the boot that found the rollback happened (platform.md, tpp_updates_reset); else 0. |
 
 An attempt_id is a nonzero 32-bit number that the updater picks at random for each decision to offer a release to a device (never derived from the device or the release, so that a retry of a failed release is a new attempt). A collision is a chance of 8 in 2^32 against the history of 8; it is detected, not trusted: an offer whose attempt_id exists with another manifest digest is refused (service.md section 5).
 

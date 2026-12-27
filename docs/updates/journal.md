@@ -34,7 +34,7 @@ Fixed 96 bytes, little endian, a multiple of 16 so that flash encryption (16-byt
 | 64 | 8 | from_version | The version that ran when the attempt began. |
 | 72 | 4 | security_version | Of the attempt. |
 | 76 | 4 | uptime_s | Seconds since boot when the record was written; for the history only, never compared. |
-| 80 | 4 | flags | 0 in v1. |
+| 80 | 4 | flags | Bits 0 to 7: for a ROLLED_BACK record, the tpp_updates_reset of the boot that wrote it (platform.md section 3), else 0. The other bits are 0 in v1. |
 | 84 | 4 | security_floor | The floor valid after this record (section 6). |
 | 88 | 4 | reserved | 0. |
 | 92 | 4 | crc32 | CRC-32/ISO-HDLC, the CRC of spec.md 4.3 (poly 0x04C11DB7, init 0xFFFFFFFF, reflected, xorout 0xFFFFFFFF, check value 0xCBF43926 for the ASCII digits 1 to 9), over bytes 0 to 91, no nonce prefix. |
