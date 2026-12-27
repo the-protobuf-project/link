@@ -1,16 +1,16 @@
 # protoc-gen-link: generator design
 
-Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests. Sections 12 to 14 are design only: not implemented yet (2026-12-27); section 12.13 says what the plugin does today for several services and what is new.
+Status: built in plugin/ (see plugin/README.md); where the first pass and this document differed, this document now states the rule the code implements. Names with the prefix tpp_link_ and the namespace tpp::link are provisional; api.md owns them. Digest bytes are exact: the numbers of 5.3 and 5.4 are the golden values of the plugin's digest unit tests. Sections 12 and 13.1 and 13.2 are built (2026-12-27): the service API in C, C++ and Kotlin, the table unit, the hub and the refusals of several services. What in them is still design only or has no test is in the list "Not done yet" at the end of this document. The adapters of 13.3 and the docs target of section 14 are design only: not implemented yet (2026-12-27).
 
 ## 1. Scope and non-goals
 protoc-gen-link reads one or more proto services and writes typed Link code: an id table, typed publish and call functions, handler types, buffer sizes, and digests of the table and of the payload schemas. It also owns link.lock, the file that fixes ids.
 
 | In scope | Not in scope |
 | --- | --- |
-| Id table with names, kinds, directions, channels | Message encoders and decoders. Buffers or nanopb make them; generated code calls them through the Codec interface |
-| Typed C and C++ wrappers over the runtime API | Any runtime logic: the runtimes never import generated code |
+| Id table with names, kinds, directions, channels, and the three streaming shapes (12.3) | Message encoders and decoders. Buffers or nanopb make them; generated code calls them through the Codec interface |
+| Typed C and C++ wrappers over the runtime API, and the service API of section 12 (the service object of each language, the table unit) | Any runtime logic: the runtimes never import generated code |
 | link.lock assignment and check | The nanopb .options file (Buffers will own it, proposal 0029) |
-| Prefix digests and schema digest | Streaming methods (an error today; section 12.3 replaces the error, not implemented yet) |
+| Prefix digests and schema digest | The payload adapters of 13.3 (nanopb, protobuf): optional folders of the runtimes, not generated code (not implemented yet (2026-12-27)) |
 | contract target: the resolved Model as JSON | Kotlin message classes and codecs: the Kotlin target takes the codecs from the caller (section 7.4) |
 
 Independence rule: every runtime stays usable by hand. A table of ids, written by hand, with one constant digest, must work. The generator removes typing and mistakes; it adds no feature the runtime needs.
@@ -23,7 +23,7 @@ Implementation: Rust, edition 2024, stable, in link/plugin, with no dependencies
 | --- | --- |
 | Services and methods (IR service.methods, in file order) | one candidate per method; full name = package.Service.Method |
 | Method input and output names | payload types; both must resolve to messages |
-| Method client_streaming and server_streaming | any true value is an error today (section 3); section 12.3 maps the two flags to the kinds client_stream, server_stream and bidi_stream (not implemented yet) |
+| Method client_streaming and server_streaming | the two flags give the kinds client_stream, server_stream and bidi_stream (section 12.3); the plugin has them as items of its model since 2026-12-27 |
 | Messages, fields, enums (IR) | the schema digest (5.4) and the size computation (section 8) |
 | Field type, type_name, cardinality, map_key, number, expanded, delimited, required | canonical descriptor (5.4). The plugin resolves the edition features itself from the descriptors (the defaults of the syntax or edition, then file, message and field features), so protoc and kiln give the same digest |
 | Resource patterns (IR Resource.patterns), reached through the aip.resource fact | the topic subject for the gateway, written to the contract target only; it is never on the wire |
@@ -63,8 +63,8 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 ### 2.3 Parameters
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet | required |
-| api | flat, service: the service API of section 12 in each target (not implemented yet (2026-12-27)); flat is the output of 7.2 to 7.4, byte for byte, the lower layer that the service API is built on | flat today; service for a target once the golden tests of its service output pass (below) |
+| target | c, cpp, contract, kotlin; several targets are joined with + (target=c+cpp+contract+kotlin). docs (section 14) is not implemented yet (2026-12-27) | required |
+| api | flat, service: the service API of section 12 in each target; flat is the output of 7.2 to 7.4, byte for byte, the lower layer that the service API is built on | service (the constant DEFAULT_API in src/opts.rs holds it, one place to change) |
 | config | path of link.yaml | none (defaults of 2.4) |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -72,7 +72,7 @@ The contract's top-level member facts is "kiln.facts.v1" when facts were given a
 | role | device, host, both | both |
 | c_include | include line for the nanopb or Buffers header of the payload types, per file, as proto=header pairs | derived: foo/bar.proto becomes foo/bar.pb.h |
 
-The default of api. The service API is the default in every language once the golden tests of that language's service output pass (section 9.4): c, cpp and kotlin switch one by one, each in a change that moves the default and its golden files together. api=flat stays available as the lower layer: it is the output of section 7, which the service API calls, and hand-written code and the independence rule of section 1 use it. Nothing is released yet, so sections 12 to 14 show one way, the service API, and this paragraph is the one place that says how the default is reached: until the golden tests of a language exist, the plugin still writes the flat API for that language by default, and a run that wants the service API says api=service (not implemented yet (2026-12-27)). An explicit api=flat or api=service applies to every target of the run.
+The default of api is service, in every language. api=flat stays available as the lower layer: it is the output of section 7, which the service API calls, and hand-written code and the independence rule of section 1 use it. Nothing is released yet, so sections 12 to 14 show one way, the service API. What each value writes: api=flat writes the files of 7.2 to 7.4 and no table unit. api=service writes, for each service, in C `NAME.service.h` and `NAME.service.c`, in C++ `NAME.service.hpp`, next to the flat `NAME.link.h`, `.link.c` and `.link.hpp`, which are written as under api=flat and declare the same names (a program includes one of the two: the service header says #error when the flat guard is defined); in Kotlin the service file has the name of the flat file (`PACKAGE/NAME.kt`) and takes its place, with the service API in it and the numbers of the whole link in the table unit; and once for the run the table unit (7). `SERVICE_SUFFIX` in src/emit/c_service.rs and src/emit/cpp_service.rs is the one place that names the infix. An explicit api=flat or api=service applies to every target of the run.
 
 Separators. protoc and kiln both give the plugin one string, the options joined with commas, so a comma cannot separate the targets of one option: the document writes target=c+cpp+contract. The plugin also reads ; as a separator, and a token without = right after a target option as one more target (target=c,cpp works, observed under protoc and under kiln 0.3.0 with -C link.target=c,cpp), but only + is promised. Several -C values reach the plugin joined with commas. Paths (config, lock, facts) are opened relative to the working directory of the process that runs the plugin: protoc's own. Under kiln 0.3.0 and v0.4.5 a relative path was not found by "kiln plugin test", so a kiln test case uses absolute paths or none.
 
@@ -97,13 +97,13 @@ Strict: an unknown key anywhere is an error naming the key and line. Rules match
 | services[].cpp_namespace | a::b | package segments plus link | |
 | services[].kotlin_package | a.b.c | the proto package plus .link (link when there is no package) | package of the Kotlin file, and its directory (7.4); a segment must not be a Kotlin keyword |
 | services[].kotlin_name | identifier | the service name as written plus Link | name of the Kotlin object and of the file NAME.kt; must not be a Kotlin keyword |
-| services[].file_stem | path without extension | with one service in the run: the proto file path without .proto; with several: the directory of its file plus the service name as written (section 7) | NAME of the files NAME.link.h, NAME.link.c and NAME.link.hpp of this service. Needed only when two services of a run would write the same file (12.13.4). Not implemented yet (2026-12-27) |
-| table.name | snake_case identifier | link | the name of the table unit of a run (12.13.2): the files NAME.table.h, NAME.table.c and NAME.table.hpp in the root of the output, the C prefix NAME_table, the C++ namespace NAME_table, the Kotlin package NAME and the object of the upper camel case of NAME plus Table. Not implemented yet (2026-12-27) |
-| table.c_prefix | identifier | NAME_table | prefix of every C symbol of the table unit; its upper case is the prefix of its macros. Not implemented yet (2026-12-27) |
-| table.cpp_namespace | a::b | NAME_table | namespace of the C++ table unit. Not implemented yet (2026-12-27) |
-| table.kotlin_package | a.b.c | NAME | package of the Kotlin table unit and its directory; a segment must not be a Kotlin keyword. Not implemented yet (2026-12-27) |
-| table.kotlin_name | identifier | the upper camel case of NAME plus Table (LinkTable) | name of the Kotlin object and of the file NAME.kt of the table unit; must not be a Kotlin keyword. Not implemented yet (2026-12-27) |
-| removed_services | list of service full names | empty | the services that were removed from the application on purpose: without them in this list, a run that would leave a service with no live entry is refused (12.13.4). Not implemented yet (2026-12-27) |
+| services[].file_stem | path without extension | with one service in the run: the proto file path without .proto; with several: the directory of its file plus the service name, as written under api=service (acme/thermo/v1/Thermometer) and in snake_case under api=flat (acme/thermo/v1/thermometer, the names the files had before the service API) (section 7) | NAME of the files NAME.link.h, NAME.link.c and NAME.link.hpp of this service, and under api=service of NAME.service.h, NAME.service.c and NAME.service.hpp. Needed only when two services of a run would write the same file (12.13.4) |
+| table.name | snake_case identifier | link | the name of the table unit of a run (12.13.2): the files NAME.table.h, NAME.table.c and NAME.table.hpp in the root of the output, the C prefix NAME_table, the C++ namespace NAME_table, the Kotlin package NAME and the object of the upper camel case of NAME plus Table. |
+| table.c_prefix | identifier | NAME_table | prefix of every C symbol of the table unit; its upper case is the prefix of its macros. |
+| table.cpp_namespace | a::b | NAME_table | namespace of the C++ table unit. |
+| table.kotlin_package | a.b.c | NAME | package of the Kotlin table unit and its directory; a segment must not be a Kotlin keyword. |
+| table.kotlin_name | identifier | the upper camel case of NAME plus Table (LinkTable) | name of the Kotlin object and of the file NAME.kt of the table unit; must not be a Kotlin keyword. |
+| removed_services | list of service full names | empty | the services that were removed from the application on purpose: without them in this list, a run that would leave a service with no live entry is refused (12.13.4). |
 | methods[].match | glob on method full name | required | |
 | methods[].kind | topic, call, skip | call | skip = no id, no code |
 | methods[].direction | as above | per kind default | |
@@ -132,7 +132,7 @@ methods:
     deadline_ms: 2000
 ```
 
-The keys table, services[].file_stem and removed_services are for a run with several services (12.13): the first names the table unit of the run, the second resolves two services that would write one file, the third names a removal. Not implemented yet (2026-12-27); the plugin refuses all three keys today as unknown keys.
+The keys table, services[].file_stem and removed_services are for a run with several services (12.13): the first names the table unit of the run, the second resolves two services that would write one file, the third names a removal. The plugin reads and checks all three (2026-12-27; the cases cpp_acme and kotlin_acme for table, two_services_two_packages for file_stem, removed_service_ok and removed_service_live for removed_services).
 
 ```yaml
 table:
@@ -166,10 +166,10 @@ Built once in model/. Targets only spell names. Every default and every check is
 | | digests | d(0..n), schema digest, as u32 and hex |
 | | warnings | never in output |
 | | channels_needed | highest channel used + 1 |
-| | table | the per-link values of the run, one for the whole run: the name of the table unit (2.4), n, d(0..n), the schema digest, channels_needed, stream_window_needed (1 when any live item streams, else 0), the largest payload of the table, the removed ids, and the sum of the handlers the services need (12.13.2). Not implemented yet (2026-12-27): today the model holds these numbers and every service file repeats them |
+| | table | the per-link values of the run, one for the whole run: the name of the table unit (2.4), n, d(0..n), the schema digest, channels_needed, stream_window_needed (1 when any live item streams, else 0), the largest payload of the table, the removed ids, and the sum of the handlers the services need (12.13.2). The plugin has them as `Model.table` (src/model/table.rs); under api=flat every service file still repeats the numbers of the whole table (7) |
 | | facts | kiln.facts.v1 when facts were given, else none |
 | Service | full_name, name (snake_case), package, file, doc | |
-| | c_prefix, cpp_namespace, file_stem | defaults of 2.4 (file_stem: not implemented yet (2026-12-27)) |
+| | c_prefix, cpp_namespace, file_stem | defaults of 2.4 |
 | Item (one per live method) | position, id | from the lock |
 | | kind | topic or call |
 | | full_name, name (snake_case), doc (aip.summary) | |
@@ -183,7 +183,7 @@ Errors decided in the Model (all stop generation, all name the proto element):
 
 | Case | Example message |
 | --- | --- |
-| Streaming method (today; section 12.3 replaces this row) | acme.thermo.v1.Thermometer.Watch: streaming methods are not supported by Link v1 (server_streaming); use a topic with a unary method or mark it kind: skip |
+| A streaming method as a topic | acme.thermo.v1.Thermometer.ReplayReadings: a streaming method cannot be a topic (a streaming method is an acknowledged call: `delivery: best_effort` gives the error of any call, section 12.3) |
 | Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty or a message with no fields, found acme.thermo.v1.Ack |
 | Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
 | Payload too large | acme.thermo.v1.Snapshot: needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put |
@@ -192,14 +192,14 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | Channel out of range | acme.thermo.v1.Thermometer.Reading: channel 16 is not in 1..15 (channel 0 is Link's control channel) |
 | Deadline out of range | acme.thermo.v1.Thermometer.SetInterval: deadline_ms 0 is not in 1..2097151 |
 | Two methods, same C name | thermo_link_set_interval: produced by acme.thermo.v1.Thermometer.SetInterval and acme.thermo.v1.Thermometer.SetInterval2 |
-| The set of services of a run (new; not implemented yet (2026-12-27)) | two services with one C prefix, macro prefix, file stem, Kotlin file or C++ name; a service whose live lock entries would all become removed; a service with live lock entries whose file is only imported; a wrong removed_services; two names of the service API of one service that are one name (12.4). The conditions and the exact texts are in 12.13.4 |
+| The set of services of a run (12.13.4) | two services with one C prefix, macro prefix, file stem, Kotlin file or C++ name; a service whose live lock entries would all become removed; a service with live lock entries whose file is only imported; a wrong removed_services; two names of the C++ service API of one service that are one name (12.4; the C names are not checked yet). The conditions and the exact texts are in 12.13.4 |
 | Unknown key in link.yaml | link.yaml line 9: unknown key "chanel" in methods[1] |
 | Rule needs a missing method | link.yaml line 12: renamed_from "acme.thermo.v1.Thermometer.Old": no live lock entry has this name |
 | Lock errors | see 4.2 |
 
 Warnings (stderr only): a rule that matched nothing; a channel above the default runtime channel count (4), with the constant channels_needed in the output so a build can check it; a kind change, or a change of the input or output type, of an existing name (4.2).
 
-How the errors are reported. One run collects all its errors and stops before it writes any file. They go into the error member of the CodeGeneratorResponse, one per line, in this order: methods in file order (streaming, topic output, delivery, channel, deadline), then sizes (max_message, unbounded fields, recursion), then C name collisions, then the lock. The errors about the set of services (12.13.4; not implemented yet (2026-12-27)) take their place there: the clashes with the C name collisions, the removals with the lock. protoc prints the text after "--link_out: "; kiln shows the plugin's text. The texts of the table are the exact texts, with two details: size errors of fields and messages begin with the proto file name and ": ", and the best-effort call error ends with " (link.yaml line N)" only when a rule matched. The max_message check reads the largest encoded size of the input message of every live item and of the output message of every call (a topic has no reply on the wire, so its reply, Empty or a message with no fields, has size 0), without a length prefix, and fails when it is above max_message; a message that is too large is reported once, with the methods that use it, in file order, after "; used by " (for example "needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put").
+How the errors are reported. One run collects all its errors and stops before it writes any file. They go into the error member of the CodeGeneratorResponse, one per line, in this order: methods in file order (streaming, topic output, delivery, channel, deadline), then sizes (max_message, unbounded fields, recursion), then C name collisions, then the lock. The errors about the set of services (12.13.4) take their place there: the clashes with the C name collisions, the removals with the lock. protoc prints the text after "--link_out: "; kiln shows the plugin's text. The texts of the table are the exact texts, with two details: size errors of fields and messages begin with the proto file name and ": ", and the best-effort call error ends with " (link.yaml line N)" only when a rule matched. The max_message check reads the largest encoded size of the input message of every live item and of the output message of every call (a topic has no reply on the wire, so its reply, Empty or a message with no fields, has size 0), without a length prefix, and fails when it is above max_message; a message that is too large is reported once, with the methods that use it, in file order, after "; used by " (for example "needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put").
 
 An input that is not a CodeGeneratorRequest (empty, bad wire data, a truncated field, a varint of more than 10 bytes, a length beyond the input, an unbalanced or too deeply nested group, invalid UTF-8 in a string, no file_to_generate, or a file_to_generate that is not among the proto_file entries) has no valid request to answer: the plugin writes "protoc-gen-link: invalid request: not a CodeGeneratorRequest: REASON" to stderr, nothing to stdout, and exits with 1.
 
@@ -241,7 +241,7 @@ hash and digest are 8 lowercase hex digits: the first 4 bytes of a SHA-256, in b
 | Rule | Behaviour |
 | --- | --- |
 | Assignment | positions start at 1 (id 32), in order of first appearance. New entries of one run are appended, sorted by full name bytewise; so one run gives the same order on every machine |
-| Several services | the entries of every service of the run are in the one list of one lock; the new entries of a run are appended sorted by full name across all services, so the result does not depend on the order of the files or of the services. The service of an entry is its name without the last dot segment. The plugin does this today (12.13.1); a run that would leave a service with no live entry is refused unless link.yaml names the removal (12.13.4, not implemented yet (2026-12-27)) |
+| Several services | the entries of every service of the run are in the one list of one lock; the new entries of a run are appended sorted by full name across all services, so the result does not depend on the order of the files or of the services. The service of an entry is its name without the last dot segment. The plugin does this today (12.13.1); a run that would leave a service with no live entry is refused unless link.yaml names the removal (12.13.4) |
 | Stability | an id never changes and is never reused; an entry is never moved or deleted |
 | Removal | a live entry whose name is no longer a live method (deleted, kind: skip, or a rule change) becomes removed: true. The line stays. The runtime answers its id with UNKNOWN_ID, so its position still counts in n |
 | Re-adding | a removed name that appears again gets a new entry and a new id; it is never revived. Two entries may share a name only if all but one are removed |
@@ -368,7 +368,7 @@ A prefix is detected only by length, not by search: two locks that share entries
 
 Output names. NAME is chosen per service. When the run has one service, NAME is the path of its proto file without .proto (acme/thermo/v1/thermo). When the run has several services, in one file or in several, each service has NAME = the directory of its file plus the service name as written (acme/thermo/v1/Thermometer), so no two of them share a file. The contract target writes one file for the whole run, with every service in it: NAME.link.json of the one service, or link.link.json in the root of the output when there are several. link.lock is a further output in update mode, in the root of the output (9.2); in check mode no lock is written.
 
-The table unit. Under api=service (2.3) a run also writes the table unit once, with one service or many: link.table.h and link.table.c for c, link.table.hpp for cpp, and the object LinkTable (in the package NAME, file NAME/LinkTable.kt) for kotlin, where NAME is table.name of link.yaml, default link (2.4). It holds the numbers of the whole link: the count, the names digest, the prefix digests, the schema digest, the channels needed, the retired ids. Section 12.13.2 has the files. Not implemented yet (2026-12-27). Under api=flat the files of 7.2 to 7.4 stay as they are, byte for byte, and each one holds these numbers itself.
+The table unit. Under api=service (2.3) a run also writes the table unit once, with one service or many: link.table.h and link.table.c for c, link.table.hpp for cpp, and the object LinkTable (in the package link, file link/LinkTable.kt) for kotlin, where link is table.name of link.yaml (key `table:`, 2.4; `table: {name: acme}` gives acme.table.h, acme.table.c, acme.table.hpp and acme/AcmeTable.kt). It holds the numbers of the whole link: the count, the names digest, the prefix digests, the schema digest, the channels needed, the retired ids. Section 12.13.2 has the files. Under api=flat the files of 7.2 to 7.4 stay as they are, byte for byte, and each one holds these numbers itself. The names of the service files under api=service are in 2.3.
 
 ### 7.1 Thermometer: the service
 The method Reading and the message Reading have the same name; inside a service protoc looks a name up in the service first and finds the method, so the input type is written with its full name. This file compiles with protoc (the buf.validate proto is on the include path):
@@ -653,7 +653,7 @@ Not emitted, and why:
 | Not emitted | Why |
 | --- | --- |
 | Message classes and codecs | out of scope for every target (section 1). The file names no payload class and imports none, so it compiles without protobuf-kotlin; the caller passes a Codec for each type, and the generated class infers the types from them. This also means the Kotlin file has no kotlin_include: nothing to import |
-| A subscribe, serve or call wrapper per method | not in this file: the extensions of dev.tpp.link already take the Topic and Method values. The service object of 12.5 is that wrapper, made of generic classes of the runtime and not copied into each file (not implemented yet) |
+| A subscribe, serve or call wrapper per method | not in this file: the extensions of dev.tpp.link already take the Topic and Method values. The service object of api=service (12.5) is that wrapper, made of the generic classes of dev.tpp.link.ports and not copied into each file |
 | Per-message size constants | the C and C++ files carry them for buffers; the Kotlin runtime allocates by itself, and the two directions are enough to size the link |
 | A call to retire the removed ids | the Kotlin Link has none; RETIRED waits for it |
 | A package or name that is a Kotlin keyword | an error naming the service (the proto package acme.object.v1 needs kotlin_package, because backticks fail ktlint package-name and detekt VariableNaming) |
@@ -728,7 +728,7 @@ CI runs check mode on every pull request. The job that generates code uses check
 | Cases | thermometer, bounds (proto3, proto2 and edition 2023 files; every row of section 8), and the editions cases of section 11 (ed2023_presence, ed2023_enums, ed2023_delimited, ed2023_delimited_file, ed2023_oneof, ed2023_equal with its twin proto3_equal, ed2023_error, ed2024_visibility, ed2024_features) |
 | Compilers | tests/compilers.rs: every case under protoc and under kiln, output byte equal; facts of the Context against facts of a file; services in edition 2023 and 2024 files. A missing compiler skips with a message, LINK_COMPARE_REQUIRE=1 fails; PROTOC and LINK_KILN name the programs |
 | Editions, lint | tests/editions.rs: the editions claim of a response; tests/lint.rs: the edition cases under kiln -D warnings (11.4) |
-| Service API (not implemented yet (2026-12-27)) | cases with api=service in their params, generated for c, cpp and kotlin, with golden files of their own; they compile and lint like the flat ones; the switch of the default in 2.3 waits for them. The tests for several services are listed in 12.13.6 |
+| Service API | cases with api=service in their params, generated for c, cpp and kotlin, with golden files of their own: starter, two_services_one_package, two_services_two_packages, cpp_acme, cpp_stream, kotlin_acme, kotlin_stream and stream_service, most of them also for role=device and role=host; the error cases clash_*, cpp_member_clash, subset_run* and imported_only, and removed_service_ok and removed_service_live, which run under api=flat (the removals are checked in both). They compile (tests/compile.rs, C11 and C++20) and lint like the flat ones; the C service API runs end to end in tests/service_e2e.rs, the C++ headers are checked against the runtime in tests/cpp_service.rs, and the Kotlin goldens are compiled by runtime-kotlin (link/tests/generated). The tests for several services are listed in 12.13.6 |
 
 No spans, no timestamps, sorted maps in every output; .gitattributes pins eol=lf for protos and goldens.
 
@@ -760,7 +760,7 @@ Targets build text with plain string writers split by section; no template engin
 ## 10. Open decisions
 | No | Decision | Proposal |
 | --- | --- | --- |
-| 10.1 | Streaming methods: allow server streaming as a topic marker? | no: the three shapes are calls with kinds of their own (12.3, not implemented yet); the plugin still refuses them today (section 3) |
+| 10.1 | Streaming methods: allow server streaming as a topic marker? | no: the three shapes are calls with kinds of their own (12.3); the plugin accepts them since 2026-12-27 (section 3) |
 | 10.2 | Schema digest in link.lock? | no: a field change would force a lock change on every proto edit; the digest is visible in the generated header diff |
 | 10.3 | Who writes nanopb options | Buffers (0029); until then hand-written, with the assertion of section 8 |
 | 10.4 | Longest common prefix search in the handshake | not in v1; costs a second SETUP round |
@@ -809,7 +809,7 @@ tests/lint.rs runs kiln -D warnings, with no rule turned off, on every case of t
 The listed cases are protos that exist to break rules, and the reason of each is one line in tests/not_linted.txt, the only place that explains them. They fall in three groups: shapes the AIP rules refuse and the generator must handle (every scalar type in bounds, Empty replies and empty messages, RPC names such as Set or Object in the kotlin_* cases); the thermometer family (thermometer, thermometer_facts, the lock_*, facts_*, removed and rename cases), which keeps a topic with a google.protobuf.Empty reply (10.7: the plugin accepts Empty, which the lock entries of existing services hold, and a message with no fields) and uint32 fields for the bounds, so it cannot pass without changing what it tests; and the two edition 2024 cases, which kiln v0.4.5 cannot lint cleanly (it does not compile the FeatureSet extension in an edition 2024 file, "mismatched types"; protoc does). No rule is turned off for a real proto: the lint-clean example is examples/starter, which replies a message with no fields (12.2), and the thermometer family stays in the list for the shapes it tests.
 
 ## 12. Service API
-Status: not implemented yet (2026-12-27). This section is a design. Nothing in it exists in plugin/ or in the runtimes; what is built is the flat output of section 7. Where this section says "the runtime" it means a small addition to runtime-cpp or runtime-kotlin that is also not implemented yet; each addition is named in 12.5 to 12.7 and 12.13 (`Step::Ended` of runtime-cpp is the one addition that exists since, 12.6). Several services on one link (a general device service, the application's own service, later an updates service) are designed in 12.13; the examples of 12.11 use two.
+Status: built (2026-12-27), with the exceptions of "Not done yet" at the end of this document. The plugin writes the service API under api=service for c, cpp and kotlin (the cases of 9.4), and the runtimes hold what the generated code relies on: runtime-cpp the hub (link/include/tpp/link_hub.h, link/hub), the ports and Binding (link/include/tpp/link/cpp/service.hpp, ports*.hpp) and `Step::Ended`; runtime-kotlin the port classes (dev.tpp.link.ports) and `Link.config`. This section was written as a design first; where the code differs from what it said, the text now says what the code does, and the places that say "the plugin" or "the runtime" name the file. Several services on one link (a general device service, the application's own service, later an updates service) are in 12.13; the examples of 12.11 use two.
 
 The flat output of section 7 is a set of constants and functions: the application passes the link, the codecs, the ids and the channel to each call. This section designs one object per service on top of it. The application writes `thermometer.publishReading(request)` (Kotlin), `thermometer.PublishReading().Send(request, now)` (C++) or `thermo_link_publish_reading(&thermometer, &request, now)` (C) and no id appears in its code.
 
@@ -871,7 +871,7 @@ methods:
     deadline_ms: 10000      # covers the whole call, the stream included (spec.md 7.7)
 ```
 
-A streaming method is a call: its default is the call default, and a stream should have a channel of its own (spec.md 7.7), which is why the last rule names channel 3. Since 2026-12-27 the plugin has streaming methods as items of its model, with the lock kind word and, in the flat output, their id and sizes only (the service API of 12.5 to 12.7 for them is not implemented yet); the golden case plugin/tests/cases/starter is generated from the starter, ReplayReadings included.
+A streaming method is a call: its default is the call default, and a stream should have a channel of its own (spec.md 7.7), which is why the last rule names channel 3. Since 2026-12-27 the plugin has streaming methods as items of its model, with the lock kind word and, in the flat output, their id and sizes only (the service API of 12.5 to 12.7 writes their members); the golden case plugin/tests/cases/starter is generated from the starter, ReplayReadings included.
 
 The lock of a first run over the starter alone. New entries are appended sorted by full name (4.2), so the ids are 32 ConfigureReporting, 33 PublishReading and 34 ReplayReadings. Each hash and digest is computed as in section 5, with the method of 5.3 (python3 and hashlib; the same commands give the numbers of 5.3 and the schema digest of 5.4), from creation texts such as `33|topic|acme.thermo.v1.Thermometer.PublishReading|acme.thermo.v1.PublishReadingRequest|acme.thermo.v1.PublishReadingResponse`. These numbers were computed by hand from 5.3, and the golden lock of plugin/tests/cases/starter has the same three entries with the same hashes and digests (2026-12-27).
 
@@ -909,7 +909,7 @@ entries:
 The numbers of this table (computed by hand from 5.3 and 5.4, and equal to those of the golden files of plugin/tests/cases/starter: the lock, the names digest, the schema digest, the channels, the sizes): n = 3, d(3) = 0xf96d1da9 (bytes a91d6df9), the schema digest 0x2dd3c53d (bytes 3dc5d32d, from the canonical text of 5.4 with the six messages of the three entries and the two that they reach, Reading and google.protobuf.Duration), channels needed 4, the largest payload 30 bytes.
 
 ### 12.3 Method shapes in the model
-Today the plugin refuses a streaming method (section 3). This section replaces that error. The model gets three more kinds; the shape is decided by the two flags of the method and by nothing else:
+The plugin accepts streaming methods since 2026-12-27 (it refused them before); this section says how it models them. The model has three more kinds; the shape is decided by the two flags of the method and by nothing else:
 
 | client_streaming | server_streaming | Kind (model, lock, contract) | REQUEST payload | Kotlin descriptor | C++ descriptor |
 | --- | --- | --- | --- | --- | --- |
@@ -972,8 +972,10 @@ Clashes of this scheme. A scheme that adds no suffix can make two names one. The
 
 Nothing meets by default in the starter: no method name is a word of the scheme, and `Call`, `Send` and the other operation words are members of a port, not of the service.
 
+What is checked today (2026-12-27): the C++ rows (src/model/cpp_names.rs: a method called Use, Fits, Codecs, status or like the service is an error, case cpp_member_clash), the row "Two spellings of one snake case" (section 3) and, between services, the clashes of 12.13.4. The C rows (a method that meets the subscriber or publisher name of another, `reply_`, `attach`, `use`, `call_ctx`, `codecs` or a steps type) are not checked yet: the plugin gives no error for a proto that meets one of them, and what the C compiler says about the generated file has no test (see "Not done yet").
+
 ### 12.5 Kotlin
-Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports in runtime-kotlin, one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own. The operation of a caller and of a publisher is `invoke`, so that the member named after the verb (`thermometer.publishReading(request)`) is the call and nothing is said twice (12.4).
+Built (2026-12-27). Runtime: package dev.tpp.link.ports in runtime-kotlin (link/src/main/kotlin/dev/tpp/link/ports), one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own. The operation of a caller and of a publisher is `invoke`, so that the member named after the verb (`thermometer.publishReading(request)`) is the call and nothing is said twice (12.4). The constructors: a publisher `TopicPublisher(link, topic, acknowledged = false)`, a subscriber `TopicSubscriber(link, topic)`; a caller `XCaller(link, method, deadline: Duration)`, a callee `XCallee(link, method)`, and the port of both sides `XPort(link, method, deadline)` for each shape X (Unary, ClientStream, ServerStream, BidiStream); `TopicPort(link, topic, acknowledged = false)`. The generated service class passes the deadline of the method (`NAME_DEADLINE_MS.milliseconds`) and, for an acknowledged topic, its flag.
 
 | Class (both sides: the same name ending in Port) | Operation |
 | --- | --- |
@@ -1037,10 +1039,12 @@ public class ThermometerService<TPublishReadingRequest : Any, TConfigureReportin
 
 With role=device the three properties have the types `TopicPublisher<TPublishReadingRequest>`, `UnaryCallee<..>` and `ServerStreamCallee<..>`; with role=host `TopicSubscriber<TPublishReadingRequest>`, `UnaryCaller<..>` and `ServerStreamCaller<..>`. `use` checks the table of the link (12.13.3) and remembers the link; it does not call `serve`. The table unit `AcmeTable` (table.name is acme in the examples of 12.11; the default is link and the object LinkTable, 12.13.2) holds `config(base)`, which also sets `streamWindow = maxOf(base.streamWindow, STREAM_WINDOW_NEEDED)` when the table needs the window; under api=flat the object of 7.4 keeps its own `config`, byte for byte. An acknowledged topic passes its flag to the publisher (`NAME_ACKNOWLEDGED` of 7.4).
 
+`use` can be called any number of times on one link, for any number of services, in any order; it throws `IllegalArgumentException` (a programming error, not a LinkException) when the link was not made with the table: the count, the names digests or the schema digest of `Link.config` differ from the table unit's (`check` reads `link.config`, which runtime-kotlin offers since 2026-12-27). A second `serve` of an id on one link throws `IllegalArgumentException` too (runtime-kotlin, Registry.kt: "channel C id I is already served"; tests/services SetupTest). The sketch above is shortened; the exact text is in the golden files (plugin/tests/cases/kotlin_acme, starter, kotlin_stream), which runtime-kotlin compiles with ktlint and detekt (link/tests/generated). The layout is that of ktlint_official: the imports are sorted with `kotlin.` last, and the table object is imported only when it is in another package; a declaration is on one line when it is at most 110 characters wide, and otherwise is broken by the rules of src/emit/kotlin_service_fmt.rs (the type parameters one to a line, the descriptors of the codecs class always one argument to a line). The proto comment of a method is in the KDoc of its constants. The constants of the service object are per service (the ids, channels, deadlines, the sizes of its messages, `STREAM_WINDOW_NEEDED`); the numbers of the whole link are in the table unit (12.13.2).
+
 Credit and consume: the runtime layer, and nothing in the generated code. A flow of the caller is cold; a send suspends while the peer has no room; an item counts as consumed when its collector has taken it, so a slow collector holds the sender back (TypedStreams.kt). The generated file never calls `consume` and never sets a window; the `config` of the table unit raises `streamWindow` to 1 only so that the link can stream.
 
 ### 12.6 C++
-Not implemented yet (2026-12-27). Runtime addition: `tpp/link/cpp/ports.hpp` in runtime-cpp, with the templates `TopicPublisher<T>`, `TopicSubscriber<T>`, `TopicPort<T>`, `UnaryCaller<Req, Rep>`, `UnaryCallee<Req, Rep>`, `ClientStreamCaller<Item, Rep>`, `ServerStreamCaller<Req, Item>`, `BidiStreamCaller<ReqItem, RepItem>` and the same four ending in Callee, and the Port forms of both sides. Each is a value of two words (the link and a descriptor of the flat layer: `kPublishReading`, `kConfigureReporting`, ...). It calls the member functions of LinkBase that exist: `publish`, `on`, `call`, `serve` and the streaming overloads of 5.1 of api.md.
+Built (2026-12-27). Runtime: `tpp/link/cpp/ports.hpp` (with ports_topic.hpp, ports_unary.hpp and ports_stream.hpp) and `tpp/link/cpp/service.hpp` in runtime-cpp. The ports are the templates `TopicPublisher<T>`, `TopicSubscriber<T>`, `TopicPort<T>`, `UnaryCaller<Req, Rep>`, `UnaryCallee<Req, Rep>`, `ClientStreamCaller<Item, Rep>`, `ServerStreamCaller<Req, Item>`, `BidiStreamCaller<ReqItem, RepItem>` and the same four ending in Callee, and the Port forms of both sides. Each is a small value: a `Binding` (the link and the result of `Use`), a descriptor of the flat layer (`kPublishReading`, `kConfigureReporting`, ...) and, for a caller, the default deadline; it owns nothing. It calls the member functions of LinkBase that exist: `publish`, `on`, `call`, `serve` and the streaming overloads of 5.1 of api.md. service.hpp holds `Binding`, `Bind` (the check that every `Use` does on its link, below), the concept `LinkHandle` (a type with `operator->` that gives a LinkBase*, such as Connection; a `Link<Limits>` is not one and goes to the other overload) and `deadline_ms`.
 
 The generated header gets, for the starter and role=both (shortened; each name has its doc comment):
 
@@ -1050,7 +1054,7 @@ namespace acme::thermo::v1::link {
 // kTableSize, kNamesDigest, kSchemaDigest, kPrefixDigests, kRetired and kChannelsNeeded are per link: they are in the table unit (12.13.2)
 inline constexpr tpp::link::ReplyStreamMethod<::acme::thermo::v1::ReplayReadingsRequest, ::acme::thermo::v1::ReplayReadingsResponse> kReplayReadings{.id = 34, .channel = 3};
 inline constexpr std::chrono::milliseconds kReplayReadingsDeadline{10000};
-inline constexpr std::uint32_t kStreamWindowNeeded = 1;      // of this service
+// kMaxMessage and kStreamWindowNeeded of the service are static members of the class below, not names of the namespace: two services of one package can be included together
 
 /// The payload codecs of Thermometer: a witness, no data (13.1).
 struct ThermometerCodecs { static constexpr tpp::link::Codec kId = tpp::link::Codec::Protobuf; };
@@ -1059,12 +1063,16 @@ struct ThermometerCodecs { static constexpr tpp::link::Codec kId = tpp::link::Co
 class Thermometer {
  public:
   using Codecs = ThermometerCodecs;
+  /// The largest payload of this service, in bytes.
+  static constexpr std::uint32_t kMaxMessage = 30;
+  /// The stream window this service needs: 1, ReplayReadings streams.
+  static constexpr std::uint32_t kStreamWindowNeeded = 1;
   /// Handler table entries this service takes on the link: the handlers it installs. The retired ids are counted once, in the table unit.
   static constexpr std::uint32_t kHandlersNeeded = 3;     // role=both: 1 subscribe + 2 serve
   /// True when limits are enough for this service: channels, max_message, stream_window (the handlers: kHandlersNeeded of the table unit).
   static constexpr bool Fits(const tpp::link::Limits& limits);
   [[nodiscard]] static Thermometer Use(tpp::link::LinkBase& link, const Codecs& codecs);                     // a Link<Limits>, or *connection
-  template <class Handle> [[nodiscard]] static Thermometer Use(const Handle& link, const Codecs& codecs);   // a Connection: takes its operator->
+  template <tpp::link::LinkHandle Handle> [[nodiscard]] static Thermometer Use(const Handle& link, const Codecs& codecs);   // a Connection: takes its operator->
   tpp::link::Status status() const;            // Ok, or why Use failed (the table of the link, the handler table); every member then answers it
   tpp::link::TopicPort<::acme::thermo::v1::PublishReadingRequest> PublishReading() const;
   tpp::link::UnaryPort<::acme::thermo::v1::ConfigureReportingRequest, ::acme::thermo::v1::ConfigureReportingResponse> ConfigureReporting() const;
@@ -1087,19 +1095,19 @@ Each is a call of LinkBase with the descriptor filled in (`Send` is `publish`, `
 
 Ended. A served stream must learn that its call ended without it. Step has one more value, `Step::Ended`, after `Failed`: the handler of a served stream (all three shapes) is run with it once, with `in.status` the Rpc that ended the call: `Cancelled` (the caller cancelled), `DeadlineExceeded` (the deadline of the call passed) or `Unavailable` (the session was lost). It is run only for a call that the handler did not end itself (an accepted `finish()`, `fail()` or reply is the end it already knows), it is the last step of the call, and the handler frees what it kept for the call: the StreamReply, the position, any item it holds with `keep()`. After it, `send`, `finish` and `fail` of the StreamReply return NotFound, and a handler treats NotFound from any of them as the end of the call too (the second signal, for a copy of the StreamReply that lives outside the handler's state). Without this step a handler that keeps a flag such as "a replay is active" never clears it for a cancelled call, and refuses every later request with Busy.
 
-Implemented in runtime-cpp (2026-12-27): `Step::Ended` is in link/include/tpp/link/cpp/types.hpp (commit a35aa63), and `LinkBase` runs the handler of a served stream with it, once the slot is freed, for Ev::CallCancelled (status Cancelled), Ev::CallExpired (DeadlineExceeded) and, for every served stream still open, the loss, the close or the take-down of the session (Unavailable). The C service layer's ended step is not implemented yet (12.7).
+Implemented in runtime-cpp (2026-12-27): `Step::Ended` is in link/include/tpp/link/cpp/types.hpp (commit a35aa63), and `LinkBase` runs the handler of a served stream with it, once the slot is freed, for Ev::CallCancelled (status Cancelled), Ev::CallExpired (DeadlineExceeded) and, for every served stream still open, the loss, the close or the take-down of the session (Unavailable). The C service layer has the matching `ended` step (12.7).
 
-Where the storage is, and who supplies it. The service object holds only a pointer to the LinkBase (taken from the Connection, when one was given): one word, no handler, no call. The Connection is in link/drivers/conn, not in tpp/link.hpp, so the generated header does not include it; a closed Connection ends the service, as a destroyed link does. Everything else is in the link, whose size the application fixed in its Limits:
-- A handler (`Subscribe`, `Serve`) is one entry of the handler table, `Limits::handlers`. The service needs `Thermometer::kHandlersNeeded` of them: one for each topic it subscribes and one for each method it serves. The retired ids are counted once for the link, not for each service: every `Use` retires every id of `kRetired` of the table unit (api.md 5.1, retire; a second retire of the same id is Ok and takes no entry), so the first `Use` takes those entries at once, and `status()` says when the table is too small. `acme_table::kHandlersNeeded` is the sum of the `kHandlersNeeded` of all services of the run plus the number of retired ids. `Subscribe` and `Serve` return the status of the claim; a `Serve` of an id that is already served is refused (12.13.3).
+Where the storage is, and who supplies it. The service object holds only a `Binding`: a pointer to the LinkBase (taken from the Connection, when one was given) and the `Status` of `Use`; no handler, no call. The Connection is in link/drivers/conn, not in tpp/link.hpp, so the generated header does not include it; a closed Connection ends the service, as a destroyed link does. Everything else is in the link, whose size the application fixed in its Limits:
+- A handler (`Subscribe`, `Serve`) is one entry of the handler table, `Limits::handlers`. The service needs `Thermometer::kHandlersNeeded` of them: one for each topic it subscribes and one for each method it serves. `Use` takes them at once, before any `Subscribe` or `Serve`: it calls `Bind(link, names, schema_digest, handled, retired)` of service.hpp, which checks the table (below) and then `LinkBase::reserve(handled, retired)`: every id of the private `kHandled` array is claimed as `Reserved` (the room is counted and every id checked before anything is written, so a refused `Use` changes nothing), and every id of `kRetired` of the table unit is retired (a second retire of the same id is Ok and takes no entry). So the first `Use` takes the entries of the retired ids, `status()` says when the table is too small (`BufferTooSmall`), and a second `Use` of the same service, or of another that claims one of its ids, is `InvalidArgument` (a reserved id answers `Unimplemented` to the peer until `Serve` or `Subscribe` takes it). `acme_table::kHandlersNeeded` is the sum of the `kHandlersNeeded` of all services of the run plus the number of retired ids. `Serve` of an id that has a handler already is refused with `InvalidArgument` and keeps the first handler (12.13.3); `Subscribe` of a topic replaces its subscriber (12.12.29).
 - A call in flight is an entry of the table of results awaited: `Limits::max_calls` and, for an acknowledged publish, `Limits::tx_slots` (the formula of link_bytes in link.hpp). A stream in flight takes one of the two slots for each max_calls entry (stream_table.hpp).
-- `Fits(limits)` is constexpr. `Thermometer::Fits` checks the needs of the service (`channels`, `max_message`, `stream_window`); `acme_table::Fits(kLimits)` of the table unit checks those of the whole link at compile time: `channels` ≥ `kChannelsNeeded`, `max_message` ≥ the largest payload of the table for the role, `handlers` ≥ `kHandlersNeeded` (the sum) and `stream_window` ≥ `kStreamWindowNeeded`. The example of 12.13.3 has the `static_assert` that keeps `Limits::handlers` in step with the services.
-- The Config of the link is the application's, as in api.md 1.2: the constants of the table unit (`acme_table::kNames`, which holds the count, the names digest and the prefix digests, and `kSchemaDigest`) go into it. The service does not build it, and `Use` refuses a link whose names digest is not the table's (12.13.3).
+- `Fits(limits)` is constexpr. `Thermometer::Fits` checks the needs of the service: the channel of every method (whatever the role), its `kMaxMessage` and its `kStreamWindowNeeded`; `acme_table::Fits(kLimits)` of the table unit checks those of the whole link at compile time: `channels` ≥ `kChannelsNeeded`, `max_message` ≥ `kMaxMessage` of the table, `handlers` ≥ `kHandlersNeeded` (the sum) and `stream_window` ≥ `kStreamWindowNeeded`. The example of 12.13.3 has the `static_assert` that keeps `Limits::handlers` in step with the services.
+- The Config of the link is the application's, as in api.md 1.2: the constants of the table unit (`acme_table::kNames`, which holds the count, the names digest and the prefix digests, and `kSchemaDigest`) go into it. The service does not build it, and `Use` refuses a link made with another table (12.13.3): `Bind` compares `LinkBase::names_count()`, `names_digest()` and `schema_digest()`, which tell the numbers the link was made with, with those of the table unit, and answers `InvalidArgument` when any differs; a closed Connection is `BadState`.
 
 
 Credit and consume: the runtime layer (api.md 5.1). A handler that returns Ok for an item has taken it, and `LinkBase::receive` consumes it as soon as the core has counted it; `in.keep()` defers it; the generated header does not call `consume`.
 
 ### 12.7 C
-Not implemented yet (2026-12-27). No heap. The service API of C is the output of the parameter `api` (2.3, which also says how it becomes the default); `api=flat` writes exactly the output of 7.2, byte for byte, and it is the lower layer: the new functions below are thin calls to `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h, which do what the flat wrappers did in one line each. C has no overloading, so the service functions take the service as their first argument: `thermo_link_publish_reading(&thermometer, &request, now)`, `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, now)`. Their names are those of the scheme of 12.4, which is not the flat scheme: the flat wrappers of the same methods are `thermo_link_publish_publish_reading` and `thermo_link_call_configure_reporting`, and they are written only under api=flat. The service output does not write them, and `thermo_link_handlers` and the application-facing `thermo_link_on_message` and `thermo_link_on_request` are replaced by the service object and `thermo_link_attach` (the dispatch functions are the `ops` of the hub, 12.13.3). What is the same as in 7.2: the macros of ids, sizes and deadlines, `thermo_link_reply_configure_reporting(cx, status, rep, now)` and `thermo_link_call_ctx` (a served call's context already names the link and the codecs), and the codecs struct with its CODEC macros (it gets one field, `codec_id`, 13.2). What is not in the service file: the numbers of the whole link (`THERMO_LINK_N`, the digests, `thermo_link_prefix_digests`, `thermo_link_fill_config`), which are in the table unit (12.13.2).
+Built (2026-12-27); the untested parts are in "Not done yet". No heap. The service API of C is the output of the parameter `api` (2.3). It is written as `NAME.service.h` and `NAME.service.c` for each service (NAME is the file stem, 2.4), next to the flat `NAME.link.h` and `NAME.link.c`, which `api=flat` writes exactly as in 7.2, byte for byte, and which stay as the lower layer: the service functions are thin calls to `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h, which do what the flat wrappers did in one line each. Both headers declare the same macros and types, so a program includes one of them: the service header says `#error` when the flat guard (`NAME_LINK_H`) is defined. C has no overloading, so the service functions take the service as their first argument: `thermo_link_publish_reading(&thermometer, &request, now)`, `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, now)`. Their names are those of the scheme of 12.4, which is not the flat scheme: the flat wrappers of the same methods are `thermo_link_publish_publish_reading` and `thermo_link_call_configure_reporting`, and they are in the flat file only. The service file does not have them, nor `thermo_link_handlers`, `thermo_link_on_message` and `thermo_link_on_request`, which the service object and `thermo_link_attach` replace (the dispatch functions are the `ops` of the hub, 12.13.3). What is the same as in 7.2: the macros of ids, sizes and deadlines (`PREFIX_ID_*`, `_MAX_SIZE`, `_DEFAULT_DEADLINE_MS`), `thermo_link_reply_configure_reporting(cx, status, rep, now)` and `thermo_link_call_ctx` (a served call's context already names the link and the codecs, and has one more private member, the service that holds the call), and the codecs struct with its CODEC macros (it gets two fields, `struct_size` and `codec_id`, 13.2). What is not in the service file: the numbers of the whole link (`THERMO_LINK_N`, the digests, `thermo_link_prefix_digests`, `thermo_link_fill_config`), which are in the table unit (12.13.2); it has `PREFIX_STREAM_WINDOW_NEEDED` of its own.
 
 The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: a node of the hub (two pointers: the next service of the hub and the function table of this service, 12.13.3), the link, the codecs, one handler pointer and one user pointer for each member that the role receives, and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side, and it is keyed by two values together: the side (caller, for a call this side issued; callee, for a call it serves) and the call id. The two call tables of the core number their calls separately, so the same call id can be open at once as an issued call and as a served call, and an item carries only its call id and no method id (`tpp_link_item`): a search by call id alone could find the slot of the other side. The generated `on_item` (an ITEM reaches a callee) looks up (callee, call id), `on_ritem` (an RITEM reaches a caller) looks up (caller, call id), the slot names the member, and the poll of the service hands the side of the slot to `tpp_link_consume`. A slot holds, for a call issued, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session. The slots of one service are its own: a service with no free slot does not take one from another service of the link (12.13.3).
 
@@ -1117,7 +1125,7 @@ The generated functions of a service, and the runtime functions of the hub (12.1
 int32_t thermo_link_attach(tpp_link_hub *hub, thermo_link *svc);   /* before the link exists: puts svc in the list of hub. INVALID_ARGUMENT for a NULL, for a service that is already
                                                                          attached, for a frozen hub (tpp_link_hub_fill ran), and for a service generated from
                                                                          another table than the first service of the hub (12.13.3: the count, the names digest or the schema digest differ) */
-int32_t thermo_link_use(thermo_link *svc, tpp_link *link, const thermo_link_codecs *codecs);   /* after connect: remembers both; INVALID_ARGUMENT for a NULL, for a service that
+int32_t thermo_link_use(thermo_link *svc, tpp_link *link, const thermo_link_codecs *codecs);   /* after connect: remembers both; INVALID_ARGUMENT for a NULL, a codecs struct that is too short, for a service that
                                                                          is not attached, or a codec_id other than TPP_LINK_CODEC_PROTOBUF; nothing is sent */
 ```
 
@@ -1140,9 +1148,16 @@ The members, with role=both. Types are those of the payload header; `done` funct
 | bidi_stream, caller | `thermo_link_exchange_samples(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_put_exchange_samples`, `thermo_link_end_exchange_samples` |
 | bidi_stream, callee | steps as client_stream (`ended` included), and `thermo_link_send_exchange_samples(cx, ...)` for each reply item, `thermo_link_finish_exchange_samples(cx, now)` and `thermo_link_fail_exchange_samples(cx, status, now)` |
 
-(Return type int32_t where none is written. UploadSamples and ExchangeSamples are not in the starter; they stand for a client_stream method and a bidi_stream method, as ReplayReadings stands for server_stream.) With a role, only the functions of its side are written. The words are those of 12.4: no word for the side that publishes or starts a call, `on_` for a subscriber, `serve_`, `reply_`, `send_`, `finish_`, `fail_`, and `put_` and `end_` for the request items of a caller (not `send_`, which a bidi method would then have twice); two names that meet are refused (12.4, 12.13.4 (5)). A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the own or the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
+(Return type int32_t where none is written. UploadSamples and ExchangeSamples are not in the starter; they stand for a client_stream method and a bidi_stream method, as ReplayReadings stands for server_stream.) With a role, only the functions of its side are written. The words are those of 12.4: no word for the side that publishes or starts a call, `on_` for a subscriber, `serve_`, `reply_`, `send_`, `finish_`, `fail_`, and `put_` and `end_` for the request items of a caller (not `send_`, which a bidi method would then have twice); two names that meet are refused (12.4, 12.13.4 (5)). A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The own window needs no check: `tpp_link_hub_fill` raises it to what the services need. The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
 
-Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer has the matching `Step::Ended` (12.6): implemented in runtime-cpp. The C service layer's ended step is not implemented yet (2026-12-27).
+What the code does where the first design said otherwise (2026-12-27; the golden files of plugin/tests/cases/stream_service and starter are the exact text):
+- `failed` returns void and is not retried; only the END of a request stream is, by the poll, after CAN_SEND, when the handler answered BUSY.
+- Required steps: `start` for a server stream, `item` and `end` for a client stream, `item` for a bidi stream. A `serve_` that leaves one NULL returns `TPP_LINK_E_INVALID_ARGUMENT`, as it does for a NULL service or handler; `failed` and `ended` are optional.
+- A call, a publish or a stream function before `PREFIX_use` returns `TPP_LINK_E_NOT_OPEN`. A second `serve_` of a member returns `TPP_LINK_E_INVALID_ARGUMENT` and keeps the first handler; a second `on_` replaces the handler (as the C++ `Subscribe`).
+- `PREFIX_attach` and `PREFIX_use` are the two setup functions of the service; the hub's `tpp_link_hub_attach` is called by the first, never by the application (12.13.3).
+- With the build option `--//link:streaming=false` the hub leaves the item callbacks and the window alone (12.13.3); the stream functions of the generated C are not tested in that build (see "Not done yet").
+
+Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer has the matching `Step::Ended` (12.6): implemented in runtime-cpp. The C service layer has the same step (plugin/tests/e2e/service runs the cancel and the loss of the session; the deadline reaching `ended` has no test yet).
 
 An item handler, and the on_item of a caller, returns `TPP_LINK_OK` for an item it has taken, or `TPP_LINK_E_BUSY` to have it sent again, as on_message does. The steps and the handlers get the item decoded into a local message of the payload type (zeroed first, as the dispatch of 7.2 does), valid until they return.
 
@@ -1160,8 +1175,13 @@ Where the three kinds of failure reach the application. A local rejection means 
 | A published payload cannot be decoded (subscriber) | the collector skips it and goes on; MALFORMED only when every collector failed | the handler does not run; ACK MALFORMED | the dispatch returns TPP_LINK_E_INVALID_ARGUMENT |
 | A stream item cannot be decoded | reply item: `DecodeFailed` from the flow and the call is cancelled; request item: the call ends INVALID_ARGUMENT | the item is answered MALFORMED; its sender's call ends INVALID_ARGUMENT, or the callee's step is Failed for a reply item (spec.md 7.7) | the same as C++ (the failed step) |
 | The handler cannot take it now | not applicable (a coroutine) | `Status::Busy`: the peer sends it again | `TPP_LINK_E_BUSY` |
-| A set-up that is refused: a second serve of an id, a link or a service of another table, a frozen hub (12.13.3) | `IllegalArgumentException` from `serve` or `use` (a programming error, not a LinkException) | `Status::InvalidArgument` from `Serve`, and in `status()` after `Use` | `TPP_LINK_E_INVALID_ARGUMENT` from `attach`, `tpp_link_hub_fill`, `tpp_link_hub_on_event` or `use`; `fill` leaves the config untouched |
+| A set-up that is refused: a second serve of an id, a link or a service of another table, a frozen hub (12.13.3) | `IllegalArgumentException` from `serve` or `use` (a programming error, not a LinkException) | `Status::InvalidArgument` from `Serve`, and in `status()` after `Use` (also `BufferTooSmall` for a handler table that is too small, `BadState` for a closed Connection) | `TPP_LINK_E_INVALID_ARGUMENT` from `attach`, `tpp_link_hub_fill`, `tpp_link_hub_on_event`, `use` or a second `serve_`; `fill` leaves the config untouched (`TPP_LINK_E_ABI_MISMATCH` for a config of another version) |
 | The session is lost | `CallFailed(UNAVAILABLE)`; the flows throw it | done with `Rpc::Unavailable`; a served stream gets `Step::Ended` with Unavailable (12.6) | done with status UNAVAILABLE (14); a served stream gets its `ended` step with 14; the slots are freed |
+
+Two rules about WouldBlock that tests found (2026-12-27). Both are the specification at work (spec.md 6.7 and 7.4), not a defect of a layer, and the programs of 12.11 follow them.
+
+1. A caller that issues more calls in one turn than it has transmit slots (`tx_slots` of the Limits, `Config` of the C core), or a second call on a channel whose position the first call holds, gets `WouldBlock` (C++), `TPP_LINK_E_WOULD_BLOCK` (C) for the rest. Nothing was sent and nothing was lost: the call is asked again at the next turn. The host programs of 12.11 issue each of their three calls on its own and ask again for one that answered `WouldBlock`, and treat any other refusal as final (the host of C++ in tests/service/host_program.hpp does so with its `Ask`). A Kotlin call suspends instead (`WouldBlock` does not exist there).
+2. Two calls in opposite directions on one channel in the same turn: each side's REQUEST holds the position of the channel (spec.md 6.7, one acknowledged message in flight on a channel) from the moment it is queued until its final ACK (spec.md 7.4: the REQUEST holds it until its final ACK, not until its REPLY). A handler that answers inside itself while its own REQUEST is still in flight is refused: `reply` returns `WouldBlock` (C: `TPP_LINK_E_WOULD_BLOCK`). A handler that then returns `Busy` (C: `TPP_LINK_E_BUSY`) makes the caller send the REQUEST again after 100 ms (spec.md 6.6); when both sides do so, each resend meets the other side's in its slot again, and the two calls repeat in step until both deadlines pass and both end with `DeadlineExceeded`. The handler must keep the reply (C++ `Reply` has a copy that can be answered later; C: the `call_ctx`) and answer at the next turn, asking again when `ok` says `WouldBlock`: that works at once and nothing is sent again. The other ways out are to give the two directions of a method two channels, or to accept that two calls issued at the very same turn may take one resend more. Two calls one turn apart do not collide. The tests that pin this are runtime-cpp link/tests/calls/twoway_test.cc (the C core alone: the reply refused while the own REQUEST is queued, Busy repeating in step until the deadlines, a kept reply that answers both with no resend, and a call one turn apart or on another channel not refused) and link/tests/cpp/twoway_test.cc (the same with the typed API, over a wire that records every unit). The example of 12.11 has no such case: the device calls nothing and the host only calls, so no handler answers while a REQUEST of its own side is in flight.
 
 ### 12.9 Credit and consume, in one place
 | Language | Who consumes | Who grants |
@@ -1171,6 +1191,8 @@ Where the three kinds of failure reach the application. A local rejection means 
 | C | the generated code: the poll of each service, run by `tpp_link_hub_poll`, calls `tpp_link_consume` for the items that handlers took | the core |
 
 In no language does generated code build a GRANT or set a limit. A stream_window of 0 on either side makes a streaming call fail before the REQUEST (12.8).
+
+A send that finds no credit, no transmit slot or the channel's position taken is `WouldBlock` in C and C++, and a suspension in Kotlin; the two rules of 12.8 say when a program meets it with calls and with replies.
 
 Why the C loop steps again after poll. `tpp_link_consume` does not send anything: it queues the GRANT, and only the next `tpp_link_conn_step` hands it to the transport. The time `next_ms` that the last step returned was computed before `tpp_link_hub_poll` ran, and it does not know about the new GRANT. A loop that does step, poll, wait then sleeps until its timer, the peer sends nothing more because it has no credit, and a reply stream stalls until its deadline. So `tpp_link_hub_poll` returns non-zero when any service consumed or retried something, and the documented loop runs the step again while it does (`do { step } while (tpp_link_hub_poll(...) != 0)`, the function `turn` of 12.11) and waits with the `next_ms` of the last step. The poll that finds nothing to do returns 0, so the loop ends after at most one extra step in the common case. C++ has no such loop: its runtime layer consumes inside `receive` (flush_consumes of base_core.hpp) and the same `pump` sends afterwards (12.6).
 
@@ -1184,7 +1206,13 @@ Why the C loop steps again after poll. `tpp_link_consume` does not send anything
 | What a service does not need to know | the clock, the transport, the nonce: the service takes them from the link it borrows |
 
 ### 12.11 Complete examples
-One application with two services on one link: Thermometer (the starter, 12.2) and Device (below). The three languages, the device side and the host side of each. The files that two sides share are shown once. Both services are generated in one run, with one link.yaml and one link.lock, so the link has one table and one table unit (12.13.2); in these examples link.yaml has `table: {name: acme}`. The shared payload files of C and C++ hold a small hand-written codec for the messages of the example, written against the codec interface of 13.1, which needs nothing from nanopb; a nanopb adapter (13.3) is optional and is not approved to be added yet. The Kotlin files use the protobuf adapter of runtime-kotlin (13.3). The addresses and the ports are those of api.md 1.1 to 1.3. The two payload files were compiled with clang (`-std=c11 -Wall -Wextra -pedantic` and `-std=c++20 -Wall -Wextra`) against the headers of runtime-cpp and round-tripped on 2026-12-27; the largest message (PublishReadingRequest) encodes to 30 bytes, as 12.2 says. None of the programs has run: they are written against the runtime APIs of 2026-12-27 and the generated names of this section, and the table unit, the hub and the requirements of 12.13 are not implemented yet (2026-12-27).
+One application with two services on one link: Thermometer (the starter, 12.2) and Device (below). The three languages, the device side and the host side of each. The files that two sides share are shown once. Both services are generated in one run, with one link.yaml and one link.lock, so the link has one table and one table unit (12.13.2); in these examples link.yaml has `table: {name: acme}`. The shared payload files of C and C++ hold a small hand-written codec for the messages of the example, written against the codec interface of 13.1, which needs nothing from nanopb; a nanopb adapter (13.3) is optional and is not approved to be added yet. The addresses and the ports are those of api.md 1.1 to 1.3.
+
+What has run (2026-12-27). The programs are compiled and run by tests, and where the text below differs from a test, the difference is a line that a test cannot have (the wire, the clock, the logging) or a correction that the test made:
+- C++: the two programs are runtime-cpp link/tests/service (device_program.hpp, host_program.hpp, payload.hpp), run over a wire in memory (memory::Connect) and a clock that the test moves, with the generated headers of the plugin's case cpp_acme (the three files of link/tests/service/acme are copies of its golden files, and plugin/tests/cpp_service.rs builds and runs the programs with the headers the plugin writes). The text below connects with udp::Connect, which no test of the example runs. The payload.hpp of the test is the one below with the doc comments that the repository's lint asks for and two changes: millis casts before it multiplies, and the codec of each message is a base class (`WireCodec<T>`) in place of the macro.
+- Kotlin: link/tests/services of runtime-kotlin runs DeviceProgram.kt and HostProgram.kt against each other over a memory pair (Memory.connect, virtual time), with the generated files of the case kotlin_acme. The messages and the protobuf wire codec of that test are Kotlin classes written by hand (that test has no protobuf library), so the shared Codecs.kt below, which uses protobuf-java classes and the adapter of 13.3, has not been compiled; the adapter does not exist yet.
+- C: plugin/tests/e2e/service (device.c, host.c, main.c) runs the same two programs over a wire in memory (tpp_link_tick and a memory wire in place of tpp_link_conn_step and UDP), with the generated files of the case two_services_one_package (there both services are in one package, so their files are in acme/thermo/v1/, and the host has other prefixes so that both link into one process); tests/service_e2e.rs builds and runs it. payload.h of that test is the one below with `static inline` functions. The lines of the text below that connect with tpp_link_udp_connect have not been compiled, and `board_halt` is the board's own function.
+The two payload files were also compiled with clang (`-std=c11 -Wall -Wextra -pedantic` and `-std=c++20 -Wall -Wextra`) against the headers of runtime-cpp and round-tripped on 2026-12-27; the largest message (PublishReadingRequest) encodes to 30 bytes, as 12.2 says.
 
 The second service, in acme/device/v1/device.proto. It passes `kiln -D warnings` with no rule turned off (checked with kiln 0.3.0, the version on this machine, on 2026-12-27). Its method is ReportUptime and not GetUptime: a method that starts with Get is the standard method of AIP-131, which needs a resource as its reply (Uptime), a name field and an HTTP GET (the lint refused GetUptime with six errors), and the plain synonym Read is refused too (`core::0131::synonyms`). A custom verb such as Report is the right shape:
 
@@ -1223,7 +1251,7 @@ message ReportUptimeResponse {
 }
 ```
 
-ReportUptime is a call, host to device, channel 2, deadline 5000 ms: the defaults of 2.4, so link.yaml needs no rule for it. The link.yaml of the run is the one of 12.2 plus `table: {name: acme}` (`c_prefix: thermo_link` for Thermometer is in it already; the default of Device is `device_link`). The lock of 12.2 gets one appended entry, because the new service is added to an existing lock (a first run over both services would sort the four names and give ids 32 to 35 in that order, ReportUptime first, 12.13.1). The hash and the digest are computed as in section 5 with the creation text `35|call|acme.device.v1.Device.ReportUptime|acme.device.v1.ReportUptimeRequest|acme.device.v1.ReportUptimeResponse`. These numbers were computed by hand from 5.3; the golden files will confirm them:
+ReportUptime is a call, host to device, channel 2, deadline 5000 ms: the defaults of 2.4, so link.yaml needs no rule for it. The link.yaml of the run is the one of 12.2 plus `table: {name: acme}` (`c_prefix: thermo_link` for Thermometer is in it already; the default of Device is `device_link`). The lock of 12.2 gets one appended entry, because the new service is added to an existing lock (a first run over both services would sort the four names and give ids 32 to 35 in that order, ReportUptime first, 12.13.1). The hash and the digest are computed as in section 5 with the creation text `35|call|acme.device.v1.Device.ReportUptime|acme.device.v1.ReportUptimeRequest|acme.device.v1.ReportUptimeResponse`. These numbers were computed by hand from 5.3, and the golden lock of plugin/tests/cases/cpp_acme has the same entry:
 
 ```yaml
   - id: 35
@@ -1235,16 +1263,16 @@ ReportUptime is a call, host to device, channel 2, deadline 5000 ms: the default
     digest: 350af7e9
 ```
 
-The numbers of the table unit (computed by hand from 5.3 and 5.4; the golden files will confirm them): n = 4, d(4) = 0xe9f70a35 (bytes 350af7e9), the schema digest 0x8addc968 (bytes 68c9dd8a, from the canonical text of 5.4 with the added messages ReportUptimeRequest and ReportUptimeResponse), channels needed 4, the largest payload 30 bytes (PublishReadingRequest and ReplayReadingsResponse). ReportUptimeRequest is at most 0 bytes and ReportUptimeResponse at most 24. This lock has no removed entry, so `kRetired` is empty and counts no handler; a lock with a removed entry lists its id there (as `kRetired{34}` of 7.3) and the table unit counts one handler more for it. The run, for the device side (the host side says `role=host`):
+The numbers of the table unit (computed by hand from 5.3 and 5.4, and equal to those of the golden files of plugin/tests/cases/cpp_acme): n = 4, d(4) = 0xe9f70a35 (bytes 350af7e9), the schema digest 0x8addc968 (bytes 68c9dd8a, from the canonical text of 5.4 with the added messages ReportUptimeRequest and ReportUptimeResponse), channels needed 4, the largest payload 30 bytes (PublishReadingRequest and ReplayReadingsResponse). ReportUptimeRequest is at most 0 bytes and ReportUptimeResponse at most 24. This lock has no removed entry, so `kRetired` is empty and counts no handler; a lock with a removed entry lists its id there (as `kRetired{34}` of 7.3) and the table unit counts one handler more for it. The run, for the device side (the host side says `role=host`):
 
 ```text
 kiln --emit=link=out -C link.target=c+cpp+kotlin -C link.api=service -C link.role=device -C link.config=link.yaml -C link.lock=link.lock proto
 ```
 
-| Target | Files of the run (the first is the table unit) |
+| Target | Files of the run (the first is the table unit; the flat files, written beside the service files, are left out) |
 | --- | --- |
-| c | acme.table.h, acme.table.c, acme/thermo/v1/Thermometer.link.h and .c, acme/device/v1/Device.link.h and .c |
-| cpp | acme.table.hpp, acme/thermo/v1/Thermometer.link.hpp, acme/device/v1/Device.link.hpp |
+| c | acme.table.h, acme.table.c, acme/thermo/v1/Thermometer.service.h and .c, acme/device/v1/Device.service.h and .c |
+| cpp | acme.table.hpp, acme/thermo/v1/Thermometer.service.hpp, acme/device/v1/Device.service.hpp |
 | kotlin | acme/AcmeTable.kt, acme/thermo/v1/link/ThermometerLink.kt, acme/device/v1/link/DeviceLink.kt |
 
 Kotlin, shared (`Codecs.kt`):
@@ -1260,9 +1288,18 @@ import acme.thermo.v1.ReplayReadingsRequest
 import acme.thermo.v1.ReplayReadingsResponse
 import acme.thermo.v1.link.ThermometerLinkCodecs
 import com.google.protobuf.Duration
-import dev.tpp.link.adapters.protobuf.protoCodec
+import com.google.protobuf.MessageLite
+import com.google.protobuf.Parser
+import dev.tpp.link.Codec
 
-val thermoCodecs = ThermometerLinkCodecs(     // the payload codecs: protobuf-java classes, through the adapter of 13.3
+// A Codec of a protobuf-java message class, written once: the adapter of 13.3 would hold it, and does not exist yet. A parse failure is an exception of the codec,
+// which Link takes as a decode failure (DecodeFailed, api.md 5.2).
+fun <T : MessageLite> protoCodec(parser: Parser<T>): Codec<T> = object : Codec<T> {
+    override fun encode(value: T): ByteArray = value.toByteArray()
+    override fun decode(bytes: ByteArray): T = parser.parseFrom(bytes)
+}
+
+val thermoCodecs = ThermometerLinkCodecs(     // the payload codecs: protobuf-java classes
     protoCodec(PublishReadingRequest.parser()),    // no codec for PublishReadingResponse: a topic has no reply on the wire
     protoCodec(ConfigureReportingRequest.parser()),
     protoCodec(ConfigureReportingResponse.parser()),
@@ -1289,14 +1326,18 @@ import acme.thermo.v1.PublishReadingRequest
 import acme.thermo.v1.Reading
 import acme.thermo.v1.ReplayReadingsResponse
 import acme.thermo.v1.link.ThermometerLink
+import dev.tpp.link.LinkState
 import dev.tpp.link.core.LinkConfig
 import dev.tpp.link.udp.Udp
 import dev.tpp.link.udp.UdpOptions
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 
 fun main(): Unit = runBlocking {
@@ -1319,6 +1360,7 @@ fun main(): Unit = runBlocking {
         ReportUptimeResponse.newBuilder().setUptime(durationOf(System.currentTimeMillis() - started)).build()
     }
     try {
+        link.state.first { it is LinkState.Open }                            // a publish before the link is open is rejected with NotOpen
         while (isActive) {
             val reading = Reading.newBuilder().setCentiCelsius(2150).setUptime(durationOf(System.currentTimeMillis() - started)).build()
             stored.addLast(reading)
@@ -1327,7 +1369,7 @@ fun main(): Unit = runBlocking {
         }
     } finally {
         events.cancel()
-        link.close()                                                          // the caller of connect closes the link, not a service
+        withContext(NonCancellable) { link.close() }                         // the caller of connect closes the link, not a service; close suspends, so it runs even when this scope is cancelled
     }
 }
 ```
@@ -1347,9 +1389,11 @@ import dev.tpp.link.LinkState
 import dev.tpp.link.core.LinkConfig
 import dev.tpp.link.udp.Udp
 import dev.tpp.link.udp.UdpOptions
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 
 fun main(): Unit = runBlocking {
@@ -1360,7 +1404,8 @@ fun main(): Unit = runBlocking {
     val events = launch { link.events.collect { println("event " + it) } }
     try {
         link.state.first { it is LinkState.Open }
-        val watcher = launch { thermometer.publishReading.subscribe().collect { println(it.reading.centiCelsius) } }   // TopicSubscriber
+        val readings = thermometer.publishReading.subscribe()                // TopicSubscriber: a Flow
+        val watcher = launch { readings.collect { println(it.reading.centiCelsius) } }
         val echoed = thermometer.configureReporting(ConfigureReportingRequest.newBuilder().setInterval(durationOf(1000)).build())   // UnaryCaller
         println("interval " + echoed.interval.toMillis() + " ms")
         println("uptime " + device.reportUptime(ReportUptimeRequest.getDefaultInstance()).uptime.toMillis() + " ms")   // UnaryCaller of the second service
@@ -1373,7 +1418,7 @@ fun main(): Unit = runBlocking {
         println("rejected: " + e)                        // a local rejection or a decode failure
     } finally {
         events.cancel()
-        link.close()
+        withContext(NonCancellable) { link.close() }
     }
 }
 ```
@@ -1403,7 +1448,7 @@ struct ReportUptimeRequest {};
 struct ReportUptimeResponse { google::protobuf::Duration uptime; };
 }  // namespace acme::device::v1
 
-inline std::uint64_t millis(const google::protobuf::Duration& d) { return d.seconds * 1000u + d.nanos / 1000000u; }
+inline std::uint64_t millis(const google::protobuf::Duration& d) { return std::uint64_t(d.seconds) * 1000u + std::uint32_t(d.nanos) / 1000000u; }
 inline google::protobuf::Duration from_ms(std::uint64_t ms) { return {.seconds = std::int64_t(ms / 1000), .nanos = std::int32_t(ms % 1000 * 1000000)}; }
 
 namespace wire {  // the protobuf wire format, the little this example needs; a nested message is at most 127 bytes
@@ -1467,23 +1512,25 @@ inline void dec(In& i, ReportUptimeRequest&) { for (unsigned t; i.next(t) != 0;)
 inline void dec(In& i, ReportUptimeResponse& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.uptime); else i.skip(t); } }
 }  // namespace wire
 
-// CodecFor<T>: encode into the caller's buffer (BufferTooSmall when it is full), decode (InvalidArgument for bad bytes).
-#define PAYLOAD_CODEC(T) \
-  template <> struct tpp::link::CodecFor<T> { \
-    static Result<std::size_t> encode(const T& v, std::span<std::byte> out) { \
-      wire::Out o{out}; wire::enc(o, v); \
-      return o.ok ? Result<std::size_t>(o.n) : Result<std::size_t>(Status::BufferTooSmall); } \
-    static Result<T> decode(std::span<const std::byte> in) { \
-      wire::In i{in}; T v{}; wire::dec(i, v); \
-      return i.ok ? Result<T>(v) : Result<T>(Status::InvalidArgument); } \
+// The codec of T from wire::enc and wire::dec: encode into the caller's buffer (BufferTooSmall when it is full), decode (InvalidArgument for bad bytes).
+template <class T>
+struct WireCodec {
+  static tpp::link::Result<std::size_t> encode(const T& v, std::span<std::byte> out) {
+    wire::Out o{out}; wire::enc(o, v);
+    return o.ok ? tpp::link::Result<std::size_t>(o.n) : tpp::link::Result<std::size_t>(tpp::link::Status::BufferTooSmall);
   }
-PAYLOAD_CODEC(acme::thermo::v1::PublishReadingRequest);
-PAYLOAD_CODEC(acme::thermo::v1::ConfigureReportingRequest);
-PAYLOAD_CODEC(acme::thermo::v1::ConfigureReportingResponse);
-PAYLOAD_CODEC(acme::thermo::v1::ReplayReadingsRequest);
-PAYLOAD_CODEC(acme::thermo::v1::ReplayReadingsResponse);
-PAYLOAD_CODEC(acme::device::v1::ReportUptimeRequest);
-PAYLOAD_CODEC(acme::device::v1::ReportUptimeResponse);
+  static tpp::link::Result<T> decode(std::span<const std::byte> in) {
+    wire::In i{in}; T v{}; wire::dec(i, v);
+    return i.ok ? tpp::link::Result<T>(v) : tpp::link::Result<T>(tpp::link::Status::InvalidArgument);
+  }
+};
+template <> struct tpp::link::CodecFor<acme::thermo::v1::PublishReadingRequest> : WireCodec<acme::thermo::v1::PublishReadingRequest> {};
+template <> struct tpp::link::CodecFor<acme::thermo::v1::ConfigureReportingRequest> : WireCodec<acme::thermo::v1::ConfigureReportingRequest> {};
+template <> struct tpp::link::CodecFor<acme::thermo::v1::ConfigureReportingResponse> : WireCodec<acme::thermo::v1::ConfigureReportingResponse> {};
+template <> struct tpp::link::CodecFor<acme::thermo::v1::ReplayReadingsRequest> : WireCodec<acme::thermo::v1::ReplayReadingsRequest> {};
+template <> struct tpp::link::CodecFor<acme::thermo::v1::ReplayReadingsResponse> : WireCodec<acme::thermo::v1::ReplayReadingsResponse> {};
+template <> struct tpp::link::CodecFor<acme::device::v1::ReportUptimeRequest> : WireCodec<acme::device::v1::ReportUptimeRequest> {};
+template <> struct tpp::link::CodecFor<acme::device::v1::ReportUptimeResponse> : WireCodec<acme::device::v1::ReportUptimeResponse> {};
 ```
 
 C++, device (generated with role=device, so `kHandlersNeeded` is 2 for Thermometer (ConfigureReporting, ReplayReadings), 1 for Device (ReportUptime), and 3 in the table unit: the three, and no retired id):
@@ -1493,8 +1540,8 @@ C++, device (generated with role=device, so `kHandlersNeeded` is 2 for Thermomet
 #include <cstdint>
 #include <cstdio>
 #include "acme.table.hpp"
-#include "acme/device/v1/Device.link.hpp"
-#include "acme/thermo/v1/Thermometer.link.hpp"
+#include "acme/device/v1/Device.service.hpp"
+#include "acme/thermo/v1/Thermometer.service.hpp"
 #include "link/drivers/udp/udp.hpp"
 #include "link/platforms/os/os.h"
 #include "payload.hpp"
@@ -1575,8 +1622,8 @@ C++, host (role=host, `kHandlersNeeded` is 1 for Thermometer (PublishReading), 0
 #include <cstdint>
 #include <cstdio>
 #include "acme.table.hpp"
-#include "acme/device/v1/Device.link.hpp"
-#include "acme/thermo/v1/Thermometer.link.hpp"
+#include "acme/device/v1/Device.service.hpp"
+#include "acme/thermo/v1/Thermometer.service.hpp"
 #include "link/drivers/udp/udp.hpp"
 #include "link/platforms/os/os.h"
 #include "payload.hpp"
@@ -1609,34 +1656,43 @@ int main() {
     thermometer.PublishReading().Subscribe([](const PublishReadingRequest& m) { std::printf("%d\n", static_cast<int>(m.reading.centi_celsius)); });
 
     tpp::link::Call configure, replay, uptime;   // a Call cancels its call when it is destroyed, without its callable: keep all three until done
-    bool asked = false, configure_done = false, replay_done = false, uptime_done = false;
+    bool started[3] = {}, configure_done = false, replay_done = false, uptime_done = false;
     while (!(configure_done && replay_done && uptime_done)) {
         const std::uint64_t now = tpp_os_now_ms();
-        if (!asked && conn->state() == State::Open) {
-            auto a = thermometer.ConfigureReporting().Call(ConfigureReportingRequest{.interval = from_ms(1000)},
-                [&configure_done](const Outcome<ConfigureReportingResponse>& o) {
-                    std::printf("reporting: %s\n", o.ok() ? "configured" : "failed");
-                    configure_done = true;
-                }, now);
-            auto b = thermometer.ReplayReadings().Call(ReplayReadingsRequest{.count = 5},
-                [](Incoming<ReplayReadingsResponse>& in) -> Status {                       // Ok: taken, and the layer consumes it
-                    std::printf("old %d\n", static_cast<int>(in.value->reading.centi_celsius));
-                    return Status::Ok;
-                },
-                [&replay_done](Rpc status) {
-                    std::printf("replay ended: %d\n", static_cast<int>(status));
-                    replay_done = true;
-                }, now);
-            auto c = device.ReportUptime().Call(ReportUptimeRequest{},          // a call of the second service
-                [&uptime_done](const Outcome<ReportUptimeResponse>& o) {
-                    std::printf("uptime: %llu ms\n", o.ok() ? static_cast<unsigned long long>(millis(o.value.uptime)) : 0ull);
-                    uptime_done = true;
-                }, now);
-            if (!a || !b || !c) return 3;                                   // a local rejection of 12.8
-            configure = std::move(a.value());
-            replay = std::move(b.value());
-            uptime = std::move(c.value());
-            asked = true;
+        if (conn->state() == State::Open) {
+            // Each call on its own: with tx_slots = 2 the third call answers WouldBlock in this turn, and is asked again at the next one (12.8).
+            // Any other refusal is final.
+            if (!started[0]) {
+                auto a = thermometer.ConfigureReporting().Call(ConfigureReportingRequest{.interval = from_ms(1000)},
+                    [&configure_done](const Outcome<ConfigureReportingResponse>& o) {
+                        std::printf("reporting: %s\n", o.ok() ? "configured" : "failed");
+                        configure_done = true;
+                    }, now);
+                if (a) configure = std::move(a.value()), started[0] = true;
+                else if (a.status() != Status::WouldBlock) return 3;
+            }
+            if (!started[1]) {
+                auto b = thermometer.ReplayReadings().Call(ReplayReadingsRequest{.count = 5},
+                    [](Incoming<ReplayReadingsResponse>& in) -> Status {                       // Ok: taken, and the layer consumes it
+                        std::printf("old %d\n", static_cast<int>(in.value->reading.centi_celsius));
+                        return Status::Ok;
+                    },
+                    [&replay_done](Rpc status) {
+                        std::printf("replay ended: %d\n", static_cast<int>(status));
+                        replay_done = true;
+                    }, now);
+                if (b) replay = std::move(b.value()), started[1] = true;
+                else if (b.status() != Status::WouldBlock) return 3;
+            }
+            if (!started[2]) {
+                auto c = device.ReportUptime().Call(ReportUptimeRequest{},                  // a call of the second service
+                    [&uptime_done](const Outcome<ReportUptimeResponse>& o) {
+                        std::printf("uptime: %llu ms\n", o.ok() ? static_cast<unsigned long long>(millis(o.value.uptime)) : 0ull);
+                        uptime_done = true;
+                    }, now);
+                if (c) uptime = std::move(c.value()), started[2] = true;
+                else if (c.status() != Status::WouldBlock) return 3;
+            }
         }
         conn.wait(conn.pump(now));
     }
@@ -1969,7 +2025,7 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.14 | C: several services on one link through a hub in caller storage (`tpp_link_hub`): an intrusive list of the attached services, one `fill` that owns every callback of the config and refuses a config that already has one, routing by id and by (side, call id) (12.13.3) | One service for each tpp_link_config, a second `attach` refused (the earlier text): the application's own service and an updates service could not share a link, and the updates capability needs that. A generated chaining function for the services of a run: it would need its own rule for ids, handlers and events, and a service added later would change generated code. Letting the second `attach` overwrite the callbacks of the first: the first service would stop working without an error |
 | 12.12.15 | `tpp_link_hub_fill` raises stream_window to what the attached services need and never lowers it | Leaving it to the application: a service that streams would fail at its first call |
 | 12.12.16 | C++: the service holds a LinkBase pointer | Holding the Connection: it is in the drivers, and the generated header would include them |
-| 12.12.17 | C and C++: a served stream gets a last step, `ended(status)` (`Step::Ended` in C++, implemented in runtime-cpp; the C step is not implemented yet), from the events CALL_CANCELLED and CALL_EXPIRED and from the loss of the session; a send or finish that returns NOT_FOUND is also the end of the call | Leaving it to NOT_FOUND from a send alone: a stream that has nothing to send at that moment never tries, its state stays set and every later request is answered BUSY |
+| 12.12.17 | C and C++: a served stream gets a last step, `ended(status)` (`Step::Ended` in C++ and the `ended` step in C, both implemented), from the events CALL_CANCELLED and CALL_EXPIRED and from the loss of the session; a send or finish that returns NOT_FOUND is also the end of the call | Leaving it to NOT_FOUND from a send alone: a stream that has nothing to send at that moment never tries, its state stays set and every later request is answered BUSY |
 | 12.12.18 | C: a slot is found by the side and the call id together | The call id alone: the two call tables number their calls separately, so one id can be open on both sides. The method id: an item does not carry it |
 | 12.12.19 | C++: the return types of the ports are written qualified (`tpp::link::Call`, `tpp::link::RequestStreamCall<...>`) | The plain `Result<Call> Call(...)`: GCC rejects it (it changes the meaning of Call). Renaming the member: the member is named after the proto method (12.12.31) |
 | 12.12.20 | C++: both `Use` overloads are `[[nodiscard]]` | Plain functions: a dropped result loses `status()`, and a handler table that was too small is never noticed |
@@ -1980,7 +2036,7 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.25 | C++: every `Use` retires every id of `kRetired` of the table unit; `kHandlersNeeded` of a service excludes them, and the table unit counts them once | Each service retires its own removed ids: the removed ids of a service that was removed on purpose would have no owner and would be answered NO_HANDLER instead of UNKNOWN_ID |
 | 12.12.26 | C: an id of a service that was not attached is answered UNKNOWN_ID, as an id outside the table was before (12.13.3) | A table with the number of its services, and `fill` refusing a hub with fewer services: a device may leave a service out on purpose (a role that does not receive it). Open: the check may still be wanted |
 | 12.12.27 | C: `tpp_link_hub_fill` may run again on a frozen hub and writes the same numbers; `attach` and `tpp_link_hub_on_event` are refused after the first `fill` | Refusing a second `fill`: an application that rebuilds its link after a hard failure would have to rebuild the hub too |
-| 12.12.28 | C: `use` cannot see which config its link was made with (the core has no getter for it), so the check that the link was made from the hub is the order of the four steps; C++ and Kotlin check the table at `Use` and `use` with a getter the runtime must add (12.13.3) | A core getter `tpp_link_get_names` for C too: a change of the C ABI for one check. Open: it may still be wanted |
+| 12.12.28 | C: `use` cannot see which config its link was made with (the core has no getter for it), so the check that the link was made from the hub is the order of the four steps; C++ and Kotlin check the table at `Use` and `use` with the getters that the runtimes have (`LinkBase::names_count`, `names_digest` and `schema_digest`; `Link.config`; 12.13.3) | A core getter `tpp_link_get_names` for C too: a change of the C ABI for one check. Open: it may still be wanted |
 | 12.12.29 | C++: only `serve` is refused when the id already has a handler; a second `on` of a topic still replaces the first | Refusing a second `on` too: Kotlin allows several subscribers of one topic, and the C++ rule for a topic is not decided |
 | 12.12.30 | Kotlin: a second `serve` of an id, and a `use` with a link of another table, throw IllegalArgumentException (a programming error) | A LinkException: it is the family of failures of a call, not of wrong set-up |
 | 12.12.31 | A member is named exactly after the proto method, in the case of the language; nothing is stripped, nothing is added (12.4) | Stripping the verb (`PublishReading` becomes `reading`): the name no longer says which method it is, two methods could meet (`GetX` and `SetX` both `x`), and the names of a lint-clean service would not be the names of the proto. A suffix such as Port or Service: text the proto does not hold |
@@ -1990,7 +2046,7 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.35 | A topic may reply google.protobuf.Empty or a message with no fields (10.7, 5.1); the lock of a new service holds the real name | Requiring Empty: a lint-clean service could not have a topic. Rewriting the old entries to the new name: a hash is fixed at creation, and a changed output type is a new id (4.2) |
 
 ### 12.13 Several services on one link
-Status: not implemented yet (2026-12-27). A firmware has a general device service, a service of its own and later an updates service, on one link, in C, C++ and Kotlin, in both roles. This section says how: one run and one table (12.13.1), the table unit (12.13.2), how each language puts several services on one link (12.13.3), what the plugin refuses (12.13.4), the events (12.13.5), the tests (12.13.6) and where the code goes (12.13.7). What the plugin does today is stated in 12.13.1; the table unit, the hub, the refusals and the runtime additions of this section do not exist yet.
+Status: built (2026-12-27); what has no test or no code is in "Not done yet" at the end. A firmware has a general device service, a service of its own and later an updates service, on one link, in C, C++ and Kotlin, in both roles. This section says how: one run and one table (12.13.1), the table unit (12.13.2), how each language puts several services on one link (12.13.3), what the plugin refuses (12.13.4), the events (12.13.5), the tests (12.13.6) and where the code goes (12.13.7).
 
 #### 12.13.1 One run, one table
 The rule. One application is ONE generator run over all its service protos: a library proto such as updates is a file to generate, not only an import. The run has ONE link.yaml and ONE link.lock, so the link has one id table, one names digest and one schema digest. Each service object covers its part of the table: the ids of its own methods. A run with one service gives the ids, the digests and the link.lock that it gave before the service API existed, byte for byte.
@@ -2009,13 +2065,13 @@ What stays per service and what is per link:
 What the plugin does today, checked on 2026-12-27 against the code (plugin/src/model/build.rs, plugin/src/lock/assign.rs, plugin/src/generate.rs):
 - One table per run. `build` in model/build.rs makes one list of live methods for all services of the run and calls `assign` of lock/assign.rs once. An entry is found by the full method name; a live method that has an entry with the same kind, input and output keeps it; an old entry whose name is no longer live becomes removed; the new entries are appended in the order of their full names, compared bytewise (`fresh.sort_by`); an old entry never moves. The digests chain over all entries of the lock (`lock::chain`), and the schema digest is made from the messages of all live entries (model/schema.rs; the text is sorted by full name). Nothing in this path looks at how many services there are, so a run with one service gives the ids, the digests and the link.lock of 4 and 5 byte for byte. The only code that tells one service from several is in generate.rs: the output names (`single`, section 7) and the name of the contract file.
 - The result does not depend on the order of the files or of the services. `candidates` takes the files to generate sorted by path (`files.sort_by` on the name), so the order on the command line or in file_to_generate does not matter, and the services of one file come in the order of the file. Because known names keep their entry and new names are sorted by name, that order changes no id. The order is visible only in the output order of the services, in the order of warnings and errors, and in one corner: when two methods name the same `renamed_from` the first in this order wins.
-- Each service file already repeats the numbers of the whole table. c_header.rs, c_source.rs, cpp.rs and kotlin_table.rs write `m.digests`, `m.schema`, `m.channels_needed`, the count of `m.entries` and the removed ids of the whole run into every service file. With two services in a run today both files hold the same numbers, so no file is "the table".
-- What is not checked: a service whose protos are not in the run. `candidates` reads only the files in file_to_generate, so a run over a subset of the protos, or a service whose file is only imported, marks every live entry of the missing service removed without a word: the generated code then answers those ids UNKNOWN_ID, and the schema digest changes (it is made from the live entries of the run) while the names digest stays. Two services with the same C prefix and different method names are not refused (the only check, in build.rs, is on the names `prefix_method`), nor are equal macro prefixes or equal file stems (generate.rs builds the stem as the directory plus the service name with no check). Only the Kotlin file is checked (model/kotlin.rs, `finish`, when the target kotlin is on). 12.13.4 adds the checks.
+- Under api=flat each service file still repeats the numbers of the whole table: c_header.rs, c_source.rs, cpp.rs and kotlin_table.rs write `m.digests`, `m.schema`, `m.channels_needed`, the count of `m.entries` and the removed ids of the whole run into every service file, so with two services both files hold the same numbers and no file is "the table". Under api=service the service files (c_service*.rs, cpp_service*.rs, kotlin_service*.rs) hold only the left-hand column, and the table unit (emit/table_*.rs) holds the right-hand one (12.13.2).
+- What is checked (since 2026-12-27; the texts are the golden error.txt files of the cases): a service whose protos are not in the run. A run over a subset of the protos is refused when it would mark every live entry of a service removed ("every live entry of this service in link.lock (32) would be marked removed ... generate all of them in one run", cases subset_run and subset_run_check), unless link.yaml names the service in `removed_services` (case removed_service_ok; a name with live methods in this run is refused, case removed_service_live); a service whose file is only imported but has live entries is refused ("a library proto is a file to generate, not only an import", case imported_only). Two services with one C prefix, one macro prefix (`Thermo_link` and `thermo_link`), one file stem or one C++ namespace and constant are refused with the key of link.yaml that resolves it (cases clash_names, clash_macro, clash_cpp). The Kotlin file is checked as before (model/kotlin.rs). The exact conditions are in 12.13.4.
 
-The rest of this section is the design for what is missing.
+The rest of this section says what each part does, and where the code differs from the first design.
 
 #### 12.13.2 The table unit
-One table unit for each run, under api=service, with one service or many, so application code has one shape. Under api=flat the files of 7.2 to 7.4 stay byte for byte and keep their own copy of the numbers. The service files of api=service hold only the right-hand column of the table above, and they include the table unit. Its name is NAME, taken from the new top-level key `table:` of link.yaml (2.4), default `link`; the keys and the defaults are in 2.4. The table unit is also the place to see what a run produced: its numbers are the ones the contract target writes at the top level.
+One table unit for each run, under api=service, with one service or many, so application code has one shape. Under api=flat the files of 7.2 to 7.4 stay byte for byte and keep their own copy of the numbers. The service files of api=service hold only the left-hand column of the table above. The C++ service header includes the table unit (`#include "link.table.hpp"`) and the Kotlin service imports its object; the C service header does not: the hub of the application compares the table of the service, which the service gives at `attach`, with the hub's own (12.13.3). Its name is NAME, taken from the new top-level key `table:` of link.yaml (2.4), default `link`; the keys and the defaults are in 2.4. The table unit is also the place to see what a run produced: its numbers are the ones the contract target writes at the top level. The files written for the starter are in the golden directory of the case "starter" (link.table.h, link.table.c, link.table.hpp, link/LinkTable.kt), and those of acme in cpp_acme and kotlin_acme.
 
 | Language | Files | Content |
 | --- | --- | --- |
@@ -2054,11 +2110,11 @@ inline constexpr std::uint32_t kNamesDigest = 0xe9f70a35u;
 inline constexpr std::uint32_t kSchemaDigest = 0x8addc968u;
 inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0xdff62635u, 0x6114f203u, 0xf96d1da9u, 0xe9f70a35u};
 inline constexpr tpp::link::Names kNames{.count = kTableSize, .digest = kNamesDigest, .prefix_digests = kPrefixDigests.data()};
-inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: none in this lock; every Use passes each to link.retire
+inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: every Use passes each to link.retire
 inline constexpr std::uint32_t kChannelsNeeded = 4;
 inline constexpr std::uint32_t kMaxMessage = 30;
 inline constexpr std::uint32_t kStreamWindowNeeded = 1;
-inline constexpr std::uint32_t kHandlersNeeded = 4;           // role=both: Thermometer 3 + Device 1 + 0 retired ids
+inline constexpr std::uint32_t kHandlersNeeded = 4;           // role=both: Device 1 + Thermometer 3
 constexpr bool Fits(const tpp::link::Limits& limits);         // channels, max_message, handlers and stream_window of the whole link
 }  // namespace acme_table
 ```
@@ -2080,59 +2136,60 @@ public object AcmeTable {
 }
 ```
 
-(The bodies are as in 7.4; each public name has its KDoc. The lock of the example has no removed entry, so RETIRED is empty; a removed entry would add a `RETIRED_ID_n` const, as in 7.4.)
+(The bodies are as in 7.4; each public name has its KDoc. The lock of the example has no removed entry, so RETIRED is empty; a removed entry puts its id into the list.) The golden file of the Kotlin table unit (plugin/tests/cases/starter/golden/link/LinkTable.kt) has the full KDoc.
 
 #### 12.13.3 Attaching and routing
-C: the hub. A new runtime header `tpp/link_hub.h` in runtime-cpp, next to link_typed.h: static inline functions over the public C API, no new source file, no heap, no capacity constant. Not implemented yet (2026-12-27); api.md gets the section when it is built.
+C: the hub. A library of runtime-cpp: the header `tpp/link_hub.h` (link/include/tpp/link_hub.h) and the source link/hub/hub.c (Bazel target //link/hub), next to link_typed.h; functions over the public C API, no heap, no capacity constant. It is built (2026-12-27); api.md 2.2 describes it for the application.
 
 ```c
-/* The numbers of one table, written by the table unit and compared by value. */
+/* The numbers of one table, written by the table unit and compared by value: 48 bytes on 64 bits, 40 on 32. struct_size is sizeof(tpp_link_table). */
 typedef struct tpp_link_table {
     uint32_t struct_size;
     uint32_t names_count, names_digest, schema_digest;
     uint32_t channels_needed, stream_window_needed;
-    const uint32_t *prefix_digests;                 /* names_count + 1 entries */
+    const uint32_t *prefix_digests;                 /* names_count + 1 entries d(0)..d(n), const (flash) */
     const uint8_t *codecs;                          /* the codec ids, most preferred first */
-    uint32_t codecs_len;
+    uint32_t codecs_len;                            /* entries at codecs, 1..8 */
+    uint32_t reserved;                              /* zero; keeps the count of uint32_t members even (no padding on 64 bits) */
 } tpp_link_table;
 
 /* What the hub calls of a service. Generated, const (flash). */
 typedef struct tpp_link_hub_ops {
-    int32_t (*on_message)(void *svc, const tpp_link_message *m);   /* TPP_LINK_E_UNKNOWN_ID: not an id of this service, or a removed one */
+    int32_t (*on_message)(void *svc, const tpp_link_message *m);   /* a publish: TPP_LINK_E_UNKNOWN_ID: not an id of this service, or a removed one */
     int32_t (*on_request)(void *svc, const tpp_link_request *r);   /* TPP_LINK_E_UNKNOWN_ID, as above */
-    int32_t (*on_item)(void *svc, const tpp_link_item *it);        /* TPP_LINK_E_NOT_FOUND: no slot of this service holds (callee, call id) */
+    int32_t (*on_item)(void *svc, const tpp_link_item *it);        /* TPP_LINK_E_NOT_FOUND: no slot of this service holds (callee, call id); when none holds it the hub answers NO_HANDLER */
     int32_t (*on_ritem)(void *svc, const tpp_link_item *it);       /* TPP_LINK_E_NOT_FOUND: no slot of this service holds (caller, call id) */
     int32_t (*owns)(void *svc, uint32_t call_id);                  /* non-zero when a slot of this service holds (callee, call_id) */
     void (*on_event)(void *svc, const tpp_link_event *e);          /* a session event, or a call event of a call it owns */
     int32_t (*poll)(void *svc, uint64_t now_ms);                   /* non-zero when it consumed or retried something (12.9) */
 } tpp_link_hub_ops;
 
-typedef struct tpp_link_hub_node { struct tpp_link_hub_node *next; const tpp_link_hub_ops *ops; } tpp_link_hub_node;   /* in each service object */
-typedef struct tpp_link_hub tpp_link_hub;           /* caller storage: private fields; all zero is the start state */
+typedef struct tpp_link_hub_node { struct tpp_link_hub_node *next; const tpp_link_hub_ops *ops; } tpp_link_hub_node;   /* the first member of each service object (svc of ops is its address); both private, zero before attach */
+typedef struct tpp_link_hub tpp_link_hub;           /* caller storage, 40 bytes on 64 bits (24 on 32): private fields; all zero is the start state */
 
 int32_t tpp_link_hub_on_event(tpp_link_hub *hub, void (*fn)(void *user, const tpp_link_event *e), void *user);   /* the application's hook (12.13.5) */
 int32_t tpp_link_hub_attach(tpp_link_hub *hub, tpp_link_hub_node *node, const tpp_link_table *table,
                             const tpp_link_hub_ops *ops, uint32_t stream_window_needed);   /* called by the generated X_link_attach */
 int32_t tpp_link_hub_fill(tpp_link_hub *hub, tpp_link_config *cfg);
-int32_t tpp_link_hub_poll(tpp_link_hub *hub, uint64_t now_ms);   /* runs the poll of every service; non-zero when any did something */
+int32_t tpp_link_hub_poll(tpp_link_hub *hub, uint64_t now_ms);   /* runs the poll of every service, in the order of attach; 1 when any did something, else 0 */
 ```
 
 What each function does, and what it refuses (INVALID_ARGUMENT in every case; "untouched" means that nothing was changed):
 
 | Function | Does | Refuses |
 | --- | --- | --- |
-| `X_link_attach` (`tpp_link_hub_attach`) | puts the service in the list of the hub (the order does not matter: an id belongs to one service); remembers the table of the first service, and the highest `stream_window_needed` | a NULL; a service already attached (to this hub or another); a frozen hub; a service generated from another table: `names_count`, `names_digest` or `schema_digest` differs from those of the first service (the digest chain covers the name and the types of every entry, so equal numbers mean one table) |
+| `X_link_attach` (`tpp_link_hub_attach`) | puts the service in the list of the hub (the order does not matter: an id belongs to one service); remembers the table of the first service, and the highest `stream_window_needed` | a NULL; a service already attached (to this hub or another); a frozen hub; a table whose `struct_size` is too short; a service generated from another table: `names_count`, `names_digest` or `schema_digest` differs from those of the first service (the digest chain covers the name and the types of every entry, so equal numbers mean one table) |
 | `tpp_link_hub_on_event` | stores the hook of the application (12.13.5) | a NULL hub or function; a frozen hub; a hook already stored |
-| `tpp_link_hub_fill` | writes `names_count`, `names_digest`, `names_prefix_digests`, `schema_digest`, `codecs` and `codecs_len` from the table, the callbacks `on_message`, `on_request`, `on_item`, `on_ritem` and `on_event` of the hub, `cfg->user = hub`, and `stream_window` raised to the highest need of the attached services (never lowered); freezes the hub; may run again and writes the same | cfg untouched, for a NULL, a hub with no service, and a config whose `on_message`, `on_request`, `on_item`, `on_ritem`, `on_event` or `user` is already set: nothing is replaced silently |
-| `X_link_use` | remembers the link and the codecs; sends nothing | a NULL; a service not attached; a `codec_id` other than PROTOBUF (13.2) |
+| `tpp_link_hub_fill` | writes `names_count`, `names_digest`, `names_prefix_digests`, `schema_digest`, `codecs` and `codecs_len` from the table, the callbacks `on_message`, `on_request`, `on_item`, `on_ritem` and `on_event` of the hub, `cfg->user = hub`, and `stream_window` raised to the highest need of the attached services (never lowered); freezes the hub; may run again and writes the same | cfg untouched, for a NULL, a hub with no service, and a config whose `on_message`, `on_request`, `on_item`, `on_ritem`, `on_event` or `user` is already set: nothing is replaced silently. `TPP_LINK_E_ABI_MISMATCH` (also untouched) for a config of another major version or whose `struct_size` does not cover the fields the hub writes. In a build without streaming (`--//link:streaming=false`) it leaves `on_item`, `on_ritem` and the window alone |
+| `X_link_use` | remembers the link and the codecs; sends nothing | a NULL; a service not attached; a codecs struct that is too short; a `codec_id` other than PROTOBUF (13.2) |
 
 Routing. The hub is the `user` of the core's callbacks and its functions walk the list:
-- `on_message` and `on_request` ask the dispatch of each service in turn; the first answer other than UNKNOWN_ID wins. A removed id is UNKNOWN_ID from every service, and then from the hub. The same holds for an id of a service that was not attached: nothing owns it. The roles of 7.2 are unchanged: a service that owns the id but does not receive it answers NO_HANDLER, or UNSUPPORTED for a kind that does not fit, and that answer wins.
-- `on_item` and `on_ritem` go by the side and the call id (12.7) to the service whose slot holds the call; a service that does not hold it answers NOT_FOUND, and the next is asked.
+- `on_message` and `on_request` ask the dispatch of each service in turn; the first answer other than UNKNOWN_ID wins. A removed id is UNKNOWN_ID from every service, and then from the hub. The same holds for an id of a service that was not attached: nothing owns it, so a peer that sends it gets UNKNOWN_ID. The roles of 7.2 are unchanged: a service that owns the id but does not receive it answers NO_HANDLER, or UNSUPPORTED for a kind that does not fit, and that answer wins.
+- `on_item` and `on_ritem` go by the side and the call id (12.7) to the service whose slot holds the call; a service that does not hold it answers NOT_FOUND, and the next is asked; when none holds it the hub answers NO_HANDLER.
 - Events: 12.13.5.
-- `poll` runs the poll of every service, always all of them, and returns non-zero when any returned non-zero.
+- `poll` runs the poll of every service, always all of them, and returns 1 when any returned non-zero, else 0.
 
-Cost. A message or a request costs at most S calls of a dispatch function, S being the number of attached services; each one is a `switch` on the id that answers UNKNOWN_ID at once for an id it does not know, so nothing is decoded and nothing is copied until the owner is reached, once. An item costs S searches of at most THERMO_LINK_SLOTS slots each. A call event costs up to S `owns` searches and one call; a session event costs S calls. No allocation, no lock, no recursion. RAM: the hub is six words (the table, the head of the list, the window, the frozen flag, the hook and its user); each service adds its node of two words. Bounds: there is no capacity constant, so the number of services is limited by memory only; the ids of one service by the table (at most 12256 in all); the slots of a service by its own THERMO_LINK_SLOTS, a per-service constant as before (a service with no free slot does not take another's: a call gets WOULD_BLOCK, a served stream's REQUEST BUSY), and the open calls of the link by the core's `max_calls`.
+Cost. A message or a request costs at most S calls of a dispatch function, S being the number of attached services; each one is a `switch` on the id that answers UNKNOWN_ID at once for an id it does not know, so nothing is decoded and nothing is copied until the owner is reached, once. An item costs S searches of at most THERMO_LINK_SLOTS slots each. A call event costs up to S `owns` searches and one call; a session event costs S calls. No allocation, no lock, no recursion. RAM: the hub is 40 bytes on a 64-bit machine and 24 on a 32-bit one (the table, the head of the list, the window and the frozen flag, the hook and its user); each service adds its node of two pointers, the first member of the service object. Bounds: there is no capacity constant, so the number of services is limited by memory only; the ids of one service by the table (at most 12256 in all); the slots of a service by its own THERMO_LINK_SLOTS, a per-service constant as before (a service with no free slot does not take another's: a call gets WOULD_BLOCK, a served stream's REQUEST BUSY), and the open calls of the link by the core's `max_calls`.
 
 C++. No hub: every service holds a pointer to the one LinkBase. Each `Use` registers the handlers for its own ids on it (`Subscribe`, `Serve`) and retires the ids of `acme_table::kRetired` (a second retire of an id is Ok and takes no entry, so it does not matter that every Use does it). The bound that the services share is `Limits::handlers`: each service has `kHandlersNeeded` and the table unit has the sum plus the retired ids. A program that chooses its own number keeps it in step with a `static_assert`:
 
@@ -2144,14 +2201,14 @@ static_assert(kLimits.handlers >= tl::Thermometer::kHandlersNeeded + dl::Device:
 static_assert(acme_table::Fits(kLimits));   // all of it at once: channels, max_message, handlers, stream_window
 ```
 
-Requirements on runtime-cpp, not implemented yet (2026-12-27):
-1. A second `serve` of an id that is already served is refused: `LinkBase::serve` (all four overloads) returns `Status::InvalidArgument` and keeps the first handler, and the `Use` or the call that made it reports it through `status()` or its result, instead of replacing the first. Checked on 2026-12-27: it replaces. `claim` (base_core.hpp) returns the entry that `find(id)` gives, and `serve` (typed.hpp) then overwrites `fn` and `data`. A topic `on` is not part of this requirement (12.12.29).
-2. `LinkBase` keeps the count and the names digest of its Config (two words, set in `start`) and offers `names_count()` and `names_digest()`. Today it has none (base.hpp). `Use` compares them with the table unit and sets `InvalidArgument` in `status()` for a link made with another table.
+Requirements on runtime-cpp, built (2026-12-27):
+1. A second `serve` of an id that is already served is refused: `LinkBase::serve` (all four overloads) returns `Status::InvalidArgument` and keeps the first handler, and the `Use` or the call that made it reports it through `status()` or its result, instead of replacing the first. A topic `on` is not part of this requirement (12.12.29). Also refused: `on` over an id that a method serves, and `serve` over a topic. The test is link/tests/service/refusals_test.cc.
+2. `LinkBase` keeps the count and the names digest of its Config (two words, set in `start`) and offers `names_count()` and `names_digest()`. `schema_digest()` is offered beside them. `Use` compares them with the table unit and sets `InvalidArgument` in `status()` for a link made with another table.
 
-Kotlin. `use()` of each service remembers the link; any number of services can use one link, in any order. Checked on 2026-12-27: `Registry.serve` (runtime-kotlin, Registry.kt) already throws for an id served twice: `require(key !in handlers)` throws IllegalArgumentException "channel C id I is already served", and `Link.serveCalls` cancels the job of the handler and throws it on. The key is the channel and the id together, and the table gives every id one channel. Several subscribers of one topic stay allowed (`flowOf` keeps a list of subscriptions for a route). Requirement on runtime-kotlin, not implemented yet (2026-12-27): `Link` offers its `LinkConfig` as a public `val config` (today it keeps it inside the core and shows none), and `AcmeTable.check(link)`, which every `use()` calls, throws IllegalArgumentException when the count, the names digests or the schema digest of `link.config` are not the table's.
+Kotlin. `use()` of each service remembers the link; any number of services can use one link, in any order. `Registry.serve` (runtime-kotlin, Registry.kt) already throws for an id served twice: `require(key !in handlers)` throws IllegalArgumentException "channel C id I is already served", and `Link.serveCalls` cancels the job of the handler and throws it on. The key is the channel and the id together, and the table gives every id one channel. Several subscribers of one topic stay allowed (`flowOf` keeps a list of subscriptions for a route). Built in runtime-kotlin (2026-12-27): `Link` offers its `LinkConfig` as a public `val config`, and `AcmeTable.check(link)`, which every `use()` calls, throws IllegalArgumentException when the count, the names digests or the schema digest of `link.config` are not the table's.
 
 #### 12.13.4 What the plugin refuses
-All are errors that stop generation (nothing is written), reported with the others in the order of section 3. Not implemented yet (2026-12-27). The text is exact; the names in it are those of the example.
+All are errors that stop generation (nothing is written), reported with the others in the order of section 3. Implemented (2026-12-27) for items 1 to 4 and for the C++ part of 5; the C part of 5 is not implemented yet. The text is exact; the names in it are those of the example.
 
 1. An update run that would mark every live entry of one service removed. The service of an entry is its name without the last dot segment. A run over a subset of the application's protos has this effect for each service that is not in the run. The error names the entries and the two ways out:
 ```text
@@ -2165,21 +2222,23 @@ acme.updates.v1.Updater: link.lock has live entries of this service (36, 37), bu
 3. Two services whose output would clash. Each text names both services and the key that resolves it:
 ```text
 acme.a.v1.Thermometer and acme.b.v1.Thermometer: both have the C prefix thermometer_link; set services[].c_prefix for one of them in link.yaml
-acme.a.v1.Thermo and acme.b.v1.Thermo: the C prefixes thermo_link and Thermo_link give the same macro prefix THERMO_LINK; set services[].c_prefix for one of them in link.yaml
+acme.a.v1.Thermometer and acme.b.v1.Thermometer: the C prefixes Thermo_link and thermo_link give the same macro prefix THERMO_LINK; set services[].c_prefix for one of them in link.yaml
 acme.a.v1.Thermometer and acme.b.v1.Thermometer: both would write the files acme/Thermometer.link.h, acme/Thermometer.link.c and acme/Thermometer.link.hpp; set services[].file_stem for one of them in link.yaml
-acme.a.v1.Thermometer and acme.a.v1.Sensor: both write kPublishReading in the C++ namespace acme::a::v1::link; set services[].cpp_namespace for one of them in link.yaml
+acme.thermo.v1.Device and acme.thermo.v1.Thermometer: both write kConfigureReportingRequestMaxSize in the C++ namespace acme::thermo::v1::link; set services[].cpp_namespace for one of them in link.yaml
 ```
-   The Kotlin case exists today (model/kotlin.rs: "kotlin file F is also the file of S; set kotlin_package or kotlin_name for one of them in link.yaml"). The C++ case includes the constants of a payload message that two services of one namespace share (kReadingMaxSize): two services of one proto package that share a message need `cpp_namespace` for one of them. The table unit name has the same check against every service stem and prefix.
+   The Kotlin case exists (model/kotlin.rs: "kotlin file F is also the file of S; set kotlin_package or kotlin_name for one of them in link.yaml"). The C++ case is about the constants of a payload message that two services of one namespace share (kXMaxSize and the descriptors, which stay in the namespace): two services of one proto package that share a message need `cpp_namespace` for one of them. The constants of the service itself (`kMaxMessage`, `kStreamWindowNeeded`) are static members of its class and cannot clash. Two services with one C function name get the list of the functions first ("thermometer_link_publish_reading: produced by acme.a.v1.Thermometer.PublishReading and acme.b.v1.Thermometer.PublishReading", one line for each name). The check of the table unit name against every service stem and prefix is not implemented yet.
 4. A wrong `removed_services`. A name whose service still has a live method in this run is an error: `link.yaml line 14: removed_services names acme.thermo.v1.Thermometer, which still has live methods in this run`. A name that no entry of the lock has is a warning on stderr only: `link.yaml line 14: removed_services names acme.legacy.v1.OldSensor, which has no live entry in link.lock`; the key may stay.
-5. Two names of the service API of one service that are one name (12.4), for role=both, so that a proto that generates for one role generates for all. The text names both methods (or the one method and the name it meets) and the name:
+5. Two names of the service API of one service that are one name (12.4), for role=both, so that a proto that generates for one role generates for all. The C++ part is implemented (src/model/cpp_names.rs, case cpp_member_clash); the C part is not implemented yet (2026-12-27), and its texts are the design. The text names the method and the name:
 ```text
-acme.thermo.v1.Thermometer.PublishReading and acme.thermo.v1.Thermometer.OnPublishReading: both write the C function thermo_link_on_publish_reading (the subscriber of the first, the publisher of the second); rename one of the methods in the proto
-acme.thermo.v1.Thermometer.ReplyConfigureReporting: its C function thermo_link_reply_configure_reporting is also the answer function of acme.thermo.v1.Thermometer.ConfigureReporting; rename the method in the proto
-acme.thermo.v1.Thermometer.Use: its C++ accessor Use is also the factory of the service class; rename the method in the proto
+(not implemented yet) acme.thermo.v1.Thermometer.PublishReading and acme.thermo.v1.Thermometer.OnPublishReading: both write the C function thermo_link_on_publish_reading (the subscriber of the first, the publisher of the second); rename one of the methods in the proto
+(not implemented yet) acme.thermo.v1.Thermometer.ReplyConfigureReporting: its C function thermo_link_reply_configure_reporting is also the answer function of acme.thermo.v1.Thermometer.ConfigureReporting; rename the method in the proto
+acme.meter.v1.Meter.Use: its C++ accessor Use is also the factory of the service class; rename the method in the proto
+acme.meter.v1.Meter.Fits: its C++ accessor Fits is also the Fits function of the service class; rename the method in the proto
+acme.meter.v1.Meter.Meter: its C++ accessor Meter is also the name of the service class; rename the method in the proto
 ```
    No key of link.yaml resolves it, because the name of a member is the name of the method (12.12.31). The check "Two methods, same C name" of section 3 stays; it covers two spellings of one snake case.
 
-The checks of 3 and 5 come with the C name collisions; the checks of 1, 2 and 4 need the lock and come with the lock errors.
+All checks of 1 to 4 and the C++ part of 5 are implemented, with the lock errors; the checks of the C names of 5 come with the C name collisions.
 
 #### 12.13.5 How the application gets its events
 Events are session events (OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN) and call events (CALL_CANCELLED, CALL_EXPIRED, REQUEST_END, STREAM_FAILED, whose arg is a call id of a call being served). The core has one `on_event`, and the services need some of the events themselves (a served stream's `ended` step, the retry after CAN_SEND), so the application cannot also have the callback of the config.
@@ -2193,28 +2252,28 @@ Events are session events (OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, I
 The complete programs are in 12.11: the C pair registers its hook with the hub, the C++ pair calls `conn->on_event`, and the Kotlin pair collects `link.events`, each with two services on one link.
 
 #### 12.13.6 Tests the implementation must have
-Not implemented yet (2026-12-27). Cases with api=service in their params, in plugin/tests/cases, and the runtime tests that the cases name:
-1. Two services in one proto package: distinct ids and constants in all three languages, the C++ namespace refusal when they share a payload message, `kHandlersNeeded` of each and the sum in the table unit.
-2. Two services in different packages with the same short name: the refusal of 12.13.4 without `services[].c_prefix`, and a clean run with it; the same for the file stem.
-3. The roles device and host, from the same protos and the same lock: the same table unit numbers on both sides; each side has only its operations.
-4. A mixed-language pair on one table: a C device and a Kotlin host, over UDP on loopback (no hardware), reach names-equal and call every service of the table, and the same for a Kotlin device and a C host.
-5. Outputs identical with the file order swapped, and with the order of the services in a file swapped (link.lock and every generated file).
-6. The single-service golden files unchanged: every case that exists today stays byte for byte under api=flat, and under api=service a run with one service gives the same ids, digests and link.lock as under api=flat.
-7. A subset run refused (12.13.4, rule 1), the run that names the removal in `removed_services` accepted, the imported-only service refused (rule 2), and the wrong `removed_services` (rule 4).
-8. The hub refuses services of two runs (a service of another table, by count, by names digest and by schema digest), a service attached twice, `attach` and `tpp_link_hub_on_event` after `fill`, and `fill` with each of `on_message`, `on_request`, `on_item`, `on_ritem`, `on_event` and `user` already set (the config untouched each time).
-9. Routing: a message and a request reach the owner whatever the order of `attach`; a removed id is UNKNOWN_ID; two streaming services with the same call id open as caller in one and as callee in the other at the same time: each item reaches the right slot.
-10. Events: a lost session gives `ended` once for each open served stream, in every service that holds one, and the application hook sees every event exactly once, last.
-11. A duplicate Use or serve fails in C++ and Kotlin: a second `Serve` of a served id returns InvalidArgument and keeps the first handler; a second `serve` throws IllegalArgumentException; a `Use` or `use` with a link of another table fails; a handler table that is too small fails `static_assert` in a compile-fail case.
-12. The clashes of 12.4: a proto with the methods PublishReading and OnPublishReading is refused with the first text of 12.13.4 (5), one with ReplyConfigureReporting and ConfigureReporting with the second, and one with a method named Use with the third; the starter and the Device of 12.11 generate without any of them, in all three languages and in the three roles.
+What exists (2026-12-27) is listed for each item; what does not exist is said so. Cases with api=service in their params, in plugin/tests/cases, and the runtime tests that the cases name:
+1. Two services in one proto package: distinct ids and constants in all three languages, the C++ namespace refusal when they share a payload message, `kHandlersNeeded` of each and the sum in the table unit. Exists: cases two_services_one_package (all three languages and the roles) and clash_cpp, and runtime-kotlin link/tests/twoservices (one package and two packages, over a memory pair).
+2. Two services in different packages with the same short name: the refusal of 12.13.4 without `services[].c_prefix`, and a clean run with it; the same for the file stem. Exists: two_services_two_packages (with file_stem), clash_names, clash_macro and clash_cpp.
+3. The roles device and host, from the same protos and the same lock: the same table unit numbers on both sides; each side has only its operations. Exists: the cases with _device and _host (starter, two_services_*, cpp_acme, kotlin_acme, stream_service); plugin/tests/table.rs compares the numbers of the table units of the three languages with the service files and with each other, for every role.
+4. A mixed-language pair on one table: a C device and a Kotlin host, over UDP on loopback (no hardware), reach names-equal and call every service of the table, and the same for a Kotlin device and a C host. Does not exist: no test runs a C device against a Kotlin host or the other way round. The plugin's end-to-end test (plugin/tests/e2e/service) runs C against C, runtime-cpp C++ against C++ (link/tests/service) and runtime-kotlin Kotlin against Kotlin (link/tests/services).
+5. Outputs identical with the file order swapped, and with the order of the services in a file swapped (link.lock and every generated file). Exists: plugin/tests/order.rs (the order of the files; the order of the services in a file is not tested).
+6. The single-service golden files unchanged: every case that exists today stays byte for byte under api=flat, and under api=service a run with one service gives the same ids, digests and link.lock as under api=flat. Exists: the cases that existed before stay byte for byte under api=flat (the golden tests); that a run under api=service gives the same ids, digests and lock as under api=flat is shown by the same lock in the goldens of the cases that have both, and has no test of its own.
+7. A subset run refused (12.13.4, rule 1), the run that names the removal in `removed_services` accepted, the imported-only service refused (rule 2), and the wrong `removed_services` (rule 4). Exists: subset_run, subset_run_check, removed_service_ok, removed_service_live, imported_only; the warning for a name with no live entry is in the code (src/model/services.rs) and has no case.
+8. The hub refuses services of two runs (a service of another table, by count, by names digest and by schema digest), a service attached twice, `attach` and `tpp_link_hub_on_event` after `fill`, and `fill` with each of `on_message`, `on_request`, `on_item`, `on_ritem`, `on_event` and `user` already set (the config untouched each time). Exists: runtime-cpp link/tests/hub (attach, fill, route, events, wire).
+9. Routing: a message and a request reach the owner whatever the order of `attach`; a removed id is UNKNOWN_ID; two streaming services with the same call id open as caller in one and as callee in the other at the same time: each item reaches the right slot. Exists: link/tests/hub (route and events). The case of one call id open as caller in one service and as callee in another at the same time is not tested.
+10. Events: a lost session gives `ended` once for each open served stream, in every service that holds one, and the application hook sees every event exactly once, last. Exists in link/tests/hub (events), and in plugin/tests/e2e/service for the cancel and the loss of the session.
+11. A duplicate Use or serve fails in C++ and Kotlin: a second `Serve` of a served id returns InvalidArgument and keeps the first handler; a second `serve` throws IllegalArgumentException; a `Use` or `use` with a link of another table fails; a handler table that is too small fails `static_assert` in a compile-fail case. Exists: link/tests/service/refusals_test.cc (C++; a handler table that is too small shows in `status()`, there is no compile-fail case) and runtime-kotlin link/tests/services (SetupTest.kt). The compile-fail `static_assert` case does not exist.
+12. The clashes of 12.4: a proto with the methods PublishReading and OnPublishReading is refused with the first text of 12.13.4 (5), one with ReplyConfigureReporting and ConfigureReporting with the second, and one with a method named Use with the third; the starter and the Device of 12.11 generate without any of them, in all three languages and in the three roles. Does not exist: the C part of 5 is not checked yet (see 12.13.4).
 
 #### 12.13.7 Where the code goes
 Each hand-written file is at most 200 lines (tools/check_line_count.sh), each public name has a doc comment, and developer documentation is part of done.
-- plugin: `src/model/services.rs` (the checks of 12.13.4 and the per-link values), `src/emit/table_c.rs`, `table_cpp.rs` and `table_kotlin.rs` (the table unit), `src/config` (the keys of 2.4); plugin/README.md gets the keys, the errors and the table unit.
-- runtime-cpp: `link/include/tpp/link_hub.h` with its tests; the two additions of 12.13.3 to `LinkBase`; docs/api.md gets the hub.
+- plugin: `src/model/services.rs` (the checks of 12.13.4 and the per-link values), `src/model/cpp_names.rs` (the C++ names of 12.4), `src/emit/table_c.rs`, `table_cpp.rs` and `table_kotlin.rs` (the table unit), `src/config` (the keys of 2.4); plugin/README.md has the keys, the errors and the table unit.
+- runtime-cpp: `link/include/tpp/link_hub.h` and `link/hub/hub.c` with their tests (link/tests/hub); the additions of 12.13.3 to `LinkBase`; docs/api.md has the hub.
 - runtime-kotlin: `Link.config` and its test.
 
 ## 13. Payload codecs
-Status: not implemented yet (2026-12-27). Section 1 puts the encoders and decoders of the payload messages out of scope: this section says what the generated code needs from them, and designs the two adapters that supply them for the two usual libraries. The codec interface of C and C++ needs nothing from nanopb: it is plain function pointers in C and templates in C++ (13.1). The adapters are optional, each in a folder of its own, and nothing of the core or of the generated code depends on one. The nanopb adapter is not approved to be added yet (2026-12-27); the generated code and the core build and are tested without it, with the test codecs of 13.4.
+Status: 13.1 and 13.2 are built (the interface is in the runtimes, and the generated service API uses it); the adapters of 13.3 to 13.5 are not implemented yet (2026-12-27): neither folder exists. Section 1 puts the encoders and decoders of the payload messages out of scope: this section says what the generated code needs from them, and designs the two adapters that supply them for the two usual libraries. The codec interface of C and C++ needs nothing from nanopb: it is plain function pointers in C and templates in C++ (13.1). The adapters are optional, each in a folder of its own, and nothing of the core or of the generated code depends on one. The nanopb adapter is not approved to be added yet (2026-12-27); the generated code and the core build and are tested without it, with the test codecs of 13.4.
 
 ### 13.1 The interface
 The generated code, in each language, needs four things from the codec of each payload type. They exist today in the runtimes; this table is what the generated service API of section 12 relies on and what an adapter, when one exists, must provide. The interface names no library. C passes a `tpp_link_codec`: two plain function pointers (encode into a caller buffer, decode from bytes) and the maximum encoded size, and the generated codecs struct holds the codec id. C++ takes a `CodecFor<T>` specialisation: static `encode` and `decode` functions, an optional `kMaxSize`, and the `Codecs::kId` of the service. Neither includes a nanopb header, and a codec written by hand or on another library fits as well as the adapter does.
@@ -2423,3 +2482,19 @@ Like the other targets (section 9.4):
 | 14.6.4 | The page is the same for every role | A page for each role: the readers of a service need both sides, and the role view is a table |
 | 14.6.5 | A missing comment is a warning, never an error | An error: the plugin would refuse a proto that the c target accepts |
 | 14.6.6 | A message that a member reaches only through a field (Reading, google.protobuf.Duration) has no section | A section for every reachable message: the page of the starter would then describe Reading, which a reader needs; it costs a rule for the order and for the well-known types. Open: it may still be wanted |
+
+## Not done yet (2026-12-27)
+What is design only, and what has no test, after the work of 2026-12-27. Everything else in sections 2 to 13 is built and has golden files or tests; each item names where its design is.
+- The docs target (section 14): no code. `target=docs` is refused as an unknown target, and the case starter_docs of 14.7 does not exist.
+- The adapters of 13.3 and 13.5: the nanopb folder (runtime-cpp/link/adapters/nanopb, not approved to be added) and the protobuf folder (runtime-kotlin/link/adapters/protobuf). The programs of 12.11 write their codecs by hand; the Kotlin text of 12.11 has the small `protoCodec` that the adapter would hold, and the tests of runtime-kotlin use hand-written wire codecs because no protobuf library is on the build machine.
+- The C names of the clash rows of 12.4 and of item 5 of 12.13.4 (PublishReading with OnPublishReading, ReplyConfigureReporting, and a method named Attach, Use or CallCtx): the plugin gives no error for them. Only the C++ names (cpp_names.rs) and the check between services (12.13.4, items 1 to 4) are done. The check of the table unit name against the stems and prefixes of the services (12.13.4, item 3) is not done either.
+- Tests that do not exist:
+  - Calls of a client-stream and of a bidi method at run time in C and in C++: in C only the golden files and the compile test cover them (the plugin's end-to-end program of tests/e2e/service runs unary calls and a server stream); in C++ the headers of the cases cpp_stream and stream_service are generated and compiled, and no test issues such a call through the generated service.
+  - A served call whose deadline passes (CALL_EXPIRED) reaching the `ended` step in C. Cancel and the loss of the session reach it, and are tested.
+  - The BUSY retry of END of a request stream in C (the poll sends END again after CAN_SEND).
+  - A build of the generated C with `--//link:streaming=false`.
+  - A C device with a Kotlin host, or the other way round, over UDP on loopback (12.13.6 item 4).
+  - A compile-fail case for the `static_assert` on `Limits::handlers` (12.13.6 item 11): a handler table that is too small is reported by `status()` and tested there.
+  - The order of the services inside one file (12.13.6 item 5), and one call id open as caller in one service and as callee in another at the same time (item 9).
+  - The Kotlin program of 12.11 against the protobuf-java classes: the shared Codecs.kt has not been compiled.
+  - The lines of 12.11 that connect with UDP (`udp::Connect`, `tpp_link_udp_connect`, `Udp.connect`) were not compiled or run; the tests run the same programs over a wire in memory.
