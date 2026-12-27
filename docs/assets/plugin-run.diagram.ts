@@ -32,9 +32,9 @@ export default svg(
     line(x1 + pw0, mid, x2 - 2, mid) +
     box(x3, mid - 28, pw, INK, "protoc-gen-link", "reads the request") +
     line(x2 + tw, mid, x3 - 2, mid) +
-    box(x2, mid + 60, tw, INK, "link.yaml", "channels, kinds, deadlines") +
-    box(x2, mid + 130, tw, INK, "link.lock", "keeps the ids stable") +
-    line(x2 + tw, mid + 88, x3 + pw / 2 - 20, mid + 30) +
-    line(x2 + tw, mid + 158, x3 + pw / 2 + 20, mid + 30) +
+    box(x3, mid + 68, pw, INK, "link.yaml", "kinds and channels") +
+    line(x3 + pw / 2, mid + 66, x3 + pw / 2, mid + 30) +
+    box(x3, mid - 124, pw, INK, "link.lock", "ids, kept stable") +
+    line(x3 + pw / 2, mid - 66, x3 + pw / 2, mid - 30) +
     outputs.map(([n, o], i) => line(x3 + pw, mid, x4 - 2, oy[i] + 28) + box(x4, oy[i], ow, INK, n, o)).join(""),
 );

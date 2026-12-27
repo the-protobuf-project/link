@@ -28,7 +28,7 @@ export default svg(
     text((cx(2) + cx(1)) / 2, y - 50, "timer, retries left", "label") +
     loop(cx(2) + 16, cx(0), y - 2, -118) +
     text((cx(2) + cx(0)) / 2, y - 98, "final ACK, any but BUSY", "label") +
-    box(cx(2) - busyW / 2, busyY, busyW, INK, "BusyWait", "peer has no room") +
-    line(cx(2), y + 56, cx(2), busyY - 2, "final ACK is BUSY", { labelX: cx(2) + 76, labelY: y + 98 }) +
-    line(cx(2) - busyW / 2, busyY + 28, cx(1) + 24, y + 58, "delay over", { labelX: cx(1) + 110, labelY: busyY + 18 }),
+    box(cx(1) - 30, busyY, cx(2) - cx(1) + 60, INK, "BusyWait", "peer has no room") +
+    line(cx(2) - 24, y + 56, cx(2) - 24, busyY - 2, "final ACK is BUSY", { labelX: cx(2) + 60, labelY: y + 98 }) +
+    line(cx(1) + 24, busyY, cx(1) + 24, y + 58, "delay over", { labelX: cx(1) + 76, labelY: y + 98 }),
 );
