@@ -65,7 +65,7 @@ typedef struct tpp_updates_crypto_ops {
     int32_t (*sha256_update)(void *user, void *ctx, const uint8_t *data, uint32_t len);
     /** Ends the hash and writes the 32 bytes to out. */
     int32_t (*sha256_finish)(void *user, void *ctx, uint8_t out[32]);
-    /** Verifies sig over msg with the public key of key_id for the algorithm alg. OK, BAD_SIGNATURE, UNKNOWN_KEY (the application has no key for key_id) or UNSUPPORTED (no such algorithm here). Any length of sig that the algorithm does not take is BAD_SIGNATURE. */
+    /** Verifies sig over msg with the public key of key_id for the algorithm alg. OK, BAD_SIGNATURE, UNKNOWN_KEY (the application has no key for key_id) or UNSUPPORTED (no such algorithm here). Any length of sig that the algorithm does not take is BAD_SIGNATURE. A key belongs to one algorithm: when the key of key_id is not a key of alg, the result is UNKNOWN_KEY, so key_id (which is not signed) cannot move a key to another algorithm. */
     int32_t (*verify)(void *user, uint32_t alg, uint32_t key_id, const uint8_t *msg, uint32_t msg_len, const uint8_t *sig, uint32_t sig_len);
     /** Constant-time comparison of len bytes: 1 when equal, 0 when not, negative for a failure of the library. Used for the digests. */
     int32_t (*equal)(void *user, const uint8_t *a, const uint8_t *b, uint32_t len);

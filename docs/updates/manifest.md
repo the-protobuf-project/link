@@ -54,4 +54,4 @@ Checks 2 to 5 and 7 are on claims of the body; they are trusted only because ste
 
 ## 5. Vectors
 
-The manifest is checked by a file of vectors that the C and Kotlin codecs both pass before anything else is built (plan.md, WP2): a valid body signed with the RFC 8032 test key of section 7.1, TEST 1 (the key pair is public, and is used for tests only), and one case for each reason of section 3, each by flipping one byte or one field. The expected bytes of the body and the signature come from the vector file and are never recomputed in the test.
+The manifest is checked by a file of vectors that the C and Kotlin codecs both pass before anything else is built (plan.md, WP2): a valid body signed with the RFC 8032 test key of section 7.1, TEST 1 (the key pair is public, and is used for tests only), and one case for each reason of section 3, each by flipping one byte or one field. The expected bytes of the body and the signature come from the vector file and are never recomputed in the test. The vectors for ECDSA P-256 (edge cases of r and s) are added before that algorithm is used for a product (plan.md, WP2).

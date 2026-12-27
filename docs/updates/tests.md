@@ -11,7 +11,7 @@ Status: design. Nothing here has run. The tests are for the code of plan.md; the
 | The host | A host written in C (not the Kotlin one): the updater state machine of tracking.md, with a fake sink. It runs against the device over the memory pair (api.md section 7), also with the bad link of the Link tests. |
 | The scenario | A script of host actions and device polls that ends in CONFIRMED, for a given image and policy. Twelve scenarios (section 3). |
 
-The fake flash is strict, because the design's safety rests on it: an erase unit is erased as a whole (an erase that is cut leaves a random mix of bits); a program may only clear bits (a program that would set a bit is an error); a byte that is programmed twice without an erase between is an error (the resume rule of platform.md section 4 must never do it); a write that is not aligned to write_unit is an error; a read of erased flash gives 0xFF. The fake boot has two profiles, one that behaves as ESP-IDF's bootloader with the rollback option (a new slot is NEW, then PENDING_VERIFY at its boot, ABORTED at the next boot, bootloader_utility.c) and one as MCUboot's test swap (reverts at the next reset unless confirmed), and a third that cannot try a slot once. The fake boot "boots" a slot by checking its content against the digest that the test registered for it: booting anything else is a failed test.
+The fake flash is strict, because the design's safety rests on it: an erase unit is erased as a whole (an erase that is cut leaves a random mix of bits); a program may only clear bits (a program that would set a bit is an error); a byte that is programmed twice without an erase between is an error (the resume rule of platform.md section 4 must never do it); a write that is not aligned to write_unit is an error; a read of erased flash gives 0xFF. The fake boot has two profiles, one that behaves as ESP-IDF's bootloader with the rollback option (a new slot is NEW, then PENDING_VERIFY at its boot, ABORTED at the next boot, bootloader_utility.c) and one as MCUboot's test swap (reverts at the next reset unless confirmed), and a third that cannot try a slot once. A fourth profile runs MCUboot in swap mode: after the swap the new image runs from the primary slot, so no slot index ever names the target. A fifth leaves a REVERTED mark from an earlier failed attempt on ESP-like boot. mark_trial can be made to fail after part of its effect. The fake boot "boots" a slot by checking its content against the digest that the test registered for it: booting anything else is a failed test.
 
 ## 2. Invariants, checked after every cut and at every end
 
@@ -26,6 +26,7 @@ The fake flash is strict, because the design's safety rests on it: an erase unit
 | I7 | The security floor never falls, also after the loss of the journal or of the history, and after a torn record. |
 | I8 | The device answers every call with a status of service.md section 3 and never with a crash, a hang, or a state that is not in section 1 of states.md. |
 | I9 | A repeat of any step (service.md section 5) leaves the state and the stored bytes as the first one did. |
+| I10 | No restart loops: after SWITCHING the device restarts at most once on its own before it ends the attempt (states.md section 4, row 2). |
 
 ## 3. A power cut at every step, exhaustively
 
@@ -49,6 +50,8 @@ The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one o
 | Lost request at each RPC | The REQUEST is dropped | The same. |
 | Session ended at every message | The pair ends the session after the k-th message in each direction, k = 1 to the end | The host reconnects, reads the status, resumes; the offset the device reports is never beyond the bytes it holds and never behind the durable offset. |
 | Duplicate and stale copies | The pair repeats a message | Link absorbs it (spec.md 5.2); the device sees no second item. |
+| Reconnect while staging is full | The session is lost with chunks staged and the host opens UploadImage at once | UNAVAILABLE at the REQUEST; the host reads the status until the offset stops rising, then the next call works; no stall counted. |
+| Session lost with the call open | The core's record of the call is freed (CALL_CANCELLED, CALL_EXPIRED, SESSION_LOST) | The next UploadImage is not FAILED_PRECONDITION. |
 | Slow flash | The fake slot makes write take 50 ms of simulated time | No BUSY at the Link level, no more than stream_window items unconsumed, the grants follow the writes. |
 | stream_window above S | Link configured with W above staging_count | The core refuses to start (INVALID_ARGUMENT). |
 | No streaming | Either side with stream_window 0 | UploadImage is refused before the REQUEST; the updater records the outcome "unsupported". |
@@ -79,11 +82,13 @@ The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one o
 | The image that boots has another version than offered | ROLLED_BACK (VERSION_MISMATCH). |
 | An offer while the running image is unconfirmed | REFUSED (TRIAL_PENDING). |
 | A platform that cannot try a slot once | Offer refused (UNSUPPORTED_PLATFORM). |
+| mark_trial fails after part of its effect; a cut between the ROLLED_BACK record and the request rollback; the slot stays PENDING after one restart | Rows 14, 13 and 2 of states.md section 4: cancel trial, request rollback and restart, FAILED (BOOT_ERROR); never an unclaimed trial and never a loop. |
+| SWITCHING and a REVERTED mark left from an earlier attempt, cut before the mark | ROLLED_BACK (NOT_SWITCHED) (row 3). |
 | Five failed attempts in a row | The sixth offer is REFUSED (TOO_MANY_FAILURES) until a restart. |
 
 ## 7. Journal and format
 
-Every byte of a record flipped in turn: the CRC rejects it and the previous record is current. A cell cut at every length from 0 to 95. A ring filled and wrapped more than twice with a cut at each append. A record of each earlier layout (a golden file in the vectors) read by the current core, and a record of a later layout, made by a test with the reserved bytes set and an unknown state, read as journal.md section 2 says. The history with 8, 4 and 32 records, wrapped. An end state in the journal and none in the history after a cut: repaired at start.
+Every byte of a record flipped in turn: the CRC rejects it and the previous record is current. A cell cut at every length from 0 to 95. A ring filled and wrapped more than twice with a cut at each append. A record of each earlier layout (a golden file in the vectors) read by the current core, and a record of a later layout, made by a test with unused flag bits set and an unknown state, read as journal.md section 2 says. The history with 8, 4 and 32 records, wrapped. An end state in the journal and none in the history after a cut: repaired at start.
 
 ## 8. Vectors and interop
 

@@ -66,6 +66,7 @@ IDLE (derived, not stored), OFFERED, DOWNLOADING (with a durable offset), VERIFY
 | One boot of trial; the device confirms itself, the updater's confirm is a condition; a timeout rolls back | states.md section 5 | The platforms revert on any reset before the confirm. |
 | Rollback after a confirm is a new release at a higher version | manifest.md section 4 | One rule, not two. |
 | The rollout is a pure function of facts, release and policy, with a SHA-256 bucket | rollout.md | Deterministic, testable, the same in every language. |
+| The restore reads the platform by an image tag, never by slot index; one restart after the switch, then the attempt ends; staging belongs to the attempt, not to the call | states.md section 4, transfer.md section 3 | After a swap MCUboot runs the new image from the primary slot; a pending mark must never be left unclaimed or loop. |
 | Order of runtimes: C device with a C++ face and a C host first, then Kotlin, then Go and Rust | layering.md section 6 | The device is where a power cut can brick a product. |
 
 ## Left to the owner (plan.md section 1)
@@ -86,4 +87,4 @@ The signing algorithm and the key's custody (Q1, Q2), the confirm defaults (Q3),
 
 ## How it was checked
 
-Read from Link's own documents, and from the headers and sources of ESP-IDF 6.1.0 and Zephyr 4.5.1 on this machine (platform-map.md names each file). MCUboot's bootloader tree is not on this machine, and RFC 8032 was not downloaded: what depends on them is marked in plan.md section 3. The design has had no review but the advisor's (plan.md, below) and the author's.
+Read from Link's own documents, and from the headers and sources of ESP-IDF 6.1.0 and Zephyr 4.5.1 on this machine (platform-map.md names each file). MCUboot's bootloader tree is not on this machine, and RFC 8032 was not downloaded: what depends on them is marked in plan.md section 3. The design had a read-only second opinion from an advisor agent on three choices (the transfer, the order of durable steps around the switch, the public contract). It kept all three and found holes that are now closed: staging that outlives a call, restore rows that assumed a slot index, a restart that could loop, an unclaimed pending mark after a failed mark, an upload refusal that was a status instead of an answer, and a key that was not tied to its algorithm. It is not an independent review of the whole.
