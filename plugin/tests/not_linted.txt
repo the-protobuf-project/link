@@ -1,0 +1,26 @@
+# Protos that "kiln -D warnings" is not run on, and why. tests/lint.rs reads this file and lints every other proto
+# under tests/ with no rule turned off. A line is "KEY | reason": KEY is cases/NAME or common. A case that is not here
+# is linted; a case that is here must still exist and must still fail lint (so a fixed case leaves this list).
+# These reasons are the only place the exceptions are explained (docs/generator.md section 11.4 points here).
+
+common | Stand-ins for imported third-party files (buf/validate, google/api): they are imported, never generated or shown.
+cases/bounds | Every scalar type (uint32, fixed32, uint64, fixed64, sint64), proto2 files, groups and an enum layout, to test the bounds; AIP refuses all of them.
+cases/ed2024_features | Edition 2024 file: kiln 0.4.5 cannot compile the FeatureSet extension that exempts it, so core::0191::proto-version fires; protoc accepts it.
+cases/ed2024_visibility | Edition 2024 file: kiln 0.4.5 cannot compile the FeatureSet extension that exempts it, so core::0191::proto-version fires; protoc accepts it.
+cases/empty_call_rule | Topic and call with google.protobuf.Empty replies, uint32, and names (Reading, Reset, SetRate) that the link.yaml rules decide on.
+cases/empty_glob | Same shapes as empty_call_rule, with a glob rule: tests that a glob does not silence the Empty-default warning.
+cases/empty_msgs | Empty and empty-field messages as input and output (Tick, Nop, Info), so sizes of 0; AIP refuses these names and replies.
+cases/empty_topic_rule | Same shapes as empty_call_rule, with a rule of kind topic.
+cases/empty_warn | Same shapes as empty_call_rule, with no rule: tests the Empty-default warning.
+cases/facts_bad | Thermometer with a bad facts file: a topic must reply Empty (the generator contract), plus uint32 and ms fields that AIP refuses.
+cases/facts_partial | Thermometer with a partial facts file: a topic must reply Empty (the generator contract), plus uint32 and ms fields that AIP refuses.
+cases/kotlin_keyword | An RPC named Set: tests the Kotlin keyword escape; AIP wants Update.
+cases/kotlin_names | RPCs named Object, Open, Level, Reset: tests Kotlin name clashes; AIP wants verb and noun.
+cases/lock_edited | Thermometer with a hand-edited link.lock: a topic must reply Empty (the generator contract), plus uint32 and ms fields.
+cases/lock_stale | Thermometer with a stale link.lock and an extra method Calibrate; names are kept in the lock.
+cases/oversized | Get and Put with a Blob and an Ack: the error case for max_message, whose text names these messages.
+cases/removed | Thermometer with a method removed from the proto but kept in link.lock; names are kept in the lock.
+cases/rename | SetPeriod renamed from SetInterval (renamed_from): the lock keeps the old name; uint32 and Empty as in the thermometer.
+cases/thermometer | The example: a topic must reply google.protobuf.Empty (generator contract), ms and uptime_s are uint32 for the bounds, ids depend on the names.
+cases/thermometer_facts | The thermometer with a kiln facts file as input: same Empty topic and uint32 fields.
+cases/unbounded | Error case: fields with no bound (string, repeated, map); its golden is the error text, which names these fields.
