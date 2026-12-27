@@ -125,6 +125,17 @@ The golden cases are `starter`, `two_services_one_package` and `two_services_two
 
 The golden cases are `go_starter` (and `_device`, `_host`), `go_stream` (every stream shape), `go_acme` (two services, the table acme, one payload package by option and one by key), `go_two_packages`, `go_acked` (an acknowledged topic) and `go_topics` (topics only: no `time` import, though a comment says time).
 
+## The rust target
+
+`target=rust` writes the service API for runtime-rs (the package `tpp-link`, the library `link`, generator.md 12.16): for each service `DIR/NAME_link.rs` (`DIR` is `services[].rust_dir`, default the proto package as a path; NAME is the snake case of `services[].rust_name`, default the service name in upper camel case), and once for the run `DIR/NAME_table.rs` (`table.rust_dir`, default the output root; NAME is the table name). The files are modules: the application declares them (`mod thermometer_link;`) where it wants, and they refer to nothing of the application except the payload types. There is no flat layer: `api=flat` with the target rust is an error. kiln, protoc and buf users need kiln installed, as for every target.
+
+- The service type is generic over its codec: `Thermometer::using(&link, Prost)` borrows the link (an `Arc<dyn Link>` clone: it never closes it) and holds the codec in every member. A member is a public field named after the proto method as prost-build writes a field (`publish_reading`, a keyword as `r#type`, `self` and the other four that cannot be raw as `self_`), with the operations of the role of the run: `publish` and `subscribe` (topics), `call` and `serve` (calls and the three stream shapes).
+- The payload types are the messages of prost-build, named by a `use` of their path: the package as modules below `rust_crate` (default `crate`), nested messages in the module of the outer one, the messages of google.protobuf as prost-build maps them (`::prost_types::Duration`, `()` for Empty), and `rust_paths` (a proto package to a module path) for a package that the application's build puts elsewhere.
+- Refused: two methods of one service that write one member, port type or constant; two services (or a service and the table unit) that write one file; a `rust_name` that is not an upper camel case identifier; a `rust_crate` or `rust_paths` value that is not a module path; two messages that become one Rust type; a message that has no Rust name. The texts are in the golden `error.txt` files of rust_names_clash, rust_package_clash, rust_bad_paths and rust_payload_clash.
+- The ids, digests and sizes are those of every other target (tests/rust_table.rs compares them with the Go, Kotlin and C ones). The goldens are rustfmt-clean (tests/rust_table.rs runs `rustfmt --check`, edition 2024, the default style, when rustfmt is on PATH). With `LINK_RUST_RUNTIME` set to the link folder of runtime-rs (`LINK_RUST_REQUIRE=1` makes it a failure not to) tests/rust_check.rs runs `cargo check` on every golden in a temporary crate with stand-in payload types, and tests/rust_e2e.rs runs a device and a host generated from one proto over the memory transport (fixtures in tests/e2e/rust). Cargo runs offline with the Cargo.lock of the runtime's workspace and one target directory, `target/rust-link` (a few hundred MB; remove it when done).
+
+The golden cases are `rust_starter` (and `_device`, `_host`), `rust_stream` (every stream shape), `rust_acme` (two services, the table acme), `rust_two_packages`, `rust_acked`, `rust_topics` and `rust_paths` (keywords as member names, nested and well-known payloads, `rust_crate` and `rust_paths`).
+
 ## The C service API
 
 Under `api=service` the c target also writes, for each service, `STEM.service.h` and `STEM.service.c` (STEM is the `file_stem` of the service), next to the flat `STEM.link.h` and `.link.c`, which stay as they are. The header says `#error` when the flat guard `STEM_LINK_H` is defined, since both files declare the same names. A program includes one of them. Every name of the flat headers `STEM.link.h` and `STEM.link.hpp` has a doc comment (`/** */` before a name, `/**<` after a struct member, `///` in C++), as the service headers do, so that the doc-comment check of runtime-cpp passes on them. (generator.md 12.7 states this rule and the file names; `SERVICE_SUFFIX` in src/emit/c_service.rs is the one place that names the infix.)
@@ -163,6 +174,7 @@ One run is one table (generator.md 12.13): all service protos of an application 
 
 - `services[].file_stem`: the path without extension of `NAME.link.h`, `.link.c`, `.link.hpp` of the service. Default: with one service the proto path without `.proto`; with several the directory plus the service name, in snake_case under api=flat (the names the files always had) and as written under api=service (generator.md 2.4).
 - `services[].go_package`, `services[].go_name`, `table.go_package` and the top-level `go_packages`: the Go names of the go target (see "The go target").
+- `services[].rust_dir`, `services[].rust_name`, `table.rust_dir` and the top-level `rust_crate` and `rust_paths`: the Rust names of the rust target (see "The rust target").
 - `table.name` (snake_case, default `link`), `table.c_prefix` (default NAME_table), `table.cpp_namespace` (default NAME_table), `table.kotlin_package` (default NAME), `table.kotlin_name` (default the upper camel case of NAME plus Table): the names of the table unit.
 - `removed_services`: a list of service full names that were removed on purpose.
 
@@ -180,7 +192,7 @@ Names of one service that meet (generator.md 12.4, 12.13.4 item 5), for role=bot
 
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin, go, nanopb, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
+| target | c, cpp, contract, kotlin, go, rust, nanopb, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
 | config | path of link.yaml | none |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -199,6 +211,7 @@ The service API is the default (`api=service`); `api=flat` is the lower layer, s
 | cpp | `STEM.link.hpp` for each service | the same file, and beside it `STEM.service.hpp`; once for the run `NAME.table.hpp` |
 | kotlin | one file for each service (`PACKAGE/NAME.kt`) | one file for each service, with the same name and the service API in it; once for the run the table unit `PACKAGE/OBJECT.kt` |
 | go | not written: `api=flat` with the target go is an error | one file for each service (`DIR/NAME.link.go`); once for the run the table unit `DIR/NAME.table.go` |
+| rust | not written: `api=flat` with the target rust is an error | one file for each service (`DIR/NAME_link.rs`); once for the run the table unit `DIR/NAME_table.rs` |
 | contract | the contract file `*.link.json` of the run | the same file, with `stream_window_needed` |
 | nanopb | `PATH.options` for each proto file that declares a message the link carries | the same files (the target does not depend on `api` or `role`) |
 
@@ -222,6 +235,7 @@ Without the two variables it prints one SKIPPED line; `LINK_NANOPB_REQUIRE=1` ma
 ```sh
 cargo test                                   # golden, kotlin, go, compile, wire, request, facts, lock, config, digest, end to end (no unit tests in src/)
 LINK_GO_RUNTIME=/path/to/runtime-go/link LINK_GO_REQUIRE=1 cargo test --test go_vet --test go_e2e   # the Go goldens against the real runtime
+LINK_RUST_RUNTIME=/path/to/runtime-rs/link LINK_RUST_REQUIRE=1 cargo test --test rust_check --test rust_e2e   # the Rust goldens against the real runtime
 LINK_UPDATE=1 cargo test --test golden       # rewrite tests/cases/*/golden; read the diff
 cargo clippy --all-targets -- -D warnings && cargo fmt --check
 RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
