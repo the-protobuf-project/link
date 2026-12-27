@@ -115,7 +115,11 @@ pub fn class(ctx: &Ctx, codecs: &str) -> String {
     let mut o = doc("", &format!("The service {n} on a link that the caller owns."), &s.doc);
     p(&mut o, format!("class {n} {{\n public:"));
     p(&mut o, format!("  using Codecs = {codecs};  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time."));
-    o.push_str(&doc("  ", "The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.", ""));
+    o.push_str(&doc(
+        "  ",
+        "The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.",
+        "",
+    ));
     p(&mut o, format!("  static constexpr std::uint32_t kMaxMessage = {};", largest(ctx)));
     let window = u32::from(s.items.iter().any(Item::streams));
     o.push_str(&doc("  ", &format!("The stream window that this service needs: {}.", streaming(ctx)), ""));
