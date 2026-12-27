@@ -17,19 +17,27 @@ fn guards(ctx: &Ctx) -> (String, String) {
 fn macros(ctx: &Ctx, pl: &Plan, o: &mut String) {
     let pre = &pl.pre;
     for i in &ctx.svc.items {
-        p(o, format!("#define {pre}_ID_{} {}u                 /* the id of {} */", upper(&i.name), i.id, i.proto_name));
+        p(o, format!("/** The id of {}. */\n#define {pre}_ID_{} {}u", i.proto_name, upper(&i.name), i.id));
     }
     for c in Plan::msgs(ctx) {
-        p(o, format!("#define {pre}_{}_MAX_SIZE {}u   /* the largest encoded {} */", upper(&msg_name(c)), c.max_size, c.full_name));
+        p(
+            o,
+            format!(
+                "/** The largest encoded {}, in bytes. */\n#define {pre}_{}_MAX_SIZE {}u",
+                c.full_name,
+                upper(&msg_name(c)),
+                c.max_size
+            ),
+        );
     }
     for i in ctx.svc.items.iter().filter(|i| i.kind != "topic") {
         p(
             o,
             format!(
-                "#define {pre}_{}_DEFAULT_DEADLINE_MS {}u   /* the deadline of {}, the whole call */",
+                "/** The deadline of {}, the whole call, in milliseconds. */\n#define {pre}_{}_DEFAULT_DEADLINE_MS {}u",
+                i.proto_name,
                 upper(&i.name),
-                i.deadline_ms,
-                i.proto_name
+                i.deadline_ms
             ),
         );
     }
@@ -37,14 +45,14 @@ fn macros(ctx: &Ctx, pl: &Plan, o: &mut String) {
     p(
         o,
         format!(
-            "#define {pre}_STREAM_WINDOW_NEEDED {window}u   /* the stream_window this service needs; tpp_link_hub_fill raises the config to it */"
+            "/** The stream_window this service needs; tpp_link_hub_fill raises the config to it. */\n#define {pre}_STREAM_WINDOW_NEEDED {window}u"
         ),
     );
     if pl.slots() {
         p(
             o,
             format!(
-                "#ifndef {pre}_SLOTS\n#define {pre}_SLOTS 8u   /* open calls of this side at once: issued calls and served streams; define it before the include */\n#endif"
+                "/** The open calls of this side at once: issued calls and served streams; define it before the include. */\n#ifndef {pre}_SLOTS\n#define {pre}_SLOTS 8u\n#endif"
             ),
         );
     }
@@ -54,21 +62,21 @@ fn codecs(ctx: &Ctx, pl: &Plan, o: &mut String) {
     let (cp, pre) = (&pl.cp, &pl.pre);
     p(
         o,
-        "\n/* Codec hooks, one for each payload type of the service; the macros below set max_size. codec_id is the wire format of SETUP. */",
+        "\n/** Codec hooks, one for each payload type of the service; the macros below set max_size. codec_id is the wire format of SETUP. */",
     );
     p(
         o,
         format!(
-            "typedef struct {cp}_codecs {{\n    uint32_t struct_size;               /* sizeof({cp}_codecs) */\n    uint32_t codec_id;                  /* TPP_LINK_CODEC_PROTOBUF */"
+            "typedef struct {cp}_codecs {{\n    uint32_t struct_size;               /**< sizeof({cp}_codecs) */\n    uint32_t codec_id;                  /**< TPP_LINK_CODEC_PROTOBUF */"
         ),
     );
     for c in Plan::msgs(ctx) {
-        p(o, format!("    tpp_link_codec {}; /* {} */", msg_name(c), c.full_name));
+        p(o, format!("    tpp_link_codec {}; /**< {} */", msg_name(c), c.full_name));
     }
     p(o, format!("}} {cp}_codecs;"));
     for c in Plan::msgs(ctx) {
         let n = upper(&msg_name(c));
-        p(o, format!("/* The initialiser of the codec of {}. */", c.full_name));
+        p(o, format!("/** The initialiser of the codec of {}. */", c.full_name));
         p(o, format!("#define {pre}_{n}_CODEC(enc, dec) \\\n    {{ .encode = (enc), .decode = (dec), .max_size = {pre}_{n}_MAX_SIZE }}"));
     }
 }
@@ -97,7 +105,7 @@ pub fn header(ctx: &Ctx, pl: &Plan) -> String {
     p(&mut o, "#include <stdint.h>\n#include <tpp/link.h>\n#include <tpp/link_hub.h>\n#include <tpp/link_typed.h>");
     headers_of(ctx, &Plan::msgs(ctx)).iter().for_each(|h| p(&mut o, format!("#include \"{h}\"")));
     macros(ctx, pl, &mut o);
-    p(&mut o, format!("\n/* The service object of {}. */\ntypedef struct {cp} {cp};", ctx.svc.full_name));
+    p(&mut o, format!("\n/** The service object of {}. */\ntypedef struct {cp} {cp};", ctx.svc.full_name));
     codecs(ctx, pl, &mut o);
     if pl.of(Op::Serve).next().is_some() {
         super::c_service_types::steps(pl, &mut o);
@@ -106,13 +114,13 @@ pub fn header(ctx: &Ctx, pl: &Plan) -> String {
     p(
         &mut o,
         format!(
-            "\n/* Before the link exists: puts svc in the list of hub. INVALID_ARGUMENT for a NULL, for a service that is already attached, for a frozen hub and for a table other than the hub's. */\nint32_t {cp}_attach(tpp_link_hub *hub, {cp} *svc);"
+            "\n/** Before the link exists: puts svc in the list of hub. INVALID_ARGUMENT for a NULL, for a service that is already attached, for a frozen hub and for a table other than the hub's. */\nint32_t {cp}_attach(tpp_link_hub *hub, {cp} *svc);"
         ),
     );
     p(
         &mut o,
         format!(
-            "/* After connect: remembers the link and the codecs; nothing is sent. INVALID_ARGUMENT for a NULL, a service that is not attached, a short struct or a codec_id other than TPP_LINK_CODEC_PROTOBUF. */\nint32_t {cp}_use({cp} *svc, tpp_link *link, const {cp}_codecs *codecs);"
+            "/** After connect: remembers the link and the codecs; nothing is sent. INVALID_ARGUMENT for a NULL, a service that is not attached, a short struct or a codec_id other than TPP_LINK_CODEC_PROTOBUF. */\nint32_t {cp}_use({cp} *svc, tpp_link *link, const {cp}_codecs *codecs);"
         ),
     );
     for m in &pl.ms {

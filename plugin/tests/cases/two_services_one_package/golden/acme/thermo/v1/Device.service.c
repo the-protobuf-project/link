@@ -41,7 +41,7 @@ static void device_link_done_report_uptime(void *user, const tpp_link_result *r)
     done(u, 0, &rep);
 }
 
-/* Call ReportUptime (host to device, channel 4): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call ReportUptime (host to device, channel 4): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Reports the time since the device started. */
 int32_t device_link_report_uptime(device_link *svc, const acme_thermo_v1_ReportUptimeRequest *req, void (*done)(void *user, int32_t status, const acme_thermo_v1_ReportUptimeResponse *rep), void *user, uint64_t now_ms) {
     uint8_t scratch[1];                          /* the size is 0: C has no zero-length array */
@@ -58,7 +58,7 @@ int32_t device_link_report_uptime(device_link *svc, const acme_thermo_v1_ReportU
     return rc;
 }
 
-/* Call ReportUptime (host to device, channel 4): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call ReportUptime (host to device, channel 4): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
  * Reports the time since the device started. */
 int32_t device_link_serve_report_uptime(device_link *svc, int32_t (*fn)(void *user, const device_link_call_ctx *cx, const acme_thermo_v1_ReportUptimeRequest *req), void *user) {
     if (svc == NULL || fn == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -68,7 +68,7 @@ int32_t device_link_serve_report_uptime(device_link *svc, int32_t (*fn)(void *us
     return TPP_LINK_OK;
 }
 
-/* Call ReportUptime (host to device, channel 4): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
+/** Call ReportUptime (host to device, channel 4): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
  * Reports the time since the device started. */
 int32_t device_link_reply_report_uptime(const device_link_call_ctx *cx, int32_t status, const acme_thermo_v1_ReportUptimeResponse *rep, uint64_t now_ms) {
     uint8_t scratch[DEVICE_LINK_REPORT_UPTIME_RESPONSE_MAX_SIZE];

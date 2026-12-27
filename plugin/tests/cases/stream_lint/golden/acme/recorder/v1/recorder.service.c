@@ -80,7 +80,7 @@ static void recorder_link_done_upload_readings(void *user, const tpp_link_result
     done(u, 0, &rep);
 }
 
-/* Client stream UploadReadings (host to device, channel 1): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; done runs once with the status and the decoded reply. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Client stream UploadReadings (host to device, channel 1): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; done runs once with the status and the decoded reply. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The host sends readings, one message each, and the device answers once at the end with how many it stored. */
 int32_t recorder_link_upload_readings(recorder_link *svc, void (*done)(void *user, int32_t status, const acme_recorder_v1_UploadReadingsResponse *rep), void *user, uint32_t *call_id, uint64_t now_ms) {
     recorder_link_slot *s;
@@ -105,7 +105,7 @@ int32_t recorder_link_upload_readings(recorder_link *svc, void (*done)(void *use
     return TPP_LINK_OK;
 }
 
-/* Client stream UploadReadings (host to device, channel 1): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
+/** Client stream UploadReadings (host to device, channel 1): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
  * The host sends readings, one message each, and the device answers once at the end with how many it stored. */
 int32_t recorder_link_put_upload_readings(recorder_link *svc, uint32_t call_id, const acme_recorder_v1_UploadReadingsRequest *item, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_UPLOAD_READINGS_REQUEST_MAX_SIZE];
@@ -119,7 +119,7 @@ int32_t recorder_link_put_upload_readings(recorder_link *svc, uint32_t call_id, 
     return tpp_link_send_item(svc->link, call_id, scratch, len, now_ms);
 }
 
-/* Client stream UploadReadings (host to device, channel 1): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
+/** Client stream UploadReadings (host to device, channel 1): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
  * The host sends readings, one message each, and the device answers once at the end with how many it stored. */
 int32_t recorder_link_end_upload_readings(recorder_link *svc, uint32_t call_id, uint64_t now_ms) {
     if (svc == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -137,7 +137,7 @@ static void recorder_link_done_replay_readings(void *user, const tpp_link_result
     done(u, (int32_t)r->status);
 }
 
-/* Server stream ReplayReadings (host to device, channel 2): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Server stream ReplayReadings (host to device, channel 2): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Sends the last stored readings, oldest first, one message each. */
 int32_t recorder_link_replay_readings(recorder_link *svc, const acme_recorder_v1_ReplayReadingsRequest *req, int32_t (*on_item)(void *user, uint32_t call_id, const acme_recorder_v1_ReplayReadingsResponse *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_REPLAY_READINGS_REQUEST_MAX_SIZE];
@@ -170,7 +170,7 @@ static void recorder_link_done_exchange_readings(void *user, const tpp_link_resu
     done(u, (int32_t)r->status);
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; on_item gets each reply item; done runs once. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Bidi stream ExchangeReadings (host to device, channel 3): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. The request is the items of put, then end; on_item gets each reply item; done runs once. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_exchange_readings(recorder_link *svc, int32_t (*on_item)(void *user, uint32_t call_id, const acme_recorder_v1_ExchangeReadingsResponse *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now_ms) {
     recorder_link_slot *s;
@@ -196,7 +196,7 @@ int32_t recorder_link_exchange_readings(recorder_link *svc, int32_t (*on_item)(v
     return TPP_LINK_OK;
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
+/** Bidi stream ExchangeReadings (host to device, channel 3): sends one request item of the call call_id (copied); WOULD_BLOCK without credit, NOT_FOUND when the call is not an open call of this method.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_put_exchange_readings(recorder_link *svc, uint32_t call_id, const acme_recorder_v1_ExchangeReadingsRequest *item, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_EXCHANGE_READINGS_REQUEST_MAX_SIZE];
@@ -210,7 +210,7 @@ int32_t recorder_link_put_exchange_readings(recorder_link *svc, uint32_t call_id
     return tpp_link_send_item(svc->link, call_id, scratch, len, now_ms);
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
+/** Bidi stream ExchangeReadings (host to device, channel 3): closes the request stream of the call call_id; OK means accepted: it goes behind the last item.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_end_exchange_readings(recorder_link *svc, uint32_t call_id, uint64_t now_ms) {
     if (svc == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -219,7 +219,7 @@ int32_t recorder_link_end_exchange_readings(recorder_link *svc, uint32_t call_id
     return tpp_link_end(svc->link, call_id, now_ms);
 }
 
-/* Client stream UploadReadings (host to device, channel 1): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
+/** Client stream UploadReadings (host to device, channel 1): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
  * The host sends readings, one message each, and the device answers once at the end with how many it stored. */
 int32_t recorder_link_serve_upload_readings(recorder_link *svc, const recorder_link_upload_readings_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL || steps->end == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -229,7 +229,7 @@ int32_t recorder_link_serve_upload_readings(recorder_link *svc, const recorder_l
     return TPP_LINK_OK;
 }
 
-/* Client stream UploadReadings (host to device, channel 1): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
+/** Client stream UploadReadings (host to device, channel 1): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
  * The host sends readings, one message each, and the device answers once at the end with how many it stored. */
 int32_t recorder_link_reply_upload_readings(const recorder_link_call_ctx *cx, int32_t status, const acme_recorder_v1_UploadReadingsResponse *rep, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_UPLOAD_READINGS_RESPONSE_MAX_SIZE];
@@ -243,7 +243,7 @@ int32_t recorder_link_reply_upload_readings(const recorder_link_call_ctx *cx, in
     return rc;
 }
 
-/* Server stream ReplayReadings (host to device, channel 2): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Server stream ReplayReadings (host to device, channel 2): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
  * Sends the last stored readings, oldest first, one message each. */
 int32_t recorder_link_serve_replay_readings(recorder_link *svc, const recorder_link_replay_readings_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->start == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -253,7 +253,7 @@ int32_t recorder_link_serve_replay_readings(recorder_link *svc, const recorder_l
     return TPP_LINK_OK;
 }
 
-/* Server stream ReplayReadings (host to device, channel 2): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
+/** Server stream ReplayReadings (host to device, channel 2): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
  * Sends the last stored readings, oldest first, one message each. */
 int32_t recorder_link_send_replay_readings(const recorder_link_call_ctx *cx, const acme_recorder_v1_ReplayReadingsResponse *item, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_REPLAY_READINGS_RESPONSE_MAX_SIZE];
@@ -266,7 +266,7 @@ int32_t recorder_link_send_replay_readings(const recorder_link_call_ctx *cx, con
     return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
 }
 
-/* Server stream ReplayReadings (host to device, channel 2): ends the call with status OK and no payload; NOT_FOUND when the call is over.
+/** Server stream ReplayReadings (host to device, channel 2): ends the call with status OK and no payload; NOT_FOUND when the call is over.
  * Sends the last stored readings, oldest first, one message each. */
 int32_t recorder_link_finish_replay_readings(const recorder_link_call_ctx *cx, uint64_t now_ms) {
     recorder_link_slot *s;
@@ -279,7 +279,7 @@ int32_t recorder_link_finish_replay_readings(const recorder_link_call_ctx *cx, u
     return rc;
 }
 
-/* Server stream ReplayReadings (host to device, channel 2): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
+/** Server stream ReplayReadings (host to device, channel 2): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
  * Sends the last stored readings, oldest first, one message each. */
 int32_t recorder_link_fail_replay_readings(const recorder_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     recorder_link_slot *s;
@@ -292,7 +292,7 @@ int32_t recorder_link_fail_replay_readings(const recorder_link_call_ctx *cx, int
     return rc;
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Bidi stream ExchangeReadings (host to device, channel 3): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_serve_exchange_readings(recorder_link *svc, const recorder_link_exchange_readings_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -302,7 +302,7 @@ int32_t recorder_link_serve_exchange_readings(recorder_link *svc, const recorder
     return TPP_LINK_OK;
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
+/** Bidi stream ExchangeReadings (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_send_exchange_readings(const recorder_link_call_ctx *cx, const acme_recorder_v1_ExchangeReadingsResponse *item, uint64_t now_ms) {
     uint8_t scratch[RECORDER_LINK_EXCHANGE_READINGS_RESPONSE_MAX_SIZE];
@@ -315,7 +315,7 @@ int32_t recorder_link_send_exchange_readings(const recorder_link_call_ctx *cx, c
     return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): ends the call with status OK and no payload; NOT_FOUND when the call is over.
+/** Bidi stream ExchangeReadings (host to device, channel 3): ends the call with status OK and no payload; NOT_FOUND when the call is over.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_finish_exchange_readings(const recorder_link_call_ctx *cx, uint64_t now_ms) {
     recorder_link_slot *s;
@@ -328,7 +328,7 @@ int32_t recorder_link_finish_exchange_readings(const recorder_link_call_ctx *cx,
     return rc;
 }
 
-/* Bidi stream ExchangeReadings (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
+/** Bidi stream ExchangeReadings (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
  * The host and the device send readings to each other, each in its own pace. */
 int32_t recorder_link_fail_exchange_readings(const recorder_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     recorder_link_slot *s;

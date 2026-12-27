@@ -10,13 +10,13 @@ pub fn steps(pl: &Plan, o: &mut String) {
     p(
         o,
         format!(
-            "\n/* A call being served: what its handler needs to answer, now or later. The service fills it; a handler may copy it. */\ntypedef struct {cp}_call_ctx {{"
+            "\n/** A call being served: what its handler needs to answer, now or later. The service fills it; a handler may copy it. */\ntypedef struct {cp}_call_ctx {{"
         ),
     );
     p(
         o,
         format!(
-            "    tpp_link *link;\n    const {cp}_codecs *codecs;\n    uint32_t call_id, deadline_ms;       /* deadline_ms: what was left at delivery of the REQUEST */\n    {cp} *svc;                          /* private: the service that holds the call */\n}} {cp}_call_ctx;"
+            "    tpp_link *link;                     /**< the link of the service */\n    const {cp}_codecs *codecs;          /**< the codecs of the service */\n    uint32_t call_id, deadline_ms;       /**< the id of the call; deadline_ms: what was left at delivery of the REQUEST */\n    {cp} *svc;                          /**< private: the service that holds the call */\n}} {cp}_call_ctx;"
         ),
     );
     for m in pl.of(Op::Serve).filter(|m| m.stream()) {
@@ -27,13 +27,13 @@ pub fn steps(pl: &Plan, o: &mut String) {
             "(*start)(void *user, const @P@_call_ctx *cx, const @REQ@ *req)"
         };
         p(o, m.t("typedef struct @P@_@n@_steps {"));
-        p(o, m.t(&format!("    int32_t {first};                        /* the REQUEST arrived */")));
+        p(o, m.t(&format!("    int32_t {first};                        /**< the REQUEST arrived */")));
         if m.req_items() {
-            p(o, m.t("    int32_t (*item)(void *user, const @P@_call_ctx *cx, const @REQ@ *item);   /* a request item; the poll consumes it after OK */"));
-            p(o, m.t("    int32_t (*end)(void *user, const @P@_call_ctx *cx);        /* the request stream ended; BUSY runs it again after CAN_SEND */"));
+            p(o, m.t("    int32_t (*item)(void *user, const @P@_call_ctx *cx, const @REQ@ *item);   /**< a request item; the poll consumes it after OK */"));
+            p(o, m.t("    int32_t (*end)(void *user, const @P@_call_ctx *cx);        /**< the request stream ended; BUSY runs it again after CAN_SEND */"));
         }
-        p(o, m.t("    void (*failed)(void *user, const @P@_call_ctx *cx, int32_t status);   /* a reply item or grant failed for the caller; optional */"));
-        p(o, m.t("    void (*ended)(void *user, const @P@_call_ctx *cx, int32_t status);    /* the call ended without the handler; optional */\n} @P@_@n@_steps;"));
+        p(o, m.t("    void (*failed)(void *user, const @P@_call_ctx *cx, int32_t status);   /**< a reply item or grant failed for the caller; optional */"));
+        p(o, m.t("    void (*ended)(void *user, const @P@_call_ctx *cx, int32_t status);    /**< the call ended without the handler; optional */\n} @P@_@n@_steps;"));
     }
 }
 
@@ -44,13 +44,13 @@ pub fn object(pl: &Plan, o: &mut String) {
         p(
             o,
             format!(
-                "\n/* One open call of this side (private). side and call_id together name it: the two call tables number their calls apart. */\ntypedef struct {cp}_slot {{"
+                "\n/** One open call of this side (private). side and call_id together name it: the two call tables number their calls apart. */\ntypedef struct {cp}_slot {{"
             ),
         );
         p(
             o,
             format!(
-                "    {cp} *svc;\n    uint32_t call_id, deadline_ms, taken, id;   /* taken: items the handler took, not yet consumed */\n    uint8_t used, side, retry, reserved;\n    void *user;"
+                "    {cp} *svc;\n    uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */\n    uint8_t used, side, retry, reserved;\n    void *user;"
             ),
         );
         let callers: Vec<_> = pl.of(Op::Call).collect();
@@ -72,12 +72,17 @@ pub fn object(pl: &Plan, o: &mut String) {
     p(
         o,
         format!(
-            "\n/* The service object: caller storage, zero before {cp}_attach. Its fields are private; the hub node is the first member. */\nstruct {cp} {{"
+            "\n/** The service object: caller storage, zero before {cp}_attach. Its fields are private; the hub node is the first member. */\nstruct {cp} {{"
         ),
     );
-    p(o, format!("    tpp_link_hub_node node;\n    tpp_link *link;\n    const {cp}_codecs *codecs;"));
+    p(
+        o,
+        format!(
+            "    tpp_link_hub_node node;             /**< the node of the hub list; the first member */\n    tpp_link *link;                     /**< the link, remembered by {cp}_use */\n    const {cp}_codecs *codecs;          /**< the codecs, remembered by {cp}_use */"
+        ),
+    );
     if pl.serves_end() {
-        p(o, "    uint32_t can_send;                  /* TPP_LINK_EV_CAN_SEND came: the poll runs the END steps that were refused */");
+        p(o, "    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the END steps that were refused */");
     }
     for m in pl.ms.iter().filter(|m| matches!(m.m.op, Op::Subscribe | Op::Serve)) {
         let h = match (m.m.op, m.stream()) {
@@ -85,10 +90,10 @@ pub fn object(pl: &Plan, o: &mut String) {
             (_, true) => "const @P@_@n@_steps *h_@n@;",
             _ => "int32_t (*h_@n@)(void *user, const @P@_call_ctx *cx, const @REQ@ *req);",
         };
-        p(o, m.t(&format!("    {h} void *u_@n@;")));
+        p(o, m.t(&format!("    {h} void *u_@n@;   /**< the handler of @n@ and its user pointer */")));
     }
     if pl.slots() {
-        p(o, format!("    {cp}_slot slots[{pre}_SLOTS];"));
+        p(o, format!("    {cp}_slot slots[{pre}_SLOTS];   /**< the open calls of this side */"));
     }
     p(o, "};");
 }

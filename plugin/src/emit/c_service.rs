@@ -59,7 +59,7 @@ impl M {
     pub fn doc(&self, what: &str) -> String {
         let i = &self.i;
         let head = format!("{} {} ({}, channel {}): {what}", i.label(), i.proto_name, words(&i.direction), i.channel);
-        if i.doc.is_empty() { format!("/* {head} */\n") } else { format!("/* {head}\n * {} */\n", i.doc) }
+        if i.doc.is_empty() { format!("/** {head} */\n") } else { format!("/** {head}\n * {} */\n", i.doc) }
     }
     /// Fills the placeholders of a template: @P@ prefix, @U@ macro prefix, @n@ and @N@ the method name, @REQ@ and @REP@ the C types,
     /// @rq@ and @rp@ the codec fields, @ID@, @CH@, @DL@ the id, channel and deadline macro, @SRQ@ and @SRP@ the scratch buffers.

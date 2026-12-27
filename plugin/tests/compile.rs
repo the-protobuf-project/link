@@ -33,8 +33,9 @@ fn golden_roots() -> Vec<PathBuf> {
 
 /// The proto full names a generated file uses: the comments of the codecs in C, the ::a::b::T arguments in C++.
 fn types(text: &str, out: &mut BTreeSet<String>) {
-    for l in text.lines().filter(|l| l.contains("tpp_link_codec ") && l.contains("/* ")) {
-        out.insert(l.split("/* ").nth(1).unwrap().trim_end_matches(" */").to_string());
+    for l in text.lines().filter(|l| l.contains("tpp_link_codec ") && l.contains("/*")) {
+        let c = l.split("/*").nth(1).unwrap();
+        out.insert(c.trim_start_matches("*<").trim().trim_end_matches("*/").trim().to_string());
     }
     for t in text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')).filter(|t| t.starts_with("::")) {
         if !t.starts_with("::std") && !t.starts_with("::tpp") {

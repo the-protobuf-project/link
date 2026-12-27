@@ -49,7 +49,7 @@ static int32_t pump_link_encode(const tpp_link_codec *c, const void *m, uint8_t 
     return *len > cap ? TPP_LINK_E_BUFFER_TOO_SMALL : TPP_LINK_OK;
 }
 
-/* Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
+/** Call Ping (host to device, channel 2): sets the handler of the call; a second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers with the reply function, now or later, and returns TPP_LINK_OK, or TPP_LINK_E_BUSY when it did nothing (the caller sends the request again).
  * Sends one item and gets the count back. */
 int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pump_link_call_ctx *cx, const acme_stream_v1_Item *req), void *user) {
     if (svc == NULL || fn == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -59,7 +59,7 @@ int32_t pump_link_serve_ping(pump_link *svc, int32_t (*fn)(void *user, const pum
     return TPP_LINK_OK;
 }
 
-/* Call Ping (host to device, channel 2): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
+/** Call Ping (host to device, channel 2): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
  * Sends one item and gets the count back. */
 int32_t pump_link_reply_ping(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_DONE_MAX_SIZE];
@@ -67,7 +67,7 @@ int32_t pump_link_reply_ping(const pump_link_call_ctx *cx, int32_t status, const
     return tpp_link_reply_msg(cx->link, cx->call_id, status, &cx->codecs->done, status == 0 ? rep : NULL, scratch, sizeof scratch, now_ms);
 }
 
-/* Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
+/** Client stream Push (host to device, channel 5): sets the steps of the call (start, item, end, failed, ended); item and end are required. A second serve is refused (INVALID_ARGUMENT) and keeps the first. The handler answers the call with the reply function, usually from end.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_serve_push(pump_link *svc, const pump_link_push_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL || steps->end == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -77,7 +77,7 @@ int32_t pump_link_serve_push(pump_link *svc, const pump_link_push_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/* Client stream Push (host to device, channel 5): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
+/** Client stream Push (host to device, channel 5): answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.
  * The host streams items; the device answers once at the end. */
 int32_t pump_link_reply_push(const pump_link_call_ctx *cx, int32_t status, const acme_stream_v1_Done *rep, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_DONE_MAX_SIZE];
@@ -91,7 +91,7 @@ int32_t pump_link_reply_push(const pump_link_call_ctx *cx, int32_t status, const
     return rc;
 }
 
-/* Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Server stream Pull (host to device, channel 3): sets the steps of the call (start, failed, ended); start is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
  * One request, a stream of items. */
 int32_t pump_link_serve_pull(pump_link *svc, const pump_link_pull_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->start == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -101,7 +101,7 @@ int32_t pump_link_serve_pull(pump_link *svc, const pump_link_pull_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/* Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
+/** Server stream Pull (host to device, channel 3): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
  * One request, a stream of items. */
 int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_ITEM_MAX_SIZE];
@@ -114,7 +114,7 @@ int32_t pump_link_send_pull(const pump_link_call_ctx *cx, const acme_stream_v1_I
     return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
 }
 
-/* Server stream Pull (host to device, channel 3): ends the call with status OK and no payload; NOT_FOUND when the call is over.
+/** Server stream Pull (host to device, channel 3): ends the call with status OK and no payload; NOT_FOUND when the call is over.
  * One request, a stream of items. */
 int32_t pump_link_finish_pull(const pump_link_call_ctx *cx, uint64_t now_ms) {
     pump_link_slot *s;
@@ -127,7 +127,7 @@ int32_t pump_link_finish_pull(const pump_link_call_ctx *cx, uint64_t now_ms) {
     return rc;
 }
 
-/* Server stream Pull (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
+/** Server stream Pull (host to device, channel 3): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
  * One request, a stream of items. */
 int32_t pump_link_fail_pull(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     pump_link_slot *s;
@@ -140,7 +140,7 @@ int32_t pump_link_fail_pull(const pump_link_call_ctx *cx, int32_t status, uint64
     return rc;
 }
 
-/* Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
+/** Bidi stream Chat (host to device, channel 6): sets the steps of the call (start, item, end, failed, ended); item is required. A second serve is refused (INVALID_ARGUMENT) and keeps the first.
  * Items both ways. */
 int32_t pump_link_serve_chat(pump_link *svc, const pump_link_chat_steps *steps, void *user) {
     if (svc == NULL || steps == NULL || steps->item == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -150,7 +150,7 @@ int32_t pump_link_serve_chat(pump_link *svc, const pump_link_chat_steps *steps, 
     return TPP_LINK_OK;
 }
 
-/* Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
+/** Bidi stream Chat (host to device, channel 6): sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).
  * Items both ways. */
 int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_Item *item, uint64_t now_ms) {
     uint8_t scratch[PUMP_LINK_ITEM_MAX_SIZE];
@@ -163,7 +163,7 @@ int32_t pump_link_send_chat(const pump_link_call_ctx *cx, const acme_stream_v1_I
     return tpp_link_send_ritem(cx->link, cx->call_id, scratch, len, now_ms);
 }
 
-/* Bidi stream Chat (host to device, channel 6): ends the call with status OK and no payload; NOT_FOUND when the call is over.
+/** Bidi stream Chat (host to device, channel 6): ends the call with status OK and no payload; NOT_FOUND when the call is over.
  * Items both ways. */
 int32_t pump_link_finish_chat(const pump_link_call_ctx *cx, uint64_t now_ms) {
     pump_link_slot *s;
@@ -176,7 +176,7 @@ int32_t pump_link_finish_chat(const pump_link_call_ctx *cx, uint64_t now_ms) {
     return rc;
 }
 
-/* Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
+/** Bidi stream Chat (host to device, channel 6): ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.
  * Items both ways. */
 int32_t pump_link_fail_chat(const pump_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     pump_link_slot *s;

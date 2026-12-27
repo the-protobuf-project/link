@@ -40,7 +40,7 @@ static int32_t thermo_link_stream_ready(const thermo_link *svc) {
     return pi.stream_window == 0u ? TPP_LINK_E_UNSUPPORTED : TPP_LINK_OK;
 }
 
-/* Topic PublishReading (device to host, channel 1): sets the handler of the messages: it returns TPP_LINK_OK for a message it has taken, TPP_LINK_E_BUSY to have it sent again. A second call replaces the handler.
+/** Topic PublishReading (device to host, channel 1): sets the handler of the messages: it returns TPP_LINK_OK for a message it has taken, TPP_LINK_E_BUSY to have it sent again. A second call replaces the handler.
  * Publishes one temperature reading. */
 int32_t thermo_link_on_publish_reading(thermo_link *svc, int32_t (*fn)(void *user, const acme_thermo_v1_PublishReadingRequest *m), void *user) {
     if (svc == NULL || fn == NULL) return TPP_LINK_E_INVALID_ARGUMENT;
@@ -70,7 +70,7 @@ static void thermo_link_done_configure_reporting(void *user, const tpp_link_resu
     done(u, 0, &rep);
 }
 
-/* Call ConfigureReporting (host to device, channel 2): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Call ConfigureReporting (host to device, channel 2): starts the call with the default deadline. done runs once with the status (TPP_LINK_STATUS_*, 0 is OK) and the decoded reply, valid until it returns and NULL unless the status is 0; INTERNAL when the reply cannot be decoded. WOULD_BLOCK when no slot is free. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Sets how often the device publishes a reading. */
 int32_t thermo_link_configure_reporting(thermo_link *svc, const acme_thermo_v1_ConfigureReportingRequest *req, void (*done)(void *user, int32_t status, const acme_thermo_v1_ConfigureReportingResponse *rep), void *user, uint64_t now_ms) {
     uint8_t scratch[THERMO_LINK_CONFIGURE_REPORTING_REQUEST_MAX_SIZE];
@@ -96,7 +96,7 @@ static void thermo_link_done_replay_readings(void *user, const tpp_link_result *
     done(u, (int32_t)r->status);
 }
 
-/* Server stream ReplayReadings (host to device, channel 3): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
+/** Server stream ReplayReadings (host to device, channel 3): starts the call; call_id (may be NULL) gets its id. UNSUPPORTED before the REQUEST when the peer has no stream window, WOULD_BLOCK when no slot is free. on_item gets each reply item (TPP_LINK_OK takes it, TPP_LINK_E_BUSY has it sent again); done runs once with the final status. Local refusals are negative codes of the core: NOT_OPEN before use, UNKNOWN_ID, TOO_LARGE, NO_CODEC, WOULD_BLOCK (retry after TPP_LINK_EV_CAN_SEND), or the code of the codec.
  * Sends the last stored readings, oldest first, one message each. */
 int32_t thermo_link_replay_readings(thermo_link *svc, const acme_thermo_v1_ReplayReadingsRequest *req, int32_t (*on_item)(void *user, uint32_t call_id, const acme_thermo_v1_ReplayReadingsResponse *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now_ms) {
     uint8_t scratch[THERMO_LINK_REPLAY_READINGS_REQUEST_MAX_SIZE];
