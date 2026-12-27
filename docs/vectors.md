@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (267 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
@@ -279,6 +279,41 @@ the device to the host) or `to-device`. A line of these functions may be longer 
   absent, 65535). `PROTOCOL_ERROR` for 0: a protocol error of the broker (MQTT 5 section 3.2.2.3.3), the binding sends DISCONNECT with reason
   code 0x82, closes the connection and does not report transport up.
 
+### Function cases of the CAN binding (`vectors/pending/can.linkvec`, spec 4.8)
+
+Eleven more functions, also with no link. A byte string is hex as everywhere (`-` is empty); a frame is the hex of its data bytes, as put on the bus (a
+classic frame is not padded, a CAN FD frame is filled with `CC` to a valid length, 4.8 Frames and Padding). `frame=classic` or `frame=fd` comes first and `txdl=N` second
+(TX_DL, the sender's frame data length of a first frame: 8 for classic, 8, 12, 16, 20, 24, 32, 48 or 64 for FD). A line of these functions may be longer
+than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
+
+- `can_fd_len n=N -> F`: the smallest frame data length of CAN FD that holds N bytes: N up to 8, else 12, 16, 20, 24, 32, 48 or 64.
+- `can_split frame=F txdl=N unit=BYTES -> FRAME FRAME ...`: the frames of one unit, in the order they are sent (the first is an SF or an FF), as 4.8 Frames
+  and Sender say: SF `0L` for 1 to 7 bytes, `00 L` for 8 up to F - 2 (FD only); an FF `1H LL` (F - 2 bytes) up to 4095, else `10 00` and the u32 (F - 6
+  bytes); CFs `2N` of F - 1 bytes, N from 1 and then modulo 16; the last CF carries what is left; FD frames filled with `CC`. The unit is 1 to 65535 bytes.
+- `can_shape frame=F txdl=N len=N -> first=BYTES f=N n1=N cfs=N lastseq=N|- lastf=N|-`: the same split for a unit of LEN bytes whose bytes are not written:
+  `first` the PCI bytes of the first frame (1 byte for an SF of 1 to 7, 2 for the other SF and for an FF, 6 for the escape), `f` its frame data length, `n1` the unit bytes in it,
+  `cfs` the number of CFs, `lastseq` the N and `lastf` the frame data length of the last CF (`-` and `-` when there is no CF).
+- `can_rx max_packet=N bs=N stmin=N room=B frames=F,F,... -> ITEM ...`: a receiver that is idle gets the frames of the peer's identifier in this order (`-` is a frame
+  of no data byte); `max_packet` is its own, `bs` and `stmin` the values it announces, `room` 0 when the hand-over has no room for a unit (4.8 Receiver). The items, in order:
+  `fc:BYTES` an FC it sends (3 bytes; one byte, `32`, where 4.8 does not say what BS and STmin hold: only the first byte is compared), `unit:BYTES` a unit it hands over, and as the last
+  item `ctr=NAME,NAME` the counters that go up, each name as often as it goes up, compared as a multiset, in any order (`ctr=-` for none). A line with no `ctr=` does not check the counters
+  (4.8 does not say them for that case; `pending/README.md` lists them). `-` alone: no FC, no unit, no `ctr=` check. The counters are CAN_BAD_FRAME, CAN_UNEXPECTED, CAN_SEQ and CAN_RX_FULL.
+  The timeouts are not part of it: no time passes between two frames.
+- `can_fc bs=N stmin=N -> BYTES`: the FC CTS that a receiver announces: `30`, BS, STmin (STmin 0 to 127, whole milliseconds).
+- `can_fc_parse frame=BYTES -> cts bs=N stmin=MS`, `-> wait`, `-> ovflw`, `-> abort` or `-> bad_frame`: what a sender that waits for an FC takes from one: the flow status 0 CTS with BS and the
+  STmin in milliseconds (0 to 127 as it is; 241 to 249 are 100 to 900 microseconds, which the sender rounds up to 1; any other value is 127), 1 WAIT, 2 OVFLW, 3 to 15 abort (the transfer is
+  aborted); `bad_frame` for a frame too short for its PCI (an FC has 3 bytes; the BS and STmin of a WAIT or OVFLW are not looked at). Bytes after the third are padding.
+- `can_id_fixed p=N ta=N sa=N -> ID`: the identifier of a frame of the fixed 29-bit form from node SA to node TA with priority P (0 to 7): (P << 26) | 0xDA0000 | (TA << 8) | SA (4.8 Addressing).
+- `can_id_pair own=N peer=N p=N q=N -> tx=ID rx=ID`: the pair of a node with address OWN: tx is `can_id_fixed p=P ta=PEER sa=OWN` (this node's priority), rx is `can_id_fixed p=Q ta=OWN sa=PEER` (the
+  peer's priority; the peer's tx_id is this node's rx_id).
+- `can_id_accept own=N peer=N id=ID -> yes|no`: whether a node with address OWN and peer address PEER takes a frame of that 29-bit identifier: bits 25 to 0 must be 0xDA, OWN as TA, PEER as SA;
+  bits 28 to 26 (the priority) are not looked at.
+- `can_max_packet u=N -> N`: the default own max_packet of a unit size U: U - 4.
+- `can_unit_size u=N peer=N -> N`: the largest unit this node sends: its packet size min(U - 4, the peer's max_packet) (4.2) plus the trailer, so min(U, peer + 4); 4096 and more uses the escape of the first frame.
+
+A runner of `can.linkvec` needs these eleven functions and the words above. The state machine of 4.8 (the four timeouts, WAIT and WFTmax, STmin as a delay, bus-off) needs time and frames
+and is not in the file.
+
 ## 3. How a harness runs a link case
 
 1. Build the link from the `link` lines; no transport is up (state CLOSED), the clock is 0, the nonce queue and the handler
@@ -347,8 +382,8 @@ library only; every file is at most 200 lines and every function has a docstring
 - **Width.** A byte string of 32 bytes or more can make a line longer than 120 columns (the 254 and 255 byte COBS rows of 4.4,
   the 1024-byte transfers of X6, the 40-byte publish of X4, and every publish, call, rx, tx or got line with such a payload). The files allow this for such lines and for nothing else
   (`check_vectors.sh` enforces it); the format has no continuation line. Such lines are in every file but crc_binding and sequence.
-- **Function cases** sit in `case` ... `end` blocks; the format did not say. The four MQTT functions (above) are lines of hex that may pass 120 columns;
-  `check_vectors.sh` lets a line that begins with `mqtt_` do so.
+- **Function cases** sit in `case` ... `end` blocks; the format did not say. The MQTT and CAN functions (above) are lines of hex that may pass 120 columns;
+  `check_vectors.sh` lets a line that begins with `mqtt_` or `can_` do so.
 - **`clock MS`** (added to "linkvec 1"): sets the time of the case without entering the core, so that a timer can be due at the time
   of the next step (spec 1: every entry runs the timers that are due first). `check_vectors.sh` also checks that `now` and `clock`
   never go back inside a case.
