@@ -37,7 +37,7 @@ Every step names its reason (messages.md section 2). The first failure refuses t
 | --- | --- | --- |
 | 1 | The attempt is allowed: no active attempt, the running image is confirmed, the failure counter is under its limit, the precheck hook says OK. | ATTEMPT_ACTIVE, TRIAL_PENDING, TOO_MANY_FAILURES, BUSY, BATTERY_LOW |
 | 2 | body is 108 bytes; magic, layout, reserved bits of flags and the fixed fields are as in section 1; image_size is not 0. | BAD_MANIFEST |
-| 3 | digest_alg and sig_alg are supported by the application's crypto; target is 0. | UNSUPPORTED_ALG, UNSUPPORTED_TARGET |
+| 3 | digest_alg and sig_alg are supported by the application's crypto; target is 0; the platform can boot a slot once on trial. | UNSUPPORTED_ALG, UNSUPPORTED_TARGET, UNSUPPORTED_PLATFORM |
 | 4 | product_id equals the device's; bit hw_rev of hw_mask is set; audience is zero or the device's. | WRONG_PRODUCT, WRONG_HARDWARE, WRONG_AUDIENCE |
 | 5 | image_size is at most slot_capacity. | TOO_LARGE |
 | 6 | The application has a key for key_id; the signature over body verifies. | UNKNOWN_KEY, BAD_SIGNATURE |

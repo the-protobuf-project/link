@@ -69,6 +69,7 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | SECURITY_VERSION_LOW | 15 | refusal | security_version is below security_floor. |
 | MIN_VERSION | 16 | refusal | The running version is below min_current_version. |
 | UNSUPPORTED_ALG | 17 | refusal | digest_alg or sig_alg is not supported by this device's crypto. |
+| UNSUPPORTED_PLATFORM | 18 | refusal | The platform cannot boot a slot once on trial (capability bit 1 clear): an image taken could not be rolled back, so none is taken. |
 | CANCELLED | 20 | failure | CancelUpdate. |
 | DIGEST_MISMATCH | 21 | failure | The digest read back from the slot differs from the manifest. |
 | SIGNATURE_RECHECK | 22 | failure | The signature failed again at apply (journal.md section 5). |
