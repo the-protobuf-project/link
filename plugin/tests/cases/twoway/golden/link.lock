@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.twoway.v1.Relay.AskDevice
+    input: acme.twoway.v1.Probe
+    output: acme.twoway.v1.Answer
+    hash: 18da3ba4
+    digest: a83075c0
+  - id: 33
+    kind: call
+    name: acme.twoway.v1.Relay.AskDeviceLate
+    input: acme.twoway.v1.Probe
+    output: acme.twoway.v1.Answer
+    hash: 7b431019
+    digest: 5776ce43
+  - id: 34
+    kind: call
+    name: acme.twoway.v1.Relay.AskHost
+    input: acme.twoway.v1.Probe
+    output: acme.twoway.v1.Answer
+    hash: e8d6e98a
+    digest: a69d32ec
+  - id: 35
+    kind: call
+    name: acme.twoway.v1.Relay.AskHostLate
+    input: acme.twoway.v1.Probe
+    output: acme.twoway.v1.Answer
+    hash: 53e931a4
+    digest: 25fdd9ae

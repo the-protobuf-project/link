@@ -1,0 +1,23 @@
+# Link rules for the Relay service: calls in both directions on the same channels, so that the two sides call in the same turn (spec.md 6.7, 7.4). See docs/generator.md section 2.4.
+version: v1
+max_message: 256
+services:
+  - match: "acme.twoway.v1.Relay"
+    c_prefix: relay_link
+methods:
+  - match: "acme.twoway.v1.Relay.AskDevice"
+    direction: host_to_device
+    channel: 2
+    deadline_ms: 2000
+  - match: "acme.twoway.v1.Relay.AskHost"
+    direction: device_to_host
+    channel: 2
+    deadline_ms: 2000
+  - match: "acme.twoway.v1.Relay.AskDeviceLate"
+    direction: host_to_device
+    channel: 3
+    deadline_ms: 2000
+  - match: "acme.twoway.v1.Relay.AskHostLate"
+    direction: device_to_host
+    channel: 3
+    deadline_ms: 2000

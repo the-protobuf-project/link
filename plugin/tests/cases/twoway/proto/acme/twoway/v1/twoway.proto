@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package acme.twoway.v1;
+
+// Two peers that call each other: each side serves two methods and calls the two of the other side.
+service Relay {
+  // The host asks the device (channel 2).
+  rpc AskDevice(Probe) returns (Answer);
+  // The device asks the host (channel 2, the channel of AskDevice).
+  rpc AskHost(Probe) returns (Answer);
+  // The host asks the device again (channel 3).
+  rpc AskDeviceLate(Probe) returns (Answer);
+  // The device asks the host again (channel 3).
+  rpc AskHostLate(Probe) returns (Answer);
+}
+
+message Probe {
+  uint32 value = 1;
+}
+message Answer {
+  uint32 value = 1;
+}

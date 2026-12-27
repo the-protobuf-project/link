@@ -31,8 +31,14 @@ pub fn generate_for(case: &Path, yaml: &Path, target: &str, role: &str, protos: 
 
 /// Compiles one C file into work/NAME.o as C11 with the strict flags and the include directories; returns the object.
 pub fn cc(work: &Path, src: &Path, incs: &[&Path], name: &str) -> String {
+    cc_with(work, src, incs, name, &[])
+}
+
+/// Like [`cc`] with more compiler flags (-D...) after the strict ones.
+pub fn cc_with(work: &Path, src: &Path, incs: &[&Path], name: &str, flags: &[&str]) -> String {
     let o = work.join(format!("{name}.o")).display().to_string();
     let mut a = s(&["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-DTPP_LINK_COUNTERS=1", "-c", "-O0"]);
+    a.extend(s(flags));
     for i in incs {
         a.extend(["-I".to_string(), i.display().to_string()]);
     }

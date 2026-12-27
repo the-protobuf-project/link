@@ -26,6 +26,7 @@ cases/thermometer_facts | The thermometer with a kiln facts file as input. Old-s
 cases/unbounded | Error case: fields with no bound (string, repeated, map); its golden is the error text, which names these fields.
 cases/stream_shapes | A client stream, a server stream, a bidi stream and a call (Push, Pull, Chat, Ping): the shapes of generator.md 12.3; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
 cases/stream_service | The Pump of stream_shapes with api=service and a channel of its own for Chat: the C service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
+cases/twoway | Four unary methods named Ask*, two in each direction on the same two channels, so that both sides call in the same turn (spec.md 6.7); AIP wants resources and standard methods.
 cases/stream_service_device | The same as stream_service for role=device.
 cases/stream_service_host | The same as stream_service for role=host.
 cases/kotlin_stream | The Pump of stream_shapes with api=service for the Kotlin service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
