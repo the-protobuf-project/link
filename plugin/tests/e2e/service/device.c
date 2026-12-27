@@ -1,4 +1,5 @@
-/* The device program of generator.md 12.11 (role=device, two services, one hub, one link), as functions of one process over the memory wire. */
+/* The device program of generator.md 12.11 (role=device, two services, one hub, one link), as functions of one process over the memory wire. Every handler
+   uses the now_ms it is given; the replay is sent from its start step and from its ready step, never from a poll of the turn. */
 #include <string.h>
 #include "tpp/link/core/options.h"   /* TPP_LINK_STREAMING: the window is 0 in a build without streaming */
 #include "link.table.h"
@@ -13,10 +14,11 @@ static wire *g_wire;
 static tpp_link_hub g_hub;
 static thermo_link g_thermometer;
 static device_link g_device;
-static uint64_t g_now, g_next_reading, g_interval_ms = 20;
+static uint64_t g_next_reading, g_interval_ms = 20;
 static acme_thermo_v1_Reading g_store[16];
 static uint32_t g_stored;
 static struct { thermo_link_call_ctx cx; uint32_t at, end; int active; } g_replay;
+static struct { device_link_call_ctx cx; int hold, held; } g_uptime;
 
 /* The application's own events. The hub calls it last, after the services, once for every event (12.13.5). */
 static void on_event(void *user, const tpp_link_event *e) {
@@ -26,24 +28,60 @@ static void on_event(void *user, const tpp_link_event *e) {
     if (e->code == TPP_LINK_EV_CALL_CANCELLED) R.dev_cancelled++;
     if (e->code == TPP_LINK_EV_LOST) R.dev_lost++;
 }
-static int32_t on_configure_reporting(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ConfigureReportingRequest *req) {
+static int32_t on_configure_reporting(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ConfigureReportingRequest *req, uint64_t now_ms) {
     acme_thermo_v1_ConfigureReportingResponse rep = { .interval = req->interval };
     (void)user;
-    if (thermo_link_reply_configure_reporting(cx, 0, &rep, g_now) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
+    seen(now_ms);
+    if (millis(&req->interval) == 7777u) {                    /* a status that makes no sense sends nothing and is INVALID_ARGUMENT; the real reply follows */
+        R.reply17_rc = thermo_link_reply_configure_reporting(cx, 17, &rep, now_ms);
+        R.replyneg_rc = thermo_link_reply_configure_reporting(cx, -1, &rep, now_ms);
+    }
+    if (thermo_link_reply_configure_reporting(cx, 0, &rep, now_ms) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
     g_interval_ms = R.device_interval_ms = millis(&req->interval);
     return TPP_LINK_OK;
 }
-static int32_t on_report_uptime(void *user, const device_link_call_ctx *cx, const acme_thermo_v1_ReportUptimeRequest *req) {
-    acme_thermo_v1_ReportUptimeResponse rep = { .uptime = from_ms(g_now) };
+static int32_t on_report_uptime(void *user, const device_link_call_ctx *cx, const acme_thermo_v1_ReportUptimeRequest *req, uint64_t now_ms) {
+    acme_thermo_v1_ReportUptimeResponse rep = { .uptime = from_ms(now_ms) };
     (void)user; (void)req;
-    return device_link_reply_report_uptime(cx, 0, &rep, g_now) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
+    seen(now_ms);
+    if (g_uptime.hold) {                                      /* kept: the call is answered late, or it ends first */
+        g_uptime.cx = *cx;
+        g_uptime.held = 1;
+        return TPP_LINK_OK;
+    }
+    return device_link_reply_report_uptime(cx, 0, &rep, now_ms) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
 }
-static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ReplayReadingsRequest *req) {
+void device_hold_uptime(int on) { g_uptime.hold = on; }
+int32_t device_late_uptime(uint64_t now) {
+    acme_thermo_v1_ReportUptimeResponse rep = { .uptime = from_ms(now) };
+    return device_link_reply_report_uptime(&g_uptime.cx, 0, &rep, now);
+}
+
+/* Sends the items of the replay until the host has no room (WOULD_BLOCK: the ready step comes after CAN_SEND), then ends the call with OK. NOT_FOUND is the end of the call. */
+static void replay_pump(uint64_t now_ms) {
+    int32_t rc = TPP_LINK_OK;
+    while (g_replay.at < g_replay.end) {
+        acme_thermo_v1_ReplayReadingsResponse item = { .reading = g_store[g_replay.at] };
+        rc = thermo_link_send_replay_readings(&g_replay.cx, &item, now_ms);
+        if (rc != TPP_LINK_OK) break;
+        g_replay.at++;
+    }
+    if (rc == TPP_LINK_E_WOULD_BLOCK) {
+        R.would_block++;
+        return;
+    }
+    if (rc == TPP_LINK_OK) rc = thermo_link_finish_replay_readings(&g_replay.cx, now_ms);
+    if (rc != TPP_LINK_E_WOULD_BLOCK) g_replay.active = 0;
+}
+static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ReplayReadingsRequest *req, uint64_t now_ms) {
     uint32_t n = req->count > 0 && (uint32_t)req->count < g_stored ? (uint32_t)req->count : g_stored;
     (void)user;
+    seen(now_ms);
     if (req->count > 60) {                                   /* the proto says 1..60: this call is refused from inside the start step */
         R.replays_failed++;
-        return thermo_link_fail_replay_readings(cx, TPP_LINK_STATUS_INVALID_ARGUMENT, g_now) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
+        R.fail0_rc = thermo_link_fail_replay_readings(cx, 0, now_ms);       /* OK is no failure: nothing is sent */
+        R.fail17_rc = thermo_link_fail_replay_readings(cx, 17, now_ms);
+        return thermo_link_fail_replay_readings(cx, TPP_LINK_STATUS_INVALID_ARGUMENT, now_ms) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
     }
     if (g_replay.active) return TPP_LINK_E_BUSY;             /* one replay at a time: the host sends the REQUEST again */
     g_replay.cx = *cx;                                        /* a handler may copy the context (7.2) */
@@ -51,22 +89,31 @@ static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const
     g_replay.end = g_stored;
     g_replay.active = 1;
     R.replays_started++;
+    replay_pump(now_ms);
     return TPP_LINK_OK;
 }
-static void on_replay_failed(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+static void on_replay_ready(void *user, const thermo_link_call_ctx *cx, uint64_t now_ms) {
+    (void)user; (void)cx;
+    seen(now_ms);
+    R.ready_n++;
+    if (g_replay.active) replay_pump(now_ms);
+}
+static void on_replay_failed(void *user, const thermo_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     (void)user; (void)cx; (void)status;
+    seen(now_ms);
     g_replay.active = 0;                                      /* a reply item failed for the host: the application decides */
 }
-static void on_replay_ended(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+static void on_replay_ended(void *user, const thermo_link_call_ctx *cx, int32_t status, uint64_t now_ms) {
     (void)user; (void)cx;
+    seen(now_ms);
     R.ended_n++;
     R.ended_status = status;
     R.ended_hook_seen = status == TPP_LINK_STATUS_CANCELLED ? R.dev_cancelled : R.dev_lost;   /* 0: the hook comes after the services */
     g_replay.active = 0;                                      /* cancelled, expired or session lost: free the state, or every later request is BUSY */
 }
-static const thermo_link_replay_readings_steps g_replay_steps = { .start = on_replay_start, .failed = on_replay_failed, .ended = on_replay_ended };
+static const thermo_link_replay_readings_steps g_replay_steps = { .start = on_replay_start, .failed = on_replay_failed, .ended = on_replay_ended, .ready = on_replay_ready };
 
-/* One turn: step the link, then poll every service, and step again while a poll did something (its GRANTs and retries are sent by a step). */
+/* One turn: step the link, then poll every service, and step again while a poll did something (its GRANTs, retries and ready steps are sent by a step). */
 static void turn(uint64_t now) {
     do {
         tpp_link_tick(g_link, now);
@@ -95,21 +142,9 @@ int device_start(wire *w, uint64_t now) {
 }
 
 void device_turn(uint64_t now) {
-    g_now = now;
     if (now >= g_next_reading) {
         acme_thermo_v1_PublishReadingRequest pr = { .reading = { .centi_celsius = 2150, .uptime = from_ms(now) } };
         g_next_reading = now + (thermo_link_publish_reading(&g_thermometer, &pr, now) == TPP_LINK_OK ? g_interval_ms : 5u);
-    }
-    if (g_replay.active) {                                    /* credit: a send says WOULD_BLOCK when the host has no room */
-        int32_t rc = TPP_LINK_OK;
-        if (g_replay.at < g_replay.end) {
-            acme_thermo_v1_ReplayReadingsResponse item = { .reading = g_store[g_replay.at] };
-            rc = thermo_link_send_replay_readings(&g_replay.cx, &item, now);
-            if (rc == TPP_LINK_OK) g_replay.at++;
-            if (rc == TPP_LINK_E_WOULD_BLOCK) R.would_block++;
-        }
-        if (rc == TPP_LINK_OK && g_replay.at == g_replay.end) rc = thermo_link_finish_replay_readings(&g_replay.cx, now);
-        if (rc == TPP_LINK_E_NOT_FOUND || (rc == TPP_LINK_OK && g_replay.at == g_replay.end)) g_replay.active = 0;   /* NOT_FOUND: the call ended without us */
     }
     turn(now);
 }

@@ -11,6 +11,8 @@ typedef struct stats {
     int32_t reply_rc[2];                       /* the code of the latest reply of each served method */
     int done[2], status[2];                    /* the calls made: finished, and the status */
     uint32_t value[2];                         /* the reply payload of each call */
+    uint32_t call_id[2];                       /* the call ids that the call functions gave */
+    int bad_time;                              /* callbacks that were not given the time of the turn */
 } stats;
 extern stats device_stats, host_stats;
 

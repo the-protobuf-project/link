@@ -31,18 +31,20 @@ static int32_t reply_to(int k, const SF(call_ctx) *cx, uint64_t now) {
     acme_twoway_v1_Answer a = { 7u };
     return k == 0 ? SF(CAT(reply_, MY1))(cx, 0, &a, now) : SF(CAT(reply_, MY2))(cx, 0, &a, now);
 }
-static int32_t handle(int k, const SF(call_ctx) *cx) {
+static int32_t handle(int k, const SF(call_ctx) *cx, uint64_t now_ms) {
     int32_t rc;
     g_cx[k] = *cx;                                            /* a handler may copy the context (7.2) */
     ST.handled[k]++;
-    rc = ST.reply_rc[k] = reply_to(k, cx, g_now);             /* WOULD_BLOCK: no free slot to keep the reply in */
+    if (now_ms != g_now) ST.bad_time++;                       /* the time of the receive that delivered the request: the turn */
+    rc = ST.reply_rc[k] = reply_to(k, cx, now_ms);            /* WOULD_BLOCK: no free slot to keep the reply in */
     if (rc == TPP_LINK_E_WOULD_BLOCK) ST.would_block++;
     return rc == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
 }
-static int32_t on_first(void *user, const SF(call_ctx) *cx, const acme_twoway_v1_Probe *req) { (void)user; (void)req; return handle(0, cx); }
-static int32_t on_second(void *user, const SF(call_ctx) *cx, const acme_twoway_v1_Probe *req) { (void)user; (void)req; return handle(1, cx); }
-static void on_done(void *user, int32_t status, const acme_twoway_v1_Answer *rep) {
+static int32_t on_first(void *user, const SF(call_ctx) *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms) { (void)user; (void)req; return handle(0, cx, now_ms); }
+static int32_t on_second(void *user, const SF(call_ctx) *cx, const acme_twoway_v1_Probe *req, uint64_t now_ms) { (void)user; (void)req; return handle(1, cx, now_ms); }
+static void on_done(void *user, int32_t status, const acme_twoway_v1_Answer *rep, uint64_t now_ms) {
     int k = (int)(intptr_t)user;
+    if (now_ms != g_now) ST.bad_time++;
     ST.status[k] = status;
     ST.value[k] = rep != NULL ? rep->value : 0u;              /* rep is NULL unless status is 0 */
     ST.done[k] = 1;
@@ -62,16 +64,10 @@ int SN(start)(wire *w, uint64_t now) {
 int SN(call)(int k, uint64_t now) {
     acme_twoway_v1_Probe p = { 1u };
     ST.done[k] = 0;
-    return k == 0 ? SF(PEER1)(&g_svc, &p, on_done, (void *)(intptr_t)k, now) : SF(PEER2)(&g_svc, &p, on_done, (void *)(intptr_t)k, now);
+    return k == 0 ? SF(PEER1)(&g_svc, &p, on_done, (void *)(intptr_t)k, 0u, &ST.call_id[k], now) : SF(PEER2)(&g_svc, &p, on_done, (void *)(intptr_t)k, 0u, &ST.call_id[k], now);
 }
-int SN(cancel)(int k, uint64_t now) {
-    uint32_t i;
-    for (i = 0; i < SU(SLOTS); i++) {                         /* the slot of the issued call of the method PEERk holds the caller's call id */
-        if (g_svc.slots[i].used && g_svc.slots[i].side == TPP_LINK_SIDE_CALLER && g_svc.slots[i].id == (k == 0 ? PEER1_ID : PEER2_ID)) {
-            return tpp_link_cancel(g_link, g_svc.slots[i].call_id, now);
-        }
-    }
-    return TPP_LINK_E_NOT_FOUND;
+int SN(cancel)(int k, uint64_t now) {                         /* the generated cancel of the method PEERk, with the call id that the call gave */
+    return k == 0 ? SF(CAT(cancel_, PEER1))(&g_svc, ST.call_id[k], now) : SF(CAT(cancel_, PEER2))(&g_svc, ST.call_id[k], now);
 }
 int32_t SN(late_reply)(int k, uint64_t now) { return reply_to(k, &g_cx[k], now); }
 int SN(kept)(void) {

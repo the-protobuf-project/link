@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
         ticks(2500);                                          /* the rest of the exchange ends, and the session is as before */
         CHECK(device_open() && host_open());
     }
+    CHECK(device_stats.bad_time == 0 && host_stats.bad_time == 0);   /* every handler and done function got the time of its turn */
     printf("twoway e2e ok (%s): both calls ended OK, slots %s\n", g_tight ? "tight" : "plenty", g_tight ? "ran out and WOULD_BLOCK came back" : "were enough");
     return 0;
 }

@@ -13,8 +13,16 @@ typedef struct results {
     unsigned dev_push[64], dev_push_n, dev_chat[64], dev_chat_n;                           /* the items the device got, in order */
     int push_done, push_status, chat_done, chat_status, pull_done, pull_status;
     unsigned push_count, ended_n, ended_status, end_calls, end_busy, dev_would_block, host_would_block, max_unpolled;
+    unsigned dev_ready, host_ready;                /* ready steps of the device's reply streams, and ready callbacks of the host's request streams, that ran */
+    uint64_t clock, pull_at;                       /* the time of the tick that runs: every callback must get it; the now_ms of the done callback of the latest Pull */
+    int cb_n, bad_time;                            /* callbacks counted, and those whose now_ms was not the clock */
 } results;
 extern results R;
+/** Counts a callback and checks the time it was given. */
+static inline void seen(uint64_t now_ms) {
+    R.cb_n++;
+    if (now_ms != R.clock) R.bad_time++;
+}
 
 int device_start(wire *w, uint64_t now);
 void device_turn(uint64_t now);
@@ -22,8 +30,9 @@ void device_every(unsigned n);                     /* the device polls its servi
 int host_start(wire *w, uint64_t now);
 void host_turn(uint64_t now);
 void host_every(unsigned n);
-int host_call(int which, unsigned n, uint64_t now);   /* Push or Chat with n items then END; Pull of n items */
-int host_cancel(int which, uint64_t now);
+int host_call(int which, unsigned n, uint32_t deadline_ms, uint64_t now);   /* Push or Chat with n items then END; Pull of n items; deadline_ms 0 is the default of the method */
+int host_cancel(int which, uint64_t now);          /* the generated cancel function of the method */
+int host_cancel_as(int which, int other, uint64_t now);   /* the cancel function of method other, given the call id of method which */
 int device_open(void);
 int host_open(void);
 #endif

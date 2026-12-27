@@ -14,6 +14,7 @@ static uint64_t g_now = 1000;
 
 static void tick(void) {
     g_now++;
+    R.clock = g_now;
     device_turn(g_now);
     host_turn(g_now);
 }
@@ -32,13 +33,14 @@ static int in_order(const unsigned *v, unsigned n, unsigned first, unsigned step
 }
 /* Starts a stream call and waits for the result. */
 static int run(int which, unsigned n, const int *done) {
-    if (host_call(which, n, g_now) != TPP_LINK_OK) return -1;
+    if (host_call(which, n, 0u, g_now) != TPP_LINK_OK) return -1;
     until(done, 30000);
     return *done;
 }
 
 int main(void) {
-    unsigned ended;
+    unsigned ended, wb, rd;
+    uint64_t t0;
     int i;
     CHECK(device_start(&g_w, g_now) == 0 && host_start(&g_w, g_now) == 0);
     for (i = 0; i < 2000 && !(device_open() && host_open()); i++) tick();
@@ -48,14 +50,16 @@ int main(void) {
     CHECK(run(CALL_PUSH, 20, &R.push_done) == 1);
     CHECK(R.push_status == 0 && R.push_count == 20 && R.dev_push_n == 20 && in_order(R.dev_push, 20, 1, 1));
     CHECK(R.host_would_block > 0 && R.end_calls == 1);        /* the final reply carries the count; END ran once */
+    CHECK(R.host_ready > 0 && R.host_ready == R.host_would_block);   /* each refused put or end was followed by one ready callback, and nothing else was */
     device_every(1);
 
     host_every(5);                                            /* the host is the slow consumer: the device finds no credit for its echoes */
     CHECK(run(CALL_CHAT, 20, &R.chat_done) == 1);
     CHECK(R.chat_status == 0 && R.dev_chat_n == 20 && in_order(R.dev_chat, 20, 1, 1));
-    CHECK(R.chat_n == 20 && in_order(R.chat_items, 20, 2, 2) && R.dev_would_block > 0);   /* both directions, in order, then the final reply */
+    CHECK(R.chat_n == 20 && in_order(R.chat_items, 20, 2, 2));   /* both directions, in order, then the final reply */
     CHECK(run(CALL_PULL, 12, &R.pull_done) == 1);
     CHECK(R.pull_status == 0 && R.pull_n == 12 && in_order(R.pull_items, 12, 1, 1));
+    CHECK(R.dev_would_block > 0 && R.dev_ready > 0 && R.dev_ready <= R.dev_would_block);   /* the slow host: refused for credit, told when to go on */
 
     host_every(7);                                            /* the echoes wait for the END step: it is BUSY while the host has no room, and runs again after CAN_SEND */
     R.dev_mode = MODE_DRAIN;
@@ -73,14 +77,16 @@ int main(void) {
     R.dev_mode = MODE_NORMAL;                                 /* a failure from the host: the cancel reaches the served stream as ended(CANCELLED), once */
     device_every(20);
     R.dev_push_n = R.dev_chat_n = 0;                          /* the device resets them at the start step; the loops below wait for the new call */
-    OK(host_call(CALL_PUSH, 60, g_now));
+    OK(host_call(CALL_PUSH, 60, 0u, g_now));
     for (i = 0; i < 2000 && R.dev_push_n < 2; i++) tick();
     CHECK(R.dev_push_n >= 2 && !R.push_done);
-    OK(host_cancel(CALL_PUSH, g_now));
+    CHECK(host_cancel_as(CALL_PUSH, CALL_PULL, g_now) == TPP_LINK_E_NOT_FOUND);   /* the cancel of another method does not touch this call */
+    OK(host_cancel(CALL_PUSH, g_now));                        /* the generated cancel function */
+    CHECK(host_cancel(CALL_PUSH, g_now) == TPP_LINK_E_NOT_FOUND);
     ticks(100);
     CHECK(R.push_done && R.push_status == TPP_LINK_STATUS_CANCELLED && R.ended_n == 1 && R.ended_status == TPP_LINK_STATUS_CANCELLED);
     device_every(1);
-    OK(host_call(CALL_CHAT, 60, g_now));
+    OK(host_call(CALL_CHAT, 60, 0u, g_now));
     for (i = 0; i < 2000 && R.dev_chat_n < 2; i++) tick();
     CHECK(R.dev_chat_n >= 2 && !R.chat_done);
     OK(host_cancel(CALL_CHAT, g_now));
@@ -88,6 +94,14 @@ int main(void) {
     CHECK(R.chat_done && R.chat_status == TPP_LINK_STATUS_CANCELLED && R.ended_n == 2 && R.ended_status == TPP_LINK_STATUS_CANCELLED);
     CHECK(run(CALL_PUSH, 4, &R.push_done) == 1 && R.push_status == 0 && R.push_count == 4);   /* the slots were freed: the next call is served */
 
+    R.dev_mode = MODE_SILENT;                                 /* the deadline of the caller, shorter than the default of the method: the call and the served stream end at that time */
+    ended = R.ended_n;
+    t0 = g_now;
+    OK(host_call(CALL_PULL, 3, 300u, g_now));
+    until(&R.pull_done, 2000);
+    CHECK(R.pull_done && R.pull_status == TPP_LINK_STATUS_DEADLINE_EXCEEDED && R.pull_at >= t0 + 300u && R.pull_at <= t0 + 302u);
+    ticks(10);
+    CHECK(R.ended_n == ended + 1 && R.ended_status == TPP_LINK_STATUS_DEADLINE_EXCEEDED);
     R.dev_mode = MODE_SILENT;                                 /* a deadline: the silent Pull ends at its 10 s, the served stream hears ended once, the next call is served */
     ended = R.ended_n;
     CHECK(run(CALL_PULL, 3, &R.pull_done) == 1);
@@ -95,6 +109,26 @@ int main(void) {
     CHECK(R.pull_status == TPP_LINK_STATUS_DEADLINE_EXCEEDED && R.ended_n == ended + 1 && R.ended_status == TPP_LINK_STATUS_DEADLINE_EXCEEDED);
     R.dev_mode = MODE_NORMAL;
     CHECK(run(CALL_PULL, 3, &R.pull_done) == 1 && R.pull_status == 0 && R.pull_n == 3 && R.ended_n == ended + 1);
+
+    host_every(1000000);                                      /* ready, once after the credit returns: the host takes two items and consumes none, the third send is refused */
+    wb = R.dev_would_block;
+    rd = R.dev_ready;
+    OK(host_call(CALL_PULL, 3, 0u, g_now));
+    ticks(300);
+    CHECK(R.pull_n == 2 && !R.pull_done);
+    CHECK(R.dev_would_block > wb && R.dev_ready - rd == R.dev_would_block - wb - 1);   /* one refusal is waiting, and no ready came for it while the credit is out */
+    host_every(1);
+    until(&R.pull_done, 500);
+    CHECK(R.pull_done && R.pull_status == 0 && R.pull_n == 3);
+    CHECK(R.dev_ready - rd == R.dev_would_block - wb);        /* the credit came back: the waiting refusal got its ready, exactly once */
+    ticks(100);
+    CHECK(R.dev_ready - rd == R.dev_would_block - wb);        /* and nothing more */
+    wb = R.dev_would_block;
+    rd = R.dev_ready;
+    CHECK(run(CALL_PULL, 1, &R.pull_done) == 1 && R.pull_status == 0 && R.pull_n == 1);   /* one item and the end fit the window: no refusal for credit, so no ready */
+    ticks(50);
+    CHECK(R.dev_ready - rd == R.dev_would_block - wb);        /* a ready needs a refusal before it, whatever caused it */
+    CHECK(R.cb_n > 100 && R.bad_time == 0);                   /* every callback was given the time of the call into the runtime that led to it */
     printf("pump e2e ok: push, pull and chat in order, %u credit waits, END run %u times, deadline ended once\n", R.host_would_block + R.dev_would_block, R.end_calls);
     return 0;
 }
