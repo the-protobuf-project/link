@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Thermometer: go: "func" cannot be a package name; set services[].go_package in link.yaml (a directory, then ";name" for the package name)

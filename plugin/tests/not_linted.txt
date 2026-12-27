@@ -48,3 +48,5 @@ cases/clash_table_c | Error case: a service whose C prefix is that of the table 
 cases/clash_table_cpp | Error case: methods named Names and MaxMessage in the C++ namespace of the table unit; AIP wants resources and standard methods, and its golden is the error text.
 cases/clash_constants | Error case: methods whose C++ constants and Kotlin members meet (Read and ReadDeadline, SampleMaxSize, Object and ObjectMethod); AIP wants resources and standard methods, and its golden is the error text.
 cases/clash_cpp_members | Error case: methods named like the constants and private members of the C++ service class (kMaxMessage, kHandled, bound_); AIP wants resources and standard methods, and its golden is the error text.
+cases/go_stream | The Pump of kotlin_stream with the Go target: the Go service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
+cases/go_names_clash | Error case: methods Foo and FooID, so that the port type of one is the id constant of the other; AIP wants verb and noun and named request and response messages.

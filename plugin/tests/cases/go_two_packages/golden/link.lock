@@ -1,0 +1,45 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.a.v1.Thermometer.ConfigureReporting
+    input: acme.a.v1.ConfigureReportingRequest
+    output: acme.a.v1.ConfigureReportingResponse
+    hash: 174aaa79
+    digest: ac7c267b
+  - id: 33
+    kind: topic
+    name: acme.a.v1.Thermometer.PublishReading
+    input: acme.a.v1.PublishReadingRequest
+    output: acme.a.v1.PublishReadingResponse
+    hash: f1df70ee
+    digest: 51b96744
+  - id: 34
+    kind: server_stream
+    name: acme.a.v1.Thermometer.ReplayReadings
+    input: acme.a.v1.ReplayReadingsRequest
+    output: acme.a.v1.ReplayReadingsResponse
+    hash: f81774b4
+    digest: 03e3b68c
+  - id: 35
+    kind: call
+    name: acme.b.v1.Thermometer.ConfigureReporting
+    input: acme.b.v1.ConfigureReportingRequest
+    output: acme.b.v1.ConfigureReportingResponse
+    hash: 96d6a9db
+    digest: 5a504518
+  - id: 36
+    kind: topic
+    name: acme.b.v1.Thermometer.PublishReading
+    input: acme.b.v1.PublishReadingRequest
+    output: acme.b.v1.PublishReadingResponse
+    hash: 731f6e25
+    digest: de4e854e
+  - id: 37
+    kind: server_stream
+    name: acme.b.v1.Thermometer.ReplayReadings
+    input: acme.b.v1.ReplayReadingsRequest
+    output: acme.b.v1.ReplayReadingsResponse
+    hash: 174ef9b1
+    digest: 4e0acc6e

@@ -1,0 +1,27 @@
+# Link rules of two Thermometer services, one in acme.a.v1 and one in acme.b.v1.
+version: v1
+max_message: 256
+services:
+  - match: "acme.a.v1.Thermometer"
+    c_prefix: a_thermo_link
+    go_package: acme/link
+    file_stem: acme/thermo_a
+  - match: "acme.b.v1.Thermometer"
+    c_prefix: b_thermo_link
+    go_package: acme/link
+    file_stem: acme/thermo_b
+methods:
+  - match: "acme.*.v1.Thermometer.PublishReading"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.*.v1.Thermometer.ConfigureReporting"
+    deadline_ms: 2000
+  - match: "acme.a.v1.Thermometer.ReplayReadings"
+    channel: 3
+    deadline_ms: 10000
+  - match: "acme.b.v1.Thermometer.ReplayReadings"
+    channel: 4
+    deadline_ms: 10000
+go_packages:
+  acme/a/v1/thermo.proto: example.test/gen/acme/a/v1;av1
+  acme/b/v1/thermo.proto: example.test/gen/acme/b/v1;bv1
