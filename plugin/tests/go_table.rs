@@ -123,10 +123,6 @@ fn the_go_table_has_the_numbers_of_the_kotlin_and_c_tables() {
         let (gs, ks) = (text(".link.go"), text("Link.kt"));
         assert!(!gs.is_empty() && !ks.is_empty(), "{case}: no service files");
         assert_eq!(go_ids(&gs), kt_ids(&ks), "{case}: ids of the methods");
-        assert_eq!(
-            read(out.join("link.lock")).lines().filter(|l| l.contains("id:")).count() as u32 + 0,
-            go_ids(&gs).len() as u32,
-            "{case}: lock entries"
-        );
+        assert_eq!(read(out.join("link.lock")).lines().filter(|l| l.contains("id:")).count(), go_ids(&gs).len(), "{case}: lock entries");
     }
 }

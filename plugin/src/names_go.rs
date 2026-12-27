@@ -17,6 +17,7 @@ pub fn go_camel(s: &str) -> String {
             up = true;
         } else if ch == '_' && i == 0 {
             out.push('X');
+            up = false;
         } else if up {
             out.extend(ch.to_uppercase());
             up = false;
