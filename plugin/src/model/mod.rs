@@ -144,6 +144,8 @@ pub struct Service {
     pub doc: String,
     /// C prefix.
     pub c_prefix: String,
+    /// The path without extension of this service's files NAME.link.h, NAME.link.c and NAME.link.hpp (generator.md 2.4, 7).
+    pub file_stem: String,
     /// C++ namespace a::b.
     pub cpp_namespace: String,
     /// Kotlin package of the generated file (set when the target kotlin is on).

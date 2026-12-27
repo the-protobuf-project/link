@@ -7,13 +7,22 @@ use crate::config::Config;
 use crate::facts::Facts;
 use crate::lock::assign::{Live, assign};
 use crate::lock::{self, Entry, check};
-use crate::opts::{LockMode, Opts};
+use crate::opts::{Api, LockMode, Opts};
 use crate::request::Request;
 
 /// Builds the model; every error stops generation. old is the committed lock text, if any.
 pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Option<&str>) -> Result<Model, Vec<String>> {
     let mut errs = vec![];
     let (mut svcs, mut cands, used) = candidates(req, cfg, facts, &mut errs);
+    let single = svcs.len() == 1;
+    for s in &mut svcs {
+        let dir = s.file.rfind('/').map_or(String::new(), |i| s.file[..=i].to_string());
+        // With several services the name is snake_case under api=flat (the files of before the service API keep their names) and
+        // the name as written under api=service, as generator.md 2.4 and 7 say.
+        let name = if opts.api == Api::Service { &s.proto_name } else { &s.name };
+        let default = if single { s.file.trim_end_matches(".proto").to_string() } else { format!("{dir}{name}") };
+        s.file_stem = cfg.service(&s.full_name).and_then(|r| r.file_stem.clone()).unwrap_or(default);
+    }
     let mut warnings: Vec<String> = cfg
         .methods
         .iter()

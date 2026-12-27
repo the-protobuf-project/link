@@ -46,8 +46,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
     let mut files = vec![];
     let single = m.services.len() == 1;
     for s in &m.services {
-        let dir = s.file.rfind('/').map_or(String::new(), |i| s.file[..=i].to_string());
-        let stem = if single { s.file.trim_end_matches(".proto").to_string() } else { format!("{dir}{}", s.name) };
+        let stem = s.file_stem.clone();
         let ctx = Ctx { model: &m, svc: s, stem: &stem, opts: &o };
         for t in &o.targets {
             match t.as_str() {

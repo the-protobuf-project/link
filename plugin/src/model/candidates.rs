@@ -83,6 +83,7 @@ pub fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<Str
             doc: s.doc.clone(),
             c_prefix: rule.and_then(|r| r.c_prefix.clone()).unwrap_or(format!("{}_link", snake(&s.name))),
             cpp_namespace: ns,
+            file_stem: String::new(),
             kotlin_package: String::new(),
             kotlin_name: String::new(),
             items: vec![],

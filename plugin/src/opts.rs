@@ -20,6 +20,19 @@ pub enum Role {
     Both,
 }
 
+/// Which API a run writes (generator.md 2.3).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Api {
+    /// The flat output of section 7: constants, wrappers and dispatch for each service, each file with its own copy of the numbers.
+    Flat,
+    /// The service API of section 12: the same, and a table unit written once for the run (12.13.2).
+    Service,
+}
+
+/// The default of the parameter api. One constant: the change that makes the service API the default flips it, with the golden
+/// files of that change (generator.md 2.3).
+pub const DEFAULT_API: Api = Api::Flat;
+
 /// The parsed parameters.
 #[derive(Clone, Debug)]
 pub struct Opts {
@@ -33,6 +46,8 @@ pub struct Opts {
     pub lock_mode: LockMode,
     /// The role.
     pub role: Role,
+    /// Flat or service API.
+    pub api: Api,
     /// proto=header pairs for the payload types.
     pub c_include: Vec<(String, String)>,
     /// Where the kiln facts come from: a path of a facts file, or "context" for the Context attached to the request.
@@ -41,8 +56,16 @@ pub struct Opts {
 
 /// Parses "key=value,key=value"; a token without = continues the previous target list ("target=c,cpp").
 pub fn parse(s: &str) -> Result<Opts, String> {
-    let mut o =
-        Opts { targets: vec![], config: None, lock: None, lock_mode: LockMode::Update, role: Role::Both, c_include: vec![], facts: None };
+    let mut o = Opts {
+        targets: vec![],
+        config: None,
+        lock: None,
+        lock_mode: LockMode::Update,
+        role: Role::Both,
+        api: DEFAULT_API,
+        c_include: vec![],
+        facts: None,
+    };
     let mut last_target = false;
     for tok in s.split(',').map(str::trim).filter(|t| !t.is_empty()) {
         let (k, v) = match tok.split_once('=') {
@@ -61,6 +84,13 @@ pub fn parse(s: &str) -> Result<Opts, String> {
                     "update" => LockMode::Update,
                     "check" => LockMode::Check,
                     _ => return Err(format!("lock_mode must be update or check, found \"{v}\"")),
+                }
+            }
+            "api" => {
+                o.api = match v {
+                    "flat" => Api::Flat,
+                    "service" => Api::Service,
+                    _ => return Err(format!("api must be flat or service, found \"{v}\"")),
                 }
             }
             "role" => {
