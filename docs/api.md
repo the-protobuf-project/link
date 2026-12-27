@@ -335,11 +335,14 @@ What the C++ factories do (they call the C attach functions, so the rules above 
   UINT64_MAX and operator-> is null. Closing twice does nothing. The CLOSE is offered once and nothing waits.
 - Without Config::nonce the factories use detail::BoardNonce (link/drivers/shared/board_nonce.hpp), which is the
   TPP_BOARD_NONCE of the board as in C, for the first handshake and the restarts; detail::Make hands it to the conn as
-  the driver's fallback. A source of the caller is used as it is, and one that returns 0 is refused as in C. One weak
-  fallback is left: the pump of the C++ core (link/include/tpp/link/cpp/pump.hpp) mixes the address, a counter and the
-  clock for a Link<L> that an application drives by hand without Config::nonce, and for a board whose TPP_BOARD_NONCE is
-  NULL (none of the four is). The factories of the four boards never reach it. It does not meet spec.md section 8.1
-  (random where the platform can; else a counter that survives a restart) unless the application gives a source.
+  the driver's fallback. A source of the caller is used as it is, and one that returns 0 is refused as in C. No weak fallback is
+  left: nothing in the C++ core makes a nonce up. The pump of the C++ core (link/include/tpp/link/cpp/pump.hpp) asks Config::nonce
+  when it sees the transport's connected() rise, once per start, and uses the value as it is. A Link<L> that an application drives by hand
+  without Config::nonce, or on a board whose TPP_BOARD_NONCE is NULL (none of the four is), starts no handshake: LinkBase::
+  nonce_status() is InvalidArgument, the link stays Closed and untouched, and pump asks again after 100 ms (detail::kNonceRetryMs;
+  the time pump returns is at most 100 ms away). A source that returns 0 gives Io in nonce_status() and is asked again after 100 ms the
+  same way. This meets spec.md section 8.1 (unpredictable, never 0) as the C conn layer does; an application that has no board
+  source gives its own.
 
 Kotlin (link/src, link/drivers/udp, link/drivers/memory, android/bluetooth/link of runtime-kotlin):
 ~~~kotlin
@@ -1510,7 +1513,7 @@ void     tpp_os_signal_wake_from_isr(tpp_os_signal *s); /* an interrupt only; wh
   UART, are the notification of the task that called Connect or Use. Make the link and run its loop in one task.
 
 Hand-over from another task or an interrupt is not an OS function: it is a bounded multi-producer single-consumer queue in
-caller memory (link/drivers/shared/handover.h, C11 atomics) and a wake.
+caller memory (link/drivers/shared/handover.h; C11 atomics, or a critical section of the platform on a CPU without them) and a wake.
 ~~~c
 typedef union tpp_link_handover { uint64_t align_; void *align_ptr_; uint8_t bytes[32]; } tpp_link_handover;   /* caller storage; zeroed: not made */
 uint32_t tpp_link_handover_memory_size(uint32_t slots, uint32_t record_bytes);   /* 0 for bad arguments; slots: a power of two, 2..1024; record_bytes 1..65535 */
@@ -1527,15 +1530,28 @@ with a length), and put is put2 with no body. A full queue answers
 WOULD_BLOCK and loses or overwrites nothing; a record that is too long is INVALID_ARGUMENT; a queue never made is BAD_STATE;
 get answers BUFFER_TOO_SMALL (the record stays queued, *len is its length) when cap is too small, and records of one producer
 arrive in the order that producer put them. A slot that a preempted producer has claimed and not yet published reads as
-empty, so every producer wakes the consumer after its put. The queue needs lock-free 32-bit compare-and-swap (a static assert
-on ATOMIC_INT_LOCK_FREE; Cortex-M4 and M33, Xtensa LX7 and posix have it), so the contract has no lock. A CPU without it
-(Cortex-M0, RISC-V without the A extension) cannot have the queue, and a lock-based one for it is not written: that CPU
-would need one lock type and two calls, tpp_os_lock and tpp_os_unlock (interrupt masking where an interrupt may put), that
-put and get take. For rv32imc the build file of link/drivers/shared marks the queue incompatible when
-//tools/platforms:is_rv32imc matches, and so is the Bluetooth binding, which depends on it. Bazel skips both there; the
-core, the conn layer, UDP and serial do not use the queue and are not marked. The cross job
-(.github/workflows/cross.yml) builds the CROSS_BUILD labels of link/checks.conf with --skip_incompatible_explicit_targets:
-it prints "Target ... was skipped" for the queue on rv32imc and still fails on a compatible label that does not build.
+empty, so every producer wakes the consumer after its put.
+
+The queue has two implementations behind this one interface, chosen at compile time from __GCC_ATOMIC_INT_LOCK_FREE
+(link/drivers/shared/critical.h). With lock-free 32-bit compare-and-swap (Cortex-M3 and up, M23, RISC-V with the A extension,
+Xtensa LX7, posix) it is lock-free C11 atomics. Without it (Cortex-M0 and M0+, RISC-V without A, so rv32imc) the same algorithm
+guards its few shared words with a critical section that the platform supplies, in two functions: uint32_t
+tpp_link_critical_enter(void), which returns the state to restore (the old interrupt mask or key), and void
+tpp_link_critical_leave(uint32_t saved). They work in a task and in an interrupt handler, never block, and may nest. The queue holds
+the section for one word at a time and never while it copies a record; it calls no __atomic function, so nothing comes from
+libatomic, and it allocates nothing. The flags of the Bluetooth sink (tpp_bt_post) use the same operations. The build can force
+the variant: -DTPP_LINK_HANDOVER_LOCK=1 (0 forces the other), and in Bazel --//link/drivers/shared:lock=true on a computer.
+
+link/platforms/README.md says for each platform folder what supplies the hook: the interrupt mask of the core on Arm M-profile
+and RISC-V bare metal (link/platforms/os/critical, Bazel target //link/platforms:critical), the critical section of FreeRTOS (the
+FromISR pair; ESP-IDF's portENTER_CRITICAL_SAFE on one spinlock), irq_lock or a spinlock on Zephyr, a spinlock of the Pico SDK
+(written, not compiled), and on a computer the double of link/drivers/shared/critical_host.c, a mutex that also counts and checks
+every enter and leave. The tests of the queue and of the Bluetooth binding run on both variants on a computer; the lock one also
+checks that every enter has its leave and that none nests. The queue and the Bluetooth binding build for every config of
+CROSS_CONFIGS in link/checks.conf (cortex_m4, cortex_m4f, cortex_m0plus, cortex_m33, rv32imc, rv32imac); no target is marked
+incompatible for a CPU any more, only //link/platforms:critical on a computer. The stack ports (NimBLE, BTstack, Zephyr), the Pico
+UART and the tick widening of the FreeRTOS OS port still use the compiler's atomics for their own state, so they are for CPUs that
+have them (the CPUs of the three boards do).
 
 Board, link/platforms/boards/<board>/board.h, found as "board.h" through the include path that the board's build files set.
 The part that every board has:
@@ -1780,7 +1796,7 @@ nrf52840dk each have an examples/ folder.
 
 | Build | How the board is chosen |
 |---|---|
-| Bazel | --//link/platforms:board=host (the default) picks the posix OS port, the sockets and UART ports and the host board; any other value builds only what needs no OS (core, conn, hand-over queue; not the queue for rv32imc) |
+| Bazel | --//link/platforms:board=host (the default) picks the posix OS port, the sockets and UART ports and the host board; any other value builds only what needs no OS (core, conn, hand-over queue) |
 | CMake | -DTPP_LINK_BOARD=host (the default) includes boards/host/board.cmake, which names the OS port, the stack ports and the tests; a value with no board.cmake builds only what needs no OS. The tests that need googletest (the Bluetooth driver, the pump, the transports) are built when googletest is installed or -DTPP_GOOGLETEST_DIR names a googletest source tree, which is then built with them; with neither, ctest runs fewer tests than Bazel |
 | ESP-IDF | the component boards/esp32s3/tpp_link, added with EXTRA_COMPONENT_DIRS before project(); options in menuconfig, "Link" |
 | Pico SDK | boards/pico2w/tpp_link.cmake, included after pico_sdk_init() and FreeRTOS_Kernel_import.cmake: the library tpp_link, and the optional targets tpp_link_udp, tpp_link_btstack and tpp_link_bluetooth_stub (the project owns FreeRTOSConfig.h, and lwipopts.h and btstack_config.h for the optional ones; boards/pico2w/examples/config has ones that fit) |
@@ -1832,6 +1848,10 @@ Departures from the design that this section was before the code, and why:
   follows a new session.
 - tpp_link_handover_put2 was added, because tpp_bt_post copied each record into a buffer of 8 + TPP_BT_PORT_MAX_UNIT bytes on the
   stack of the stack's own task (the Bluetooth RX thread of Zephyr, the task of BTstack).
+- The hand-over queue got a second implementation, for CPUs without lock-free 32-bit atomics, behind the same interface and in the
+  same source, and the sink flags of tpp_bt_post go through the same operations, because those CPUs were refused before
+  (the queue and the Bluetooth binding were marked incompatible there). The platform supplies two functions (enter returns the state to restore, leave takes it) and not an OS lock
+  type, because the queue holds the section for one word and the hook must work in an interrupt handler on bare metal too.
 - The bytes and the arithmetic of the three Bluetooth ports are functions of link/drivers/bluetooth/layout.h, because NimBLE had
   written them and BTstack copied them, and Zephyr had the UUID and the name length a third time.
 - The Zephyr port does not use tpp_bt_sink_max_unit, because the host has no call that sets the MTU at run time.
