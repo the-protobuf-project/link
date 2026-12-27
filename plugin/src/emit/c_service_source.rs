@@ -2,7 +2,7 @@
 
 use super::c_service::Plan;
 use super::c_service::SERVICE_SUFFIX;
-use super::{Ctx, c_service_calls, c_service_event, c_service_route, c_service_serve, line as p};
+use super::{Ctx, c_service_calls, c_service_event, c_service_keep, c_service_route, c_service_serve, line as p};
 use crate::model::members::Op;
 
 const FIND: &str = "/* The slot of a call of this side, or NULL; id 0 matches any method. */
@@ -82,7 +82,7 @@ pub fn source(ctx: &Ctx, pl: &Plan) -> String {
         format!("#include \"{}.{SERVICE_SUFFIX}.h\"\n#include \"{}.table.h\"\n#include <string.h>\n", ctx.stem, ctx.model.table.name),
     );
     let streams_out = pl.any(|m| m.m.op == Op::Call && m.stream());
-    let needs_find = pl.any(|m| (m.m.op == Op::Call && m.stream()) || (m.m.op == Op::Serve && m.stream()));
+    let needs_find = pl.any(|m| (m.m.op == Op::Call && m.stream()) || m.m.op == Op::Serve);
     if pl.slots() {
         o += &fill(TAKE);
     }
@@ -92,11 +92,14 @@ pub fn source(ctx: &Ctx, pl: &Plan) -> String {
     if pl.serves_stream() {
         o += &fill(CTX);
     }
-    if pl.any(|m| (m.m.op == Op::Call && m.req_items()) || (m.m.op == Op::Serve && m.rep_items())) {
+    if pl.any(|m| (m.m.op == Op::Call && m.req_items()) || m.m.op == Op::Serve) {
         o += &fill(ENCODE);
     }
     if streams_out {
         o += &fill(READY);
+    }
+    if pl.keeps() {
+        o += &c_service_keep::helpers(pl);
     }
     o += &c_service_calls::emit(pl);
     o += &c_service_serve::emit(pl);
@@ -108,7 +111,7 @@ pub fn source(ctx: &Ctx, pl: &Plan) -> String {
     if pl.any(|m| m.m.op == Op::Call && m.rep_items()) {
         o += &c_service_route::on_ritem(pl);
     }
-    if pl.serves_stream() {
+    if pl.keeps() {
         o += &c_service_event::events(pl);
     }
     if pl.polls() {

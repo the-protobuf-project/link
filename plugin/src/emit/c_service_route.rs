@@ -138,7 +138,7 @@ pub fn on_request(pl: &Plan) -> String {
 /// The dispatch of an ITEM at a served call (a request item).
 pub fn on_item(pl: &Plan) -> String {
     let mut o = String::from(
-        "/* An ITEM arrived at a served call (hub): NOT_FOUND when no slot of this service holds (callee, call id). */\nstatic int32_t @P@_on_item(void *p, const tpp_link_item *it) {\n    @P@ *svc = (@P@ *)p;\n    @P@_slot *s = @P@_find(svc, TPP_LINK_SIDE_CALLEE, it->call_id, 0u);\n    if (s == NULL) return TPP_LINK_E_NOT_FOUND;\n    switch (s->id) {\n",
+        "/* An ITEM arrived at a served call (hub): NOT_FOUND when no slot of this service holds (callee, call id). */\nstatic int32_t @P@_on_item(void *p, const tpp_link_item *it) {\n    @P@ *svc = (@P@ *)p;\n    @P@_slot *s = @P@_find(svc, TPP_LINK_SIDE_CALLEE, it->call_id, 0u);\n    if (s == NULL || s->kept != 0u) return TPP_LINK_E_NOT_FOUND;   /* a kept reply: the call has ended for its handler */\n    switch (s->id) {\n",
     );
     for m in pl.of(Op::Serve).filter(|m| m.req_items()) {
         o += &m.t(&ITEM.replace("DECODE", &decode(m, "item", "it", false)));

@@ -108,9 +108,21 @@ impl Plan {
     pub fn any(&self, f: impl Fn(&M) -> bool) -> bool {
         self.ms.iter().any(f)
     }
-    /// True when the service has slots: an issued call, or a served stream, needs one.
+    /// True when the service has slots: an issued call, a served stream, or a kept reply of a served call, needs one.
     pub fn slots(&self) -> bool {
-        self.any(|m| m.m.op == Op::Call || (m.m.op == Op::Serve && m.stream()))
+        self.any(|m| matches!(m.m.op, Op::Call | Op::Serve))
+    }
+    /// True when it serves a call: a reply that the core refuses is kept in a slot and sent later (events, owns and poll follow).
+    pub fn keeps(&self) -> bool {
+        self.any(|m| m.m.op == Op::Serve)
+    }
+    /// The largest encoded reply of a served method with one reply (unary, request stream): the storage of a kept reply, in bytes.
+    pub fn reply_max(&self) -> u64 {
+        self.of(Op::Serve).filter(|m| !m.rep_items()).map(|m| m.i.output.max_size).max().unwrap_or(0)
+    }
+    /// True when the CAN_SEND flag is needed: an END step or a kept reply waits for it.
+    pub fn wakes(&self) -> bool {
+        self.serves_end() || self.keeps()
     }
     /// True when it serves a stream: slots keyed by the callee side, events and the hub's owns.
     pub fn serves_stream(&self) -> bool {
@@ -120,9 +132,9 @@ impl Plan {
     pub fn serves_end(&self) -> bool {
         self.any(|m| m.m.op == Op::Serve && m.req_items())
     }
-    /// True when the poll has work: some member streams.
+    /// True when the poll has work: some member streams, or a reply can be kept.
     pub fn polls(&self) -> bool {
-        self.any(M::stream)
+        self.any(M::stream) || self.keeps()
     }
     /// The payload messages that have a size and a codec: every request, and every reply that is not a topic's.
     pub fn msgs<'a>(ctx: &'a Ctx) -> Vec<&'a MessageRef> {

@@ -41,6 +41,15 @@ fn macros(ctx: &Ctx, pl: &Plan, o: &mut String) {
             ),
         );
     }
+    if pl.keeps() {
+        p(
+            o,
+            format!(
+                "/** The largest encoded reply of a method this side serves with one reply (unary, request stream), in bytes: the storage of a kept reply. */\n#define {pre}_REPLY_MAX_SIZE {}u",
+                pl.reply_max()
+            ),
+        );
+    }
     let window = u32::from(ctx.svc.items.iter().any(Item::streams));
     p(
         o,
@@ -52,7 +61,7 @@ fn macros(ctx: &Ctx, pl: &Plan, o: &mut String) {
         p(
             o,
             format!(
-                "/** The open calls of this side at once: issued calls and served streams; define it before the include. */\n#ifndef {pre}_SLOTS\n#define {pre}_SLOTS 8u\n#endif"
+                "/** The open calls of this side at once: issued calls, served streams, and the served calls whose reply is kept until the core takes it; define it before the include. */\n#ifndef {pre}_SLOTS\n#define {pre}_SLOTS 8u\n#endif"
             ),
         );
     }

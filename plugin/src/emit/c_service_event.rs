@@ -1,58 +1,14 @@
 //! NAME.service.c: the steps of a served stream, the events, the poll that consumes, the hub's function table, attach and use.
 
-use super::c_service::{M, Plan};
+use super::c_service::Plan;
 use crate::model::members::Op;
-
-const STEP_FN: &str = "/* Runs one step of the served call of @n@; the result matters for the END step only. */
-static int32_t @P@_step_@n@(@P@ *svc, const @P@_call_ctx *cx, uint32_t step, int32_t status) {
-    const @P@_@n@_steps *st = svc->h_@n@;
-    if (st == NULL) return TPP_LINK_OK;
-    if (step == @U@_STEP_END) return END;
-    if (step == @U@_STEP_FAILED) {
-        if (st->failed != NULL) st->failed(svc->u_@n@, cx, status);
-    } else if (st->ended != NULL) {
-        st->ended(svc->u_@n@, cx, status);
-    }
-    return TPP_LINK_OK;
-}
-
-";
-
-fn step_fn(m: &M) -> String {
-    let end = if m.req_items() { "st->end != NULL ? st->end(svc->u_@n@, cx) : TPP_LINK_OK" } else { "TPP_LINK_OK" };
-    m.t(&STEP_FN.replace("END;", &format!("{end};")))
-}
 
 /// The steps, the events, the owner test and the poll.
 pub fn events(pl: &Plan) -> String {
     let (cp, pre) = (&pl.cp, &pl.pre);
-    let mut o = format!("#define {pre}_STEP_END 1u\n#define {pre}_STEP_FAILED 2u\n#define {pre}_STEP_ENDED 3u\n\n");
-    for m in pl.of(Op::Serve).filter(|m| m.stream()) {
-        o += &step_fn(m);
-    }
-    o += &format!("/* Runs a step of the served call call_id, if this service holds it. ENDED frees the slot first, so nothing the handler does runs the step twice. */
-static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status) {{
-    {cp}_slot *s = {cp}_find(svc, TPP_LINK_SIDE_CALLEE, call_id, 0u);
-    {cp}_call_ctx cx;
-    uint32_t id;
-    int32_t rc = TPP_LINK_OK;
-    if (s == NULL) return;
-    id = s->id;
-    {cp}_ctx(svc, s, link, &cx);
-    if (step == {pre}_STEP_ENDED) s->used = 0u;
-    switch (id) {{\n");
-    for m in pl.of(Op::Serve).filter(|m| m.stream()) {
-        o += &m.t("    case @ID@:\n        rc = @P@_step_@n@(svc, &cx, step, status);\n        break;\n");
-    }
+    let mut o = super::c_service_step::steps(pl);
     o += &format!(
-        "    default:\n        break;\n    }}
-    if (rc != TPP_LINK_OK && step == {pre}_STEP_END) {{
-        s = {cp}_find(svc, TPP_LINK_SIDE_CALLEE, call_id, id);
-        if (s != NULL) s->retry = 1u;   /* BUSY: run again after TPP_LINK_EV_CAN_SEND */
-    }}
-}}
-
-/* A session or call event (hub): the steps of a served stream, and the end of every served stream when the session is lost. */
+        "/* A session or call event (hub): the steps of a served stream, the end of every served call when the session is lost, and CAN_SEND, which wakes the poll. */
 static void {cp}_on_event(void *p, const tpp_link_event *e) {{
     {cp} *svc = ({cp} *)p;
     uint32_t i;
@@ -70,7 +26,7 @@ static void {cp}_on_event(void *p, const tpp_link_event *e) {{
         {cp}_step(svc, e->link, (uint32_t)e->arg, {pre}_STEP_ENDED, TPP_LINK_STATUS_DEADLINE_EXCEEDED);
         break;\n"
     );
-    if pl.serves_end() {
+    if pl.wakes() {
         o += "    case TPP_LINK_EV_CAN_SEND:\n        svc->can_send = 1u;\n        break;\n";
     }
     o += &format!(
@@ -99,7 +55,7 @@ static int32_t {cp}_owns(void *p, uint32_t call_id) {{
 /// The poll of the service: consume what the handlers took, then run again the END steps that were refused.
 pub fn poll(pl: &Plan) -> String {
     let (cp, pre) = (&pl.cp, &pl.pre);
-    let mut o = format!("/* The poll (hub): consumes the items that handlers took, which queues the GRANTs; non-zero when it did something, so the loop steps again. */
+    let mut o = format!("/* The poll (hub): consumes the items that handlers took, which queues the GRANTs, and after CAN_SEND offers the kept replies and runs the END steps that were refused. Non-zero when it did something (the core took a reply, an item was consumed, an END step ran), so the loop steps again. */
 static int32_t {cp}_poll(void *p, uint64_t now_ms) {{
     {cp} *svc = ({cp} *)p;
     uint32_t i;
@@ -114,19 +70,22 @@ static int32_t {cp}_poll(void *p, uint64_t now_ms) {{
             any = 1;
         }}
     }}\n");
-    if pl.serves_end() {
-        o += &format!(
-            "    if (svc->can_send != 0u) {{
-        svc->can_send = 0u;
-        for (i = 0u; i < {pre}_SLOTS; i++) {{
+    if pl.wakes() {
+        let offer = "        if (".to_string() + &format!("{cp}_offer(svc, now_ms) != 0) any = 1;   /* only a reply that the core took counts: the loop cannot spin */\n");
+        let retry = if pl.serves_end() {
+            format!(
+                "        for (i = 0u; i < {pre}_SLOTS; i++) {{
             if (svc->slots[i].used != 0u && svc->slots[i].side == TPP_LINK_SIDE_CALLEE && svc->slots[i].retry != 0u) {{
                 svc->slots[i].retry = 0u;
                 {cp}_step(svc, svc->link, svc->slots[i].call_id, {pre}_STEP_END, 0);
                 any = 1;
             }}
-        }}
-    }}\n"
-        );
+        }}\n"
+            )
+        } else {
+            String::new()
+        };
+        o += &format!("    if (svc->can_send != 0u) {{\n        svc->can_send = 0u;\n{offer}{retry}    }}\n");
     }
     o + "    return any;\n}\n\n"
 }
@@ -141,7 +100,7 @@ pub fn table(pl: &Plan, table_c: &str) -> String {
     if pl.any(|m| m.m.op == Op::Call && m.rep_items()) {
         ops.push(format!(".on_ritem = {cp}_on_ritem"));
     }
-    if pl.serves_stream() {
+    if pl.keeps() {
         ops.push(format!(".owns = {cp}_owns"));
         ops.push(format!(".on_event = {cp}_on_event"));
     }

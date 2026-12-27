@@ -50,9 +50,15 @@ pub fn object(pl: &Plan, o: &mut String) {
         p(
             o,
             format!(
-                "    {cp} *svc;\n    uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */\n    uint8_t used, side, retry, reserved;\n    void *user;"
+                "    {cp} *svc;\n    uint32_t call_id, deadline_ms, taken, id;   /**< taken: items the handler took, not yet consumed */\n    uint8_t used, side, retry, kept;   /**< kept: 0 none, 1 a reply, 2 the finish or fail of a served stream; the core refused it and it is sent later */\n    void *user;"
             ),
         );
+        if pl.keeps() {
+            p(o, "    uint8_t kept_status;                /**< the status of the kept answer */\n    uint16_t kept_len, kept_chan;       /**< its payload bytes, and the channel of its method */\n    uint32_t kept_order;                /**< the order number: the lower goes first */");
+            if pl.reply_max() > 0 {
+                p(o, format!("    uint8_t reply[{pre}_REPLY_MAX_SIZE];   /**< the encoded payload of a kept reply */"));
+            }
+        }
         let callers: Vec<_> = pl.of(Op::Call).collect();
         if !callers.is_empty() {
             p(o, "    union {");
@@ -81,8 +87,11 @@ pub fn object(pl: &Plan, o: &mut String) {
             "    tpp_link_hub_node node;             /**< the node of the hub list; the first member */\n    tpp_link *link;                     /**< the link, remembered by {cp}_use */\n    const {cp}_codecs *codecs;          /**< the codecs, remembered by {cp}_use */"
         ),
     );
-    if pl.serves_end() {
-        p(o, "    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the END steps that were refused */");
+    if pl.wakes() {
+        p(o, "    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */");
+    }
+    if pl.keeps() {
+        p(o, "    uint32_t kept_seq;                  /**< the order number of the latest kept reply */");
     }
     for m in pl.ms.iter().filter(|m| matches!(m.m.op, Op::Subscribe | Op::Serve)) {
         let h = match (m.m.op, m.stream()) {

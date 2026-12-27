@@ -41,19 +41,19 @@ pub fn funcs(m: &M) -> Vec<Func> {
                 m,
                 "send",
                 "int32_t @P@_send_@n@(const @P@_call_ctx *cx, const @REP@ *item, uint64_t now_ms)",
-                "sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over (the handler treats it as the end of the call).",
+                "sends one reply item (copied); WOULD_BLOCK when the caller has no room, NOT_FOUND when the call is over or its finish or fail is kept (the handler treats it as the end of the call).",
             ),
             f(
                 m,
                 "finish",
                 "int32_t @P@_finish_@n@(const @P@_call_ctx *cx, uint64_t now_ms)",
-                "ends the call with status OK and no payload; NOT_FOUND when the call is over.",
+                "ends the call with status OK and no payload; kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.",
             ),
             f(
                 m,
                 "fail",
                 "int32_t @P@_fail_@n@(const @P@_call_ctx *cx, int32_t status, uint64_t now_ms)",
-                "ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); NOT_FOUND when the call is over.",
+                "ends the call with a status other than OK (status 0 is INVALID_ARGUMENT); kept and sent later when the core refuses it for now, as the reply function does (the ended step never runs for it). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its end is kept.",
             ),
         ]
     };
@@ -62,7 +62,7 @@ pub fn funcs(m: &M) -> Vec<Func> {
             m,
             "reply",
             "int32_t @P@_reply_@n@(const @P@_call_ctx *cx, int32_t status, const @REP@ *rep, uint64_t now_ms)",
-            "answers the call: status 0 sends rep, another status sends no payload. Returns TPP_LINK_OK or the code of the core.",
+            "answers the call: status 0 sends rep, another status sends no payload. OK means the reply went out, or the core refused it for now (WOULD_BLOCK: the channel holds this side's own message) and the service kept it: it is sent when the core can, oldest first, unless the call ends first (then it is dropped). WOULD_BLOCK when no slot is free to keep it, NOT_FOUND when the call is over or its reply is kept already, else the code of the core.",
         )]
     };
     let serve = |m: &M, what: &str| {
