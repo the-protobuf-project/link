@@ -56,7 +56,9 @@ impl Imports {
 
     /// The import block for a body: the standard packages it uses, then the runtime and the payload packages, sorted by path.
     pub fn block(&self, body: &str) -> String {
-        let std: Vec<&str> = ["context", "time"].into_iter().filter(|p| body.contains(&format!("{p}."))).collect();
+        // Comments say "time." and "context." too: only the lines of code count.
+        let code: String = body.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let std: Vec<&str> = ["context", "time"].into_iter().filter(|p| code.contains(&format!("{p}."))).collect();
         let mut other: Vec<(String, String)> = self.list.iter().filter(|(_, a)| !a.is_empty()).cloned().collect();
         other.push((RUNTIME.to_string(), String::new()));
         other.sort();

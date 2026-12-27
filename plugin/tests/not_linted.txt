@@ -51,3 +51,4 @@ cases/clash_cpp_members | Error case: methods named like the constants and priva
 cases/go_stream | The Pump of kotlin_stream with the Go target: the Go service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
 cases/go_names_clash | Error case: methods Foo and FooID, so that the port type of one is the id constant of the other; AIP wants verb and noun and named request and response messages.
 e2e | The protos of the Go end-to-end test (tests/e2e/go): one service with every shape of method and a second service, so that one program covers them; AIP wants resources and standard methods.
+cases/go_topics | A service of topics only, with comments that say time and context, for the imports of the Go file; AIP wants resources and standard methods.

@@ -115,5 +115,6 @@ cases!(subset_run, subset_run_check, imported_only, removed_service_ok, removed_
 cases!(clash_names, clash_macro, clash_cpp);
 cases!(clash_c_methods, clash_c_reserved, clash_table_c, clash_table_cpp, clash_constants, clash_cpp_members);
 cases!(go_starter, go_starter_device, go_starter_host, go_stream, go_acme, go_two_packages, go_acked);
+cases!(go_topics);
 cases!(go_no_package, go_keyword_package, go_table_clash, go_package_clash, go_names_clash);
 cases!(cpp_acme, cpp_acme_device, cpp_acme_host, cpp_stream, cpp_stream_device, cpp_stream_host, cpp_member_clash);
