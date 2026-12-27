@@ -867,6 +867,8 @@ A grant is an acknowledged message, so none is lost or duplicated inside a sessi
 
 Grants, END, CANCEL and REPLY never need credit, so the protocol cannot wait on credit for ever. Two applications that each wait to send before they consume can still block each other; this holds for any windowed stream. A stream holds its channel's in-flight position while an item is in flight, so other acknowledged messages of that channel wait (WOULD_BLOCK): a long stream SHOULD have a channel of its own.
 
+**Queued sends and credit.** The core queues no refused send (section 6.7); a layer above it that does MUST NOT hold a send of another call behind a send that waits for stream credit: only the later sends of the same call (its ITEMs and END, or its RITEMs and REPLY) wait for it. A send that was refused for the channel or for a slot may hold the channel. Why (informative): with one stream in each direction on one channel, an ITEM that waited for credit held an RITEM of the other call, which had credit, and each end held a send that the other end waited for, so both waited for ever with nothing in flight and no timer.
+
 **Convention for typed layers and generated code (MUST, so that two generators agree).**
 
 | Method | REQUEST payload | Messages after the REQUEST | REPLY |

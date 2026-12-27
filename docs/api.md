@@ -1269,9 +1269,11 @@ Link (coroutines): behaviour
 - Order of sends. Link keeps one lane for each channel, for the publishes, calls and replies on it (a reply is on the
   channel of its call), and one lane for the pings. The rules:
   - A send never passes an earlier waiting send of its lane, whatever the earlier one waits for: a tx slot, a call
-    entry, a free acknowledgement or OPEN. A waiting send does not hold up the other lanes.
+    entry, a free acknowledgement or OPEN. A waiting send does not hold up the other lanes. The exception to this
+    is stream credit (spec.md section 7.7): an ITEM or an RITEM that waits for credit holds only the later sends of
+    its own call (its ITEMs and END, or its RITEMs and REPLY), and a send of another call of the lane passes it.
   - Pings have their own order: they are one lane, they wait behind no channel and no channel waits behind them.
-  - A reply may pass a waiting call of its lane. This is the one exception: without it two links that both wait for
+  - A reply may pass a waiting call of its lane. This is the second exception: without it two links that both wait for
     call entries block each other, because the entries are held by calls that wait for the peer's replies, and the
     peer's replies wait behind its own calls. A reply is still held by a waiting publish, by a waiting reply and by a
     reply that waits for OPEN.
