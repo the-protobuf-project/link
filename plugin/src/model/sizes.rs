@@ -19,6 +19,12 @@ fn zz(x: i128) -> u64 {
     (if x >= 0 { 2 * x } else { -2 * x - 1 }) as u64
 }
 
+/// The largest number of bytes of a string or bytes value: the bytes bound if given, else for a string the character bound x 4
+/// (UTF-8). None when there is no bound. The size and the nanopb options of generator.md section 8 both read it.
+pub fn byte_bound(ty: &str, b: &Bounds) -> Option<u64> {
+    b.bytes.or(if ty == "string" { b.length.map(|l| l * 4) } else { None })
+}
+
 fn scalar(ty: &str, b: &Bounds) -> Option<u64> {
     Some(match ty {
         "bool" => 1,
@@ -134,7 +140,7 @@ impl<'a> Sizer<'a> {
             return s;
         }
         match ty {
-            "string" | "bytes" => match b.bytes.or(if ty == "string" { b.length.map(|l| l * 4) } else { None }) {
+            "string" | "bytes" => match byte_bound(ty, b) {
                 Some(n) => varint_len(n) + n,
                 None => {
                     self.err(format!("{ctx}: {ty} has no bound; add (buf.validate.field).{path}{ty}.max_len"));

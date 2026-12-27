@@ -111,6 +111,9 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
             }
         }
     }
+    if o.targets.iter().any(|t| t == "nanopb") {
+        files.extend(crate::emit::nanopb_options::files(req, &m));
+    }
     if o.lock_mode == LockMode::Update {
         files.push(("link.lock".into(), m.lock_text.clone()));
     }

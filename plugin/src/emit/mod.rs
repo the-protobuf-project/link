@@ -26,6 +26,7 @@ pub mod kotlin_service_class;
 pub mod kotlin_service_codecs;
 pub mod kotlin_service_fmt;
 pub mod kotlin_table;
+pub mod nanopb_options;
 pub mod table_c;
 pub mod table_cpp;
 pub mod table_kotlin;

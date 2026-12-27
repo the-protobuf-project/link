@@ -1,0 +1,14 @@
+# Link rules for the Logbook service. See docs/generator.md section 2.4 for every key.
+version: v1
+services:
+  - match: "acme.logbook.v1.Logbook"
+    c_prefix: logbook_link
+methods:
+  # A topic: the device publishes an entry and nobody answers it.
+  - match: "acme.logbook.v1.Logbook.PublishEntry"
+    kind: topic
+    direction: device_to_host
+  # A call from the host; the device must answer within 2 s.
+  - match: "acme.logbook.v1.Logbook.ConfigureLogbook"
+    kind: call
+    deadline_ms: 2000

@@ -1,0 +1,17 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.logbook.v1.Logbook.ConfigureLogbook
+    input: acme.logbook.v1.ConfigureLogbookRequest
+    output: acme.logbook.v1.ConfigureLogbookResponse
+    hash: d68cde4d
+    digest: be0c6874
+  - id: 33
+    kind: topic
+    name: acme.logbook.v1.Logbook.PublishEntry
+    input: acme.logbook.v1.PublishEntryRequest
+    output: acme.logbook.v1.PublishEntryResponse
+    hash: 8103b052
+    digest: 387275ca

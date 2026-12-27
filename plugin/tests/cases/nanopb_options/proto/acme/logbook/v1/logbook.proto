@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package acme.logbook.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "LogbookProto";
+option java_package = "com.acme.logbook.v1";
+
+// A logbook on a device: the device publishes entries and the host sets how the device writes them.
+service Logbook {
+  // Publishes one entry. The device sends it; the host gets no answer.
+  rpc PublishEntry(PublishEntryRequest) returns (PublishEntryResponse) {
+    option (google.api.http) = {
+      post: "/v1/entries:publishEntry"
+      body: "*"
+    };
+  }
+
+  // Sets how the device writes its entries.
+  rpc ConfigureLogbook(ConfigureLogbookRequest) returns (ConfigureLogbookResponse) {
+    option (google.api.http) = {
+      post: "/v1/logbook:configure"
+      body: "*"
+    };
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+// One measurement of an entry.
+message Sample {
+  // The channel name; at most 8 characters, so at most 32 bytes.
+  string channel = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 8
+  ];
+
+  // The value in hundredths.
+  sint32 value = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// One entry of the logbook.
+message Entry {
+  // Where an entry comes from.
+  message Origin {
+    // The name of the sensor; at most 12 bytes.
+    string sensor = 1 [
+      (google.api.field_behavior) = REQUIRED,
+      (buf.validate.field).string.max_bytes = 12
+    ];
+  }
+
+  // The title; at most 16 characters, so at most 64 bytes.
+  string title = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 16
+  ];
+
+  // Raw data of the entry; at most 20 bytes.
+  bytes raw = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).bytes.max_len = 20
+  ];
+
+  // The last values; at most 4.
+  repeated sint32 values = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).repeated.max_items = 4
+  ];
+
+  // The samples; at most 3.
+  repeated Sample samples = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).repeated.max_items = 3
+  ];
+
+  // The tags; at most 2, each at most 5 characters.
+  repeated string tags = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).repeated = {
+      max_items: 2
+      items: {string: {max_len: 5}}
+    }
+  ];
+
+  // The labels by name; at most 2 pairs, a key of at most 6 bytes, a value of at most 4 characters.
+  map<string, string> labels = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).map = {
+      max_pairs: 2
+      keys: {string: {max_bytes: 6}}
+      values: {string: {max_len: 4}}
+    }
+  ];
+
+  // The samples with a number; at most 2 pairs.
+  map<int32, Sample> numbered_samples = 7 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).map.max_pairs = 2
+  ];
+
+  // The origin of the entry.
+  Origin origin = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // How loud the entry is.
+  Severity severity = 9 [(google.api.field_behavior) = OPTIONAL];
+
+  // The chunks of a long text; at most 2, each at most 6 bytes.
+  repeated bytes chunks = 10 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).repeated = {
+      max_items: 2
+      items: {bytes: {max_len: 6}}
+    }
+  ];
+
+  // A note or a code, never both.
+  oneof detail {
+    // A note; at most 10 characters.
+    string note = 11 [(buf.validate.field).string.max_len = 10];
+    // A code; at most 3 bytes.
+    bytes code = 12 [(buf.validate.field).bytes.max_len = 3];
+  }
+}
+
+// The request to publish an entry.
+message PublishEntryRequest {
+  // The entry to publish.
+  Entry entry = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The reply of PublishEntry. It has no fields and is never sent: a topic has no reply on the wire.
+message PublishEntryResponse {}
+
+// The request to change how the device writes entries.
+message ConfigureLogbookRequest {
+  // The name of the logbook; at most 10 characters.
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 10
+  ];
+}
+
+// The settings the device uses after the change.
+message ConfigureLogbookResponse {
+  // The name now in use; at most 10 characters.
+  string name = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_len = 10
+  ];
+}
+
+// A message of the file that no method carries: nanopb gives its text a callback.
+message Scratch {
+  // Free text without a bound.
+  string text = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// How loud an entry is.
+enum Severity {
+  // Not set.
+  SEVERITY_UNSPECIFIED = 0;
+  // Worth a line in the log.
+  SEVERITY_INFO = 1;
+  // Needs a person.
+  SEVERITY_ALERT = 2;
+}

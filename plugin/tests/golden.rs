@@ -107,7 +107,7 @@ cases!(stream_service, stream_service_device, stream_service_host, stream_lint, 
 cases!(kotlin_acked);
 cases!(kotlin_acme, kotlin_acme_device, kotlin_acme_host, kotlin_stream, kotlin_stream_device, kotlin_stream_host);
 cases!(topic_reply_message, topic_reply_error);
-cases!(starter);
+cases!(starter, nanopb_options, starter_nanopb);
 cases!(two_services_one_package, two_services_two_packages);
 cases!(starter_device, starter_host, two_services_one_package_device, two_services_one_package_host);
 cases!(two_services_two_packages_device, two_services_two_packages_host);

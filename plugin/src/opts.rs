@@ -35,7 +35,7 @@ pub const DEFAULT_API: Api = Api::Service;
 /// The parsed parameters.
 #[derive(Clone, Debug)]
 pub struct Opts {
-    /// Targets: c, cpp, contract, kotlin.
+    /// Targets: c, cpp, contract, kotlin, nanopb.
     pub targets: Vec<String>,
     /// Path of link.yaml.
     pub config: Option<String>,
@@ -108,10 +108,10 @@ pub fn parse(s: &str) -> Result<Opts, String> {
         }
     }
     if o.targets.is_empty() {
-        return Err("parameter target is required (c, cpp, contract, kotlin)".into());
+        return Err("parameter target is required (c, cpp, contract, kotlin, nanopb)".into());
     }
-    if let Some(t) = o.targets.iter().find(|t| !["c", "cpp", "contract", "kotlin"].contains(&t.as_str())) {
-        return Err(format!("unknown target \"{t}\" (c, cpp, contract, kotlin)"));
+    if let Some(t) = o.targets.iter().find(|t| !["c", "cpp", "contract", "kotlin", "nanopb"].contains(&t.as_str())) {
+        return Err(format!("unknown target \"{t}\" (c, cpp, contract, kotlin, nanopb)"));
     }
     if o.lock.is_none() {
         o.lock = o.config.as_ref().map(|c| match c.rfind('/') {
