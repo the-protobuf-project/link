@@ -1,0 +1,7 @@
+"""The starter example as a Bazel package: it only exports the serialized descriptor set of its proto, for tests of other modules."""
+
+package(default_visibility = ["//visibility:public"])
+
+# The FileDescriptorSet of proto/acme/thermo/v1/thermo.proto with its imports (README.md says which command writes it and
+# tools/check_starter_descriptor.sh checks it). runtime-kotlin reads it as @tpp_link//examples/starter:thermo.binpb.
+exports_files(["thermo.binpb"])

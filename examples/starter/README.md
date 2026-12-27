@@ -7,6 +7,8 @@ starting point for a new Link service: copy the folder and rename the package.
 | --- | --- |
 | `proto/acme/thermo/v1/thermo.proto` | The service `acme.thermo.v1.Thermometer` and its messages (proto3) |
 | `link.yaml` | The Link rules: which method is a topic, a call or a stream, channels and deadlines |
+| `thermo.binpb` | The serialized descriptor set of the proto (with its imports), for tests of other modules; see "The descriptor set" |
+| `BUILD.bazel` | Exports `thermo.binpb` to other Bazel modules as `@tpp_link//examples/starter:thermo.binpb` |
 | `link.lock` | Not committed: the first run of the generator writes it (see "Generate code") |
 
 ## The service
@@ -66,6 +68,26 @@ The golden case `starter` of the plugin (`plugin/tests/cases/starter`) is genera
 (`plugin/tests/starter.rs`) fails when its copies of the proto or of `link.yaml` differ from this folder, so the files above are
 the golden files of that case, byte for byte. A second service in the same run, and the use of the generated code on a device and
 on a host, are in docs/generator.md 12.11.
+
+## The descriptor set
+
+`thermo.binpb` is a `google.protobuf.FileDescriptorSet` of the proto, imports included, written by protoc 37.0 with this command, run
+in this folder (the two stand-in files for `google/api` and `buf/validate` are the ones the plugin tests use, so nothing is
+fetched):
+
+```sh
+protoc --include_imports --descriptor_set_out=thermo.binpb -I proto -I ../../plugin/tests/common proto/acme/thermo/v1/thermo.proto
+```
+
+`tools/check_starter_descriptor.sh` runs the same command into a temporary folder and compares the bytes with the committed file
+(exit 1 on a difference, and 2 when protoc is not version 37.0; `PROTOC=<path>` picks another binary); `--write` rewrites the file.
+Run it after every change of `proto/`. It is a script and not a Bazel test because protoc is neither a dependency of this
+repository's Bazel module nor on the PATH of a sandboxed test, and a test that skipped without protoc would check nothing. Only the
+messages of `acme/thermo/v1/thermo.proto` mean anything in the file: the other files in it are the stand-ins and the standard
+protos.
+
+The file exists for runtime-kotlin, whose starter host builds the same messages by hand (`Schema.kt`) and has a test that compares
+them with this file; the host could load this file instead of building them, which it does not do for now.
 
 ## Why the proto looks the way it does
 
