@@ -159,6 +159,10 @@ A rule whose `match` is the full name of the method, with no wildcard, silences 
 ## 3. The resolved Model
 Built once in model/. Targets only spell names. Every default and every check is here.
 
+<p align="center">
+  <img src="assets/generator-model.svg" alt="The plugin reads the request, link.yaml, the lock and optional facts, builds one Model with every default and check, and the targets only spell names from it." width="900">
+</p>
+
 | Level | Field | Content |
 | --- | --- | --- |
 | Model | services | in the order of the files to generate sorted by path, the services of a file in file order |

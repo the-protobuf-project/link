@@ -10,6 +10,10 @@ Every byte, callback, counter and state in the files comes from the spec text, b
 after the corrections of the sheets S1 to S9, T1 to T19 and E1 to E13 (sheet 8) and of the consistency check of f72367a; what they decided is stated in the sections they
 name, and a case checks it.
 
+<p align="center">
+  <img src="assets/vectors-flow.svg" alt="The vectors are written by scripts from the spec, and the harness of each runtime reads every file and passes when every case passes." width="900">
+</p>
+
 ## 1. Files
 
 | File | Cases | What it holds |

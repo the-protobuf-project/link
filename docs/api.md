@@ -17,6 +17,10 @@ SetInterval (call, acknowledged, channel 2, id 33). The phone subscribes to the 
 the hand-assigned table positions 1 and 2 (id = position + 31). Payloads are protobuf; the codec functions are written
 by hand or come from nanopb, and Link never looks inside them. No generator is used.
 
+<p align="center">
+  <img src="assets/call.svg" alt="A call is four packets: the phone sends a REQUEST, the device acknowledges it, runs the handler once and sends a REPLY, which the phone acknowledges." width="900">
+</p>
+
 Every example opens its link with the Connect function of its language (section 1.4), over UDP. The UDP driver of C and
 C++ is one source over a sockets port (POSIX sockets on a computer, lwIP on a board, section 7.1), and no example has run on
 a board. Over Bluetooth the phone changes one line (Bluetooth.connect, section 1.3). A device that is itself a BLE
@@ -1413,6 +1417,10 @@ first nonce of a driver's link comes from the same source.
 ## 7. The transport interface
 A transport is everything under Link: BLE GATT, a serial port, UDP, a test pair. Link never calls it; the application
 (or pump) moves bytes between the two. A transport states six facts and offers four operations.
+
+<p align="center">
+  <img src="assets/api-transport.svg" alt="Link never calls the transport: a pump moves units from the transport into the core with receive, and from the core to the transport with poll_send and send." width="900">
+</p>
 
 | Item | Meaning |
 |---|---|

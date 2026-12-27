@@ -3,6 +3,10 @@
 How the two starter devices (C and C++, runtime-cpp `link/examples/starter`) get their messages and codecs from nanopb, from the proto to the build and the sizes. Every command is the one that was run
 (2026-12-27, macOS, protoc 37.0), with the paths of the machine as variables. The adapter that joins nanopb to Link is `link/adapters/nanopb` of runtime-cpp; its README has the size rule and the tests.
 
+<p align="center">
+  <img src="assets/nanopb-files.svg" alt="protoc-gen-link writes the service API and the options file; nanopb reads the options file and writes the messages; the device builds both." width="900">
+</p>
+
 | | |
 | --- | --- |
 | nanopb | 0.4.9.3 tested (commit 93550bb52a62), licence **zlib**, https://github.com/nanopb/nanopb |

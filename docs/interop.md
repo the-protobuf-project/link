@@ -6,6 +6,10 @@ peer can be written from this page alone. There are two profiles: lockstep (sect
 UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin (api.md sections 2 and 7 give the
 API a peer wraps; spec.md section 7.6 gives the checks; section 8 adds streaming calls).
 
+<p align="center">
+  <img src="assets/interop-peers.svg" alt="The orchestrator sends each peer commands on stdin and reads answers and units on stdout; it carries each peer's units to the other through a bad link and checks the results." width="900">
+</p>
+
 ## 1. Lines
 
 - ASCII, one command per line ending in LF. One CR directly before the LF is dropped; any other CR is part of its word. Words are separated by exactly one space: a double space or a space
