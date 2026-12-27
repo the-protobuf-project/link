@@ -1,0 +1,69 @@
+# Updates: the store, the journal and the history
+
+Status: design. The states that these records describe are in [states.md](states.md); the store calls are in [platform.md](platform.md) section 5.
+
+## 1. What the store must give
+
+The core needs three durable things. The platform decides where they live (an NVS namespace, a settings area, two flash sectors of its own); the contract is what matters.
+
+| Object | Holds | Rule the store keeps |
+| --- | --- | --- |
+| Journal | Records of 96 bytes of the attempt that is active, or the last one. A ring: new records go after old ones; the oldest are overwritten. | An append either shows up whole or not at all to a reader, also after a power cut inside it or inside the erase it needed. The newest complete record survives every cut. The ring spans at least two erase units, and the unit that is erased is erased only after the newest record sits safely in the other one. |
+| History | Records of 96 bytes, one per attempt that ended, newest kept. At least 8, at most 32. | The same rule. |
+| Manifest | The 176 bytes of the signed manifest of the active attempt, with its attempt_id and a CRC. One copy is enough: it is written before the OFFERED record that names it. | A read returns the whole blob that was last written whole, or "none". |
+
+A store that cannot keep the rule (a raw flash with no care) is not a store; the fake store of the tests keeps it by construction and the adaptors must show how they do (platform.md section 7).
+
+## 2. The record
+
+Fixed 96 bytes, little endian, a multiple of 16 so that flash encryption (16-byte units) can write it whole.
+
+| Offset | Size | Field | Rule |
+| --- | --- | --- | --- |
+| 0 | 4 | magic | ASCII `UPJR`. An erased cell (all 0xFF) or any other value is "no record here". |
+| 4 | 4 | seq | Rises by 1 with every record of the journal. The newest is the greatest, compared modulo 2^32 with half the range as the window. |
+| 8 | 4 | attempt_id | Of the attempt. |
+| 12 | 1 | layout | 1. |
+| 13 | 1 | state | The number of UpdateState (messages.md section 2): 2 to 10. |
+| 14 | 1 | reason | The number of UpdateReason. |
+| 15 | 1 | slot | The index of the slot that this attempt writes. |
+| 16 | 4 | offset | Durable bytes of the image (section 3). |
+| 20 | 4 | size | image_size of the manifest. |
+| 24 | 32 | image_digest | From the manifest. |
+| 56 | 8 | to_version | Layout of manifest.md section 1. |
+| 64 | 8 | from_version | The version that ran when the attempt began. |
+| 72 | 4 | security_version | Of the attempt. |
+| 76 | 4 | uptime_s | Seconds since boot when the record was written; for the history only, never compared. |
+| 80 | 4 | flags | 0 in v1. |
+| 84 | 4 | security_floor | The floor valid after this record (section 6). |
+| 88 | 4 | reserved | 0. |
+| 92 | 4 | crc32 | CRC-32/ISO-HDLC, the CRC of spec.md 4.3 (poly 0x04C11DB7, init 0xFFFFFFFF, reflected, xorout 0xFFFFFFFF, check value 0xCBF43926 for the ASCII digits 1 to 9), over bytes 0 to 91, no nonce prefix. |
+
+**Torn writes.** A record that was cut has a magic that may be right and a CRC that is wrong (or an erased tail), and the reader skips it. The newest valid record is the state. A cut inside an erase leaves the other unit whole by the rule of section 1. This CRC finds accidents. It is NOT protection against an attacker: anyone who can write the flash can compute it, and the journal is not signed and not encrypted. The core writes no cryptography of its own; the signature is checked on the manifest (manifest.md), and the platform's own checks stand beside it.
+
+**Evolution.** A later layout may use the reserved bytes and the flags, and may add states and reasons, but never moves a field, never changes the CRC range and never changes the magic. An old image after a rollback reads a record of a later layout by the fields above. A state number it does not know is read as an end state with reason STORE_ERROR; a magic it does not know is "no record", and the core does not write over a log whose records it cannot read until the application says so (counted). An image that boots after a rollback must therefore always be able to read the records of the one that was rolled back; the tests have a record of every earlier layout (tests.md section 5).
+
+## 3. Durable offsets
+
+The offset in a record is the number of bytes of the image that are on flash and that no later write can damage. It is always a multiple of the erase unit of the slot (erase_size), or equals size. So:
+
+- A checkpoint is written when a write crosses a multiple of erase_size, after slot sync, and at the end of the image. Not at every chunk: 1 MiB at 4096 bytes is 256 records, about six fills of a unit of 42 records; with a ring of two units about three erases of each per MiB. At 100,000 cycles that is tens of thousands of MiB (an estimate; the part's data sheet has the real figure).
+- A resume starts at the durable offset. The adaptor erases from there on, so no byte is ever programmed twice without an erase (platform.md section 4, slot begin). At most erase_size bytes plus the staged chunks are sent again. On parts with large sectors (some STM32 at 128 KiB) that is more airtime; the cost is the price of never trusting a half-written sector.
+- While the device runs, its live offset (bytes written, any multiple of 16) is what it reports; after a restart it reports the durable one.
+- A cut inside a slot write leaves bytes above the durable offset in any state. Nothing reads them: the next begin erases them.
+
+## 4. The slot at the end of an attempt
+
+An end state does not erase the slot: an erase can take seconds, and the content is harmless (the manifest of the next attempt and the digest decide whether anything boots). The slot is erased by slot begin when the next attempt receives its first chunk (states.md, row 2). An attempt that ended after SWITCHING leaves the other slot holding the image that was tried; the platform treats it as invalid (ESP-IDF: ABORTED or INVALID in the OTA data, esp_flash_partitions.h; MCUboot: reverted).
+
+## 5. Verification at apply
+
+Apply is the last step that can still be refused, so it verifies again, in the same boot, before it touches the boot interface: (1) read the manifest from the store and check that its attempt_id and body are those of the journal; (2) verify the signature over the body again with the application's key; (3) read the slot back from 0 to size, hash it, compare with the manifest. Only then the SWITCHING record and the boot call follow. Why again, when VERIFYING did it: READY can last a long time and span restarts, and a record in a store is only protected against accidents (section 2). The cost is one more pass over the flash and one signature check; the verification of VERIFYING stays, for an early FAILED.
+
+## 6. The security floor
+
+The floor is the lowest security_version the device accepts (manifest.md section 4). Every record carries it. At CONFIRMED the new record carries max(floor, security_version of the attempt); every other record copies the floor of the one before. The device's floor is the highest floor of the newest valid record of the journal and the newest of the history, so the loss of one log does not lower it. It is software only: it does not stop someone who can erase both logs, and it is not the eFuse anti-rollback of ESP-IDF, which the owner has not enabled and which is not in this design (threats.md).
+
+## 7. The history
+
+When an attempt reaches an end state, the same record is appended to the history (states.md, row 14). The history holds the last N (default 8) ended attempts: attempt_id, the end state and reason, the versions, the size, the digest, the security version, uptime_s. No wall time: the device has none; the updater adds its own times (tracking.md). GetUpdateStatus answers from the journal and the newest history record; ListUpdateAttempts streams the history and then the active attempt, newest first. Nothing is lost by a new offer: it appends to the journal only. An attempt that ended while the history was being written is repaired at start: an end state in the journal whose attempt_id is missing in the history is appended again (the history never holds two records of one attempt).
