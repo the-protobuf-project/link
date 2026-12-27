@@ -34,14 +34,14 @@ Fixed 96 bytes, little endian, a multiple of 16 so that flash encryption (16-byt
 | 64 | 8 | from_version | The version that ran when the attempt began. |
 | 72 | 4 | security_version | Of the attempt. |
 | 76 | 4 | uptime_s | Seconds since boot when the record was written; for the history only, never compared. |
-| 80 | 4 | flags | Bits 0 to 7: for a ROLLED_BACK record, the tpp_updates_reset of the boot that wrote it (platform.md section 3), else 0. The other bits are 0 in v1. |
+| 80 | 4 | flags | Bits 0 to 7: for a ROLLED_BACK record, the tpp_updates_reset of the boot that wrote it (platform.md section 3), else 0. Bit 8: the restart after SWITCHING was already tried once (states.md section 4, row 2). The other bits are 0 in v1. |
 | 84 | 4 | security_floor | The floor valid after this record (section 6). |
-| 88 | 4 | reserved | 0. |
+| 88 | 4 | image_tag | The first 4 bytes of the platform's own identity of the image in the target slot (slot image_tag), set from READY on, else 0. It tells the restore table which image runs (states.md section 4); it is not security. |
 | 92 | 4 | crc32 | CRC-32/ISO-HDLC, the CRC of spec.md 4.3 (poly 0x04C11DB7, init 0xFFFFFFFF, reflected, xorout 0xFFFFFFFF, check value 0xCBF43926 for the ASCII digits 1 to 9), over bytes 0 to 91, no nonce prefix. |
 
 **Torn writes.** A record that was cut has a magic that may be right and a CRC that is wrong (or an erased tail), and the reader skips it. The newest valid record is the state. A cut inside an erase leaves the other unit whole by the rule of section 1. This CRC finds accidents. It is NOT protection against an attacker: anyone who can write the flash can compute it, and the journal is not signed and not encrypted. The core writes no cryptography of its own; the signature is checked on the manifest (manifest.md), and the platform's own checks stand beside it.
 
-**Evolution.** A later layout may use the reserved bytes and the flags, and may add states and reasons, but never moves a field, never changes the CRC range and never changes the magic. An old image after a rollback reads a record of a later layout by the fields above. A state number it does not know is read as an end state with reason STORE_ERROR; a magic it does not know is "no record", and the core does not write over a log whose records it cannot read until the application says so (counted). An image that boots after a rollback must therefore always be able to read the records of the one that was rolled back; the tests have a record of every earlier layout (tests.md section 5).
+**Evolution.** A later layout may use the unused flag bits, and may add states and reasons, but never moves a field, never changes the CRC range and never changes the magic. An old image after a rollback reads a record of a later layout by the fields above. A state number it does not know is read as an end state with reason STORE_ERROR; a magic it does not know is "no record", and the core does not write over a log whose records it cannot read until the application says so (counted). An image that boots after a rollback must therefore always be able to read the records of the one that was rolled back; the tests have a record of every earlier layout (tests.md section 5).
 
 ## 3. Durable offsets
 
@@ -50,6 +50,7 @@ The offset in a record is the number of bytes of the image that are on flash and
 - A checkpoint is written when a write crosses a multiple of erase_size, after slot sync, and at the end of the image. Not at every chunk: 1 MiB at 4096 bytes is 256 records, about six fills of a unit of 42 records; with a ring of two units about three erases of each per MiB. At 100,000 cycles that is tens of thousands of MiB (an estimate; the part's data sheet has the real figure).
 - A resume starts at the durable offset. The adaptor erases from there on, so no byte is ever programmed twice without an erase (platform.md section 4, slot begin). At most erase_size bytes plus the staged chunks are sent again. On parts with large sectors (some STM32 at 128 KiB) that is more airtime; the cost is the price of never trusting a half-written sector.
 - While the device runs, its live offset (bytes written, any multiple of 16) is what it reports; after a restart it reports the durable one.
+- When the slot cannot resume (capability bit 0 clear, platform-map.md section 2), the core writes no checkpoint: every restart begins at 0.
 - A cut inside a slot write leaves bytes above the durable offset in any state. Nothing reads them: the next begin erases them.
 
 ## 4. The slot at the end of an attempt

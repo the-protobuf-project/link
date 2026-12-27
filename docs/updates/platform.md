@@ -30,13 +30,13 @@ Status: design, a sketch of C declarations, not a header. The style is Link's po
 | Table | Function | May block | Typical worst case (assumed: check the part's data sheet) |
 | --- | --- | --- | --- |
 | boot | info | no | reads the boot records: under 1 ms |
-| boot | mark_trial, confirm, request_rollback | yes | one flash write with an erase of a small sector: tens of ms |
+| boot | mark_trial, confirm, request_rollback, cancel_trial | yes | one flash write with an erase of a small sector: tens of ms |
 | boot | reboot | does not return | |
 | slot | info | no | |
-| slot | begin | yes | an erase of the area from resume_at, or none when the adaptor erases inside write |
+| slot | begin | yes | none when the adaptor erases inside write (the rule); an erase of the whole area otherwise: seconds |
 | slot | write | yes | a program of the chunk, plus the erase of the next unit when it is crossed: up to hundreds of ms |
 | slot | sync | yes | one program of the buffered block |
-| slot | read | short | a flash read; no erase |
+| slot | read, image_tag | short | a flash read; no erase |
 | slot | finish | yes | the platform's own check of the whole image: it can read all of it |
 | slot | erase | yes | seconds for a large slot; called only on the application's request |
 | store | info, log_read, blob_read | short | |
@@ -76,6 +76,7 @@ typedef struct tpp_updates_boot_info {
     uint8_t running_version[8];         /**< the running version: major u8, minor u8, revision u16, build u32, little endian */
     uint8_t reset_reason;               /**< a tpp_updates_reset: why this boot happened */
     uint8_t reserved[3];                /**< zero */
+    uint32_t running_image_tag;         /**< the first 4 bytes of the platform's own identity of the running image (see slot image_tag), 0 when it has none */
     uint32_t capabilities;              /**< bit 0 trial boot, bit 1 rollback in a trial; the others zero; the core builds the bits of messages.md from these and the slot */
 } tpp_updates_boot_info;
 
@@ -91,6 +92,8 @@ typedef struct tpp_updates_boot_ops {
     int32_t (*confirm)(void *user);
     /** Marks the running image unfit and the other slot the one to boot, without restarting. May block. On a platform whose bootloader reverts by itself at the next reset (MCUboot) it does nothing and returns OK. */
     int32_t (*request_rollback)(void *user);
+    /** Forgets a pending trial, so that the next boot runs the old image; a no-op when nothing is pending. Used when a mark_trial failed or did not take. May block. UNSUPPORTED when the platform cannot. */
+    int32_t (*cancel_trial)(void *user);
     /** Restarts the device now. Does not return when it works; returns an error when the platform cannot restart. */
     int32_t (*reboot)(void *user);
 } tpp_updates_boot_ops;
@@ -115,12 +118,14 @@ typedef struct tpp_updates_slot_ops {
     void *user;                         /**< passed to every function */
     /** Fills out. Never changes anything. */
     int32_t (*info)(void *user, tpp_updates_slot_info *out);
-    /** Prepares to receive size bytes, continuing at resume_at (0, or a multiple of erase_size not above size). Everything from resume_at on is erased now or before it is written, so that no byte is programmed twice without an erase; bytes below resume_at are kept. NO_SPACE when size is above capacity; BAD_STATE when the slot is the running one or a begin is open. May block. */
+    /** Prepares to receive size bytes, continuing at resume_at (0, or a multiple of erase_size not above size). Everything from resume_at on is erased before it is written, and an adaptor SHOULD erase as the writes reach each unit so that begin does not hold the loop for seconds (ESP-IDF: OTA_WITH_SEQUENTIAL_WRITES), so that no byte is programmed twice without an erase; bytes below resume_at are kept. NO_SPACE when size is above capacity; BAD_STATE when the slot is the running one or a begin is open. May block. */
     int32_t (*begin)(void *user, uint32_t size, uint32_t resume_at);
     /** Writes len bytes at offset, which equals the end of the last write (INVALID_ARGUMENT otherwise). len is a multiple of 16 except for the write that ends the image. May block. */
     int32_t (*write)(void *user, uint32_t offset, const uint8_t *data, uint32_t len);
     /** Makes durable what can be made durable without padding, and sets *durable to the number of bytes at the start of the slot that are stable on flash (at most the bytes written; it may stay behind by a partial unit that the platform buffers). Never pads. May block. */
     int32_t (*sync)(void *user, uint32_t *durable);
+    /** After finish, sets *tag to the first 4 bytes of the platform's own identity of the image in the slot (a hash the platform already keeps), or 0 when it has none. It names the image in the restore table of states.md; it is not security. */
+    int32_t (*image_tag)(void *user, uint32_t *tag);
     /** Reads len bytes at offset from the slot, also the bytes of an earlier boot. The read-back of the digest uses it. CORRUPT on a read error. */
     int32_t (*read)(void *user, uint32_t offset, uint8_t *out, uint32_t len);
     /** Ends the writing: flushes the partial unit (padding with the erased value) and runs the platform's own check of the image. REJECTED when the platform refuses it. May block. */

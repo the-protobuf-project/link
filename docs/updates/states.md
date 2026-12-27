@@ -29,13 +29,13 @@ IDLE is derived, not stored. An end state stays readable in GetUpdateStatus and 
 | 2 | OFFERED | The first item arrives (offset 0); the precheck hook says OK | journal DOWNLOADING (offset 0); slot begin (erases) | DOWNLOADING |
 | 3 | DOWNLOADING | A write crosses a multiple of erase_size | slot sync; journal DOWNLOADING (offset = the boundary) | DOWNLOADING |
 | 4 | DOWNLOADING | The offset reaches size | slot sync; slot finish; journal VERIFYING (offset = size) | VERIFYING |
-| 5 | VERIFYING | The digest read back equals the manifest | journal READY | READY |
+| 5 | VERIFYING | The digest read back equals the manifest | slot image_tag; journal READY (it carries the tag) | READY |
 | 6 | VERIFYING | The digest differs, or a read fails | journal FAILED (DIGEST_MISMATCH or SLOT_ERROR) | FAILED |
 | 7 | DOWNLOADING | A slot write, sync or finish fails | journal FAILED (SLOT_ERROR, or PLATFORM_REJECTED when finish refused the image) | FAILED |
 | 8 | OFFERED to READY | CancelUpdate | journal FAILED (CANCELLED) | FAILED |
 | 9 | READY | ApplyUpdate; the precheck says OK; the digest and the signature verify again (journal.md section 5) | journal SWITCHING; boot mark trial; reply; wait; restart | SWITCHING |
 | 10 | READY | ApplyUpdate; the new check fails | journal FAILED (DIGEST_MISMATCH or SIGNATURE_RECHECK) | FAILED |
-| 11 | READY | ApplyUpdate; boot mark trial fails | journal FAILED (BOOT_ERROR) | FAILED |
+| 11 | READY | ApplyUpdate; boot mark trial fails | journal FAILED (BOOT_ERROR); boot cancel trial, because a failed mark may have left a part of itself | FAILED |
 | 12 | TRIAL | Health OK and the confirm mode is met (section 5) | boot confirm; journal CONFIRMED with the new security floor | CONFIRMED |
 | 13 | TRIAL | The health hook says FAILED, or the trial times out, or RollbackUpdate | journal ROLLED_BACK (HEALTH_FAILED, CONFIRM_TIMEOUT, HOST_ROLLBACK); boot request rollback; restart | ROLLED_BACK |
 | 14 | any end state | An end state is written | the same record is appended to the history (journal.md section 7) | |
@@ -66,22 +66,25 @@ The invariants that the tests check after every cut (tests.md section 2): the st
 
 ## 4. What a start does (restore)
 
-At start the core reads the latest valid journal record and asks boot for its info (platform.md section 3), then follows the first row that matches. Trial states of the platform are NONE, PENDING (marked, not yet booted), RUNNING_UNCONFIRMED (the target runs on trial), REVERTED (the target failed its trial; the old image runs).
+At start the core reads the latest valid journal record and asks boot for its info (platform.md section 3), then follows the first row that matches. Trial states of the platform are NONE (nothing pending, a confirmed image runs), PENDING (marked, not yet booted), RUNNING_UNCONFIRMED (a first boot on trial), REVERTED (a trial failed and the old image runs; only platforms that can tell). "The running image is the attempt's" means running_image_tag equals image_tag of the record when both are not 0, else the running version equals to_version; it never means "the slot index is the target", because after a swap MCUboot runs the new image from the primary slot.
 
 | # | Journal | Platform | Action |
 | --- | --- | --- | --- |
-| 1 | none, or an end state | any | IDLE. A platform that says RUNNING_UNCONFIRMED with no matching attempt is an unknown image: the core confirms nothing and the application decides (counted). |
-| 2 | SWITCHING | PENDING | Restart again; stay SWITCHING. |
-| 3 | SWITCHING | NONE, running slot is the old one | Journal ROLLED_BACK (NOT_SWITCHED). |
-| 4 | SWITCHING | RUNNING_UNCONFIRMED, running slot is the target, version equals to_version | Journal TRIAL; start the trial timer; keep awake on. |
-| 5 | SWITCHING | RUNNING_UNCONFIRMED, version differs | Journal ROLLED_BACK (VERSION_MISMATCH); request rollback; restart. |
-| 6 | TRIAL | REVERTED, or NONE with the old slot running | Journal ROLLED_BACK (TRIAL_RESET); the reset reason of boot info goes into the record. |
-| 7 | TRIAL | Confirmed, target running | Journal CONFIRMED (the confirm was made, the record was not). |
+| 1 | none, or an end state | NONE or REVERTED: not on trial, nothing pending | IDLE. |
+| 2 | SWITCHING | PENDING | Bit 8 of flags clear: journal SWITCHING again with bit 8 set, then restart. Bit 8 set (one restart did not take the slot): boot cancel trial, journal FAILED (BOOT_ERROR). One restart, never a loop. |
+| 3 | SWITCHING | NONE or REVERTED | Journal ROLLED_BACK (NOT_SWITCHED). |
+| 4 | SWITCHING | RUNNING_UNCONFIRMED, the running image is the attempt's | Journal TRIAL; start the trial timer; keep awake on. |
+| 5 | SWITCHING | RUNNING_UNCONFIRMED, another image | Journal ROLLED_BACK (VERSION_MISMATCH); request rollback; restart. |
+| 6 | TRIAL | NONE or REVERTED, and the running image is not the attempt's (the old image) | Journal ROLLED_BACK (TRIAL_RESET); the reset reason of boot info goes into the flags of the record. |
+| 7 | TRIAL | NONE, and the running image is the attempt's (confirmed) | Journal CONFIRMED (the confirm was made, the record was not). |
 | 8 | TRIAL | RUNNING_UNCONFIRMED | The core restarted without a reset: stay TRIAL, timer restarts. |
 | 9 | OFFERED | any | Stay. The manifest must read back with the same attempt_id, or journal FAILED (STORE_ERROR). |
 | 10 | DOWNLOADING | any | Stay, live offset = the durable offset. |
 | 11 | VERIFYING | any | Read the digest again. |
 | 12 | READY | any | Stay. The slot is checked again at apply, not here. |
+| 13 | ROLLED_BACK or FAILED | RUNNING_UNCONFIRMED, the running image is the attempt's | The end was written and the platform step was not done (a cut, or a restart without a reset): request rollback, restart; counted. |
+| 14 | ROLLED_BACK or FAILED | PENDING | The end was written and the mark is still on (a failed mark_trial, or a cut before the rollback): boot cancel trial; counted. |
+| 15 | none, CONFIRMED, or an end state | RUNNING_UNCONFIRMED, the running image is no attempt's | An unknown image: the core confirms nothing and the application decides; counted. |
 
 ## 5. Confirm: who, when, and the timeout
 
