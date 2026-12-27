@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package tpp.updates.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "tpp/updates/v1/enums.proto";
+import "tpp/updates/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "TransferProto";
+option java_package = "dev.tpp.updates.v1";
+
+// The request to hand a signed release to the device.
+message OfferUpdateRequest {
+  // The attempt, a nonzero number chosen by the updater.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The signed manifest of the release.
+  SignedManifest manifest = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // A wish for the chunk size in bytes, a multiple of 16 and at most 240; zero means no wish. The device picks the chunk
+  // size.
+  int32 preferred_chunk = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 0, lte: 240}
+  ];
+}
+
+// The answer of the device to an offer.
+message OfferUpdateResponse {
+  // Whether the offer was taken, taken before, or refused.
+  Decision decision = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Why the offer was refused; unspecified otherwise.
+  UpdateReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The state of the attempt after the call.
+  UpdateState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The offset at which the updater continues; zero for a fresh attempt.
+  int64 offset = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The chunk size in bytes that the updater uses until this attempt ends: a multiple of 16, at most 240, and zero when the
+  // offer is refused.
+  int32 chunk_size = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 240}
+  ];
+
+  // The attempt that blocks the offer, when the reason is that an attempt is active.
+  sfixed32 current_attempt_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // A hint for the busy and battery-low reasons: when to try again, up to one day; zero means unknown.
+  google.protobuf.Duration retry_delay = 7 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 86400}}
+  ];
+}
+
+// One chunk of the image.
+message UploadImageRequest {
+  // The attempt this chunk belongs to.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The position of the first byte of the data in the image.
+  int64 offset = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The chunk: a multiple of 16 bytes unless it ends the image, and at most the chunk size of the attempt (240 at most).
+  bytes data = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).bytes = {min_len: 1, max_len: 240}
+  ];
+}
+
+// The answer of the device when an upload call ends.
+message UploadImageResponse {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The offset the device holds when the stream ended.
+  int64 stored_offset = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The state of the attempt.
+  UpdateState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Unspecified, or busy or battery-low when the precheck refused the call at its first item.
+  UpdateReason reason = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // A hint with that reason: when to try again, up to one day.
+  google.protobuf.Duration retry_delay = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 86400}}
+  ];
+}

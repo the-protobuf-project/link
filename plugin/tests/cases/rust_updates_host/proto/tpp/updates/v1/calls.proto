@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package tpp.updates.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "tpp/updates/v1/enums.proto";
+import "tpp/updates/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "CallsProto";
+option java_package = "dev.tpp.updates.v1";
+
+// The request to read the device facts and the state of an attempt.
+message InspectUpdateStatusRequest {
+  // The attempt to read; zero asks for the latest attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// The device facts and the state of the attempt that was asked for.
+message InspectUpdateStatusResponse {
+  // The facts of the device.
+  DeviceInfo device = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The attempt asked for; absent when the history is empty.
+  AttemptStatus attempt = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to verify again, mark the slot for one trial boot and restart.
+message ApplyUpdateRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The wait between the reply and the restart, from 200 ms to 60 s, so that the reply is acknowledged. Zero means the
+  // device default of one second.
+  google.protobuf.Duration reboot_delay = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 60}}
+  ];
+}
+
+// The answer of the device to an apply.
+message ApplyUpdateResponse {
+  // Whether the apply was taken now, taken before, or refused.
+  Decision decision = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The refusal: busy, battery low or trial pending; unspecified otherwise.
+  UpdateReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The state of the attempt; switching when the apply was taken.
+  UpdateState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to confirm a trial boot from the updater's side.
+message ConfirmUpdateRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The state after the confirm.
+message ConfirmUpdateResponse {
+  // Trial while the device still waits for its health check, confirmed when done.
+  UpdateState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to give up a trial boot and restart on the old image.
+message RevertUpdateRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The state after the rollback.
+message RevertUpdateResponse {
+  // Rolled back; the restart follows the reply by one second.
+  UpdateState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to end an attempt before the switch.
+message CancelUpdateRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The state after the cancel.
+message CancelUpdateResponse {
+  // Failed with the reason cancelled, or the state the attempt already had when it had ended.
+  UpdateState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to read the history of attempts.
+message ReplayUpdateAttemptsRequest {
+  // How many attempts to send at most, from 1 to 32, newest first.
+  int32 max_count = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 32}
+  ];
+}
+
+// One attempt of the history.
+message ReplayUpdateAttemptsResponse {
+  // An ended or active attempt; the offset of an ended attempt is its last durable one.
+  AttemptStatus attempt = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The progress of an attempt, published by the device while it downloads and verifies.
+message PublishUpdateProgressRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The state of the attempt.
+  UpdateState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The bytes of the image the device holds.
+  int64 offset = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The image size in bytes.
+  int64 size = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+}
+
+// The reply of PublishUpdateProgress. It has no fields and is never sent: a topic has no reply on the wire.
+message PublishUpdateProgressResponse {}
+
+// A change of state that the updater should not miss.
+message PublishUpdateEventRequest {
+  // The attempt.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The state the attempt entered.
+  UpdateState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Why, for a rollback or a failure; unspecified otherwise.
+  UpdateReason reason = 3 [(google.api.field_behavior) = REQUIRED];
+
+  // The version that ran when the event was made.
+  Version running_version = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The reply of PublishUpdateEvent. It has no fields and is never sent: a topic has no reply on the wire.
+message PublishUpdateEventResponse {}

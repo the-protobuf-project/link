@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package tpp.updates.v1;
+
+
+
+option java_multiple_files = true;
+option java_outer_classname = "EnumsProto";
+option java_package = "dev.tpp.updates.v1";
+
+// The stage of an update attempt on the device. IDLE is derived and never stored; ROLLED_BACK, FAILED and CONFIRMED end
+// an attempt and stay readable until the next offer.
+enum UpdateState {
+  // Never sent.
+  UPDATE_STATE_UNSPECIFIED = 0;
+  // No active attempt: nothing recorded, or the latest attempt ended.
+  UPDATE_STATE_IDLE = 1;
+  // An offer was accepted; no byte received.
+  UPDATE_STATE_OFFERED = 2;
+  // Receiving the image.
+  UPDATE_STATE_DOWNLOADING = 3;
+  // All bytes are in the slot; the digest is being checked.
+  UPDATE_STATE_VERIFYING = 4;
+  // Verified; waiting for apply.
+  UPDATE_STATE_READY = 5;
+  // The device is marking the slot for one trial boot and restarting.
+  UPDATE_STATE_SWITCHING = 6;
+  // The new image runs once and is not yet confirmed.
+  UPDATE_STATE_TRIAL = 7;
+  // Ended well: the new image is permanent.
+  UPDATE_STATE_CONFIRMED = 8;
+  // Ended: the old image runs again.
+  UPDATE_STATE_ROLLED_BACK = 9;
+  // Ended before the switch, or the switch did not happen.
+  UPDATE_STATE_FAILED = 10;
+}
+
+// Why a device refused an offer, failed an attempt or rolled back. Values 1 to 19 are refusals, 20 to 26 are failures and
+// 30 to 35 are rollbacks. UNSPECIFIED means no reason.
+enum UpdateReason {
+  // No reason: the attempt did not end badly and nothing was refused.
+  UPDATE_REASON_UNSPECIFIED = 0;
+  // The application's precheck says not now.
+  UPDATE_REASON_BUSY = 1;
+  // The application's precheck says the battery is too low.
+  UPDATE_REASON_BATTERY_LOW = 2;
+  // Another attempt has not ended; the response names it.
+  UPDATE_REASON_ATTEMPT_ACTIVE = 3;
+  // The running image is not confirmed, so no new attempt may begin.
+  UPDATE_REASON_TRIAL_PENDING = 4;
+  // Five attempts failed since the last restart.
+  UPDATE_REASON_TOO_MANY_FAILURES = 5;
+  // The manifest has a wrong length, magic or layout, a nonzero reserved or flag bit, or size zero.
+  UPDATE_REASON_BAD_MANIFEST = 6;
+  // The signature does not verify.
+  UPDATE_REASON_BAD_SIGNATURE = 7;
+  // The application has no key for the key id.
+  UPDATE_REASON_UNKNOWN_KEY = 8;
+  // The product id differs from the device's.
+  UPDATE_REASON_WRONG_PRODUCT = 9;
+  // The hardware mask lacks this board's hardware revision.
+  UPDATE_REASON_WRONG_HARDWARE = 10;
+  // The audience is not zero and not this device's.
+  UPDATE_REASON_WRONG_AUDIENCE = 11;
+  // The target is not 0: version 1 has one image.
+  UPDATE_REASON_UNSUPPORTED_TARGET = 12;
+  // The image size exceeds the slot capacity.
+  UPDATE_REASON_TOO_LARGE = 13;
+  // The version is lower than the running version.
+  UPDATE_REASON_DOWNGRADE = 14;
+  // The security version is below the device's security floor.
+  UPDATE_REASON_SECURITY_VERSION_LOW = 15;
+  // The running version is below the manifest's minimum current version.
+  UPDATE_REASON_MIN_VERSION = 16;
+  // The digest or signature algorithm is not supported by this device's crypto.
+  UPDATE_REASON_UNSUPPORTED_ALG = 17;
+  // The platform cannot boot a slot once on trial, so an image taken could not be rolled back and none is taken.
+  UPDATE_REASON_UNSUPPORTED_PLATFORM = 18;
+  // The version equals the running version and the digest equals that of the last confirmed attempt.
+  UPDATE_REASON_SAME_IMAGE = 19;
+  // The updater cancelled the attempt.
+  UPDATE_REASON_CANCELLED = 20;
+  // The digest read back from the slot differs from the manifest.
+  UPDATE_REASON_DIGEST_MISMATCH = 21;
+  // The signature failed again at apply.
+  UPDATE_REASON_SIGNATURE_RECHECK = 22;
+  // A write, read or erase of the slot failed.
+  UPDATE_REASON_SLOT_ERROR = 23;
+  // The platform's own image check refused the slot.
+  UPDATE_REASON_PLATFORM_REJECTED = 24;
+  // The journal could not be written.
+  UPDATE_REASON_STORE_ERROR = 25;
+  // The boot interface refused to mark the slot.
+  UPDATE_REASON_BOOT_ERROR = 26;
+  // A reset before the confirm: power, watchdog, panic, brownout or any other.
+  UPDATE_REASON_TRIAL_RESET = 30;
+  // The application's health hook said no.
+  UPDATE_REASON_HEALTH_FAILED = 31;
+  // No confirm within the trial timeout.
+  UPDATE_REASON_CONFIRM_TIMEOUT = 32;
+  // The updater rolled the trial back.
+  UPDATE_REASON_HOST_ROLLBACK = 33;
+  // The journal says SWITCHING and no trial boot was seen.
+  UPDATE_REASON_NOT_SWITCHED = 34;
+  // The image that booted is not the offered one.
+  UPDATE_REASON_VERSION_MISMATCH = 35;
+}
+
+// What the device decided about an offer or an apply.
+enum Decision {
+  // Never sent.
+  DECISION_UNSPECIFIED = 0;
+  // The offer or apply was taken now.
+  DECISION_ACCEPTED = 1;
+  // The same attempt and manifest were taken before; the answer is the same as then plus the live state.
+  DECISION_ALREADY_ACCEPTED = 2;
+  // A policy refusal; the reason says which. The status of the reply is still OK.
+  DECISION_REFUSED = 3;
+}
