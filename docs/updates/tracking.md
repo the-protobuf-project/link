@@ -26,7 +26,7 @@ The host library keeps one record of each attempt in memory and gives every chan
 | offset, size, bytes_sent, segments, resends | Progress: the device's offset, the bytes the updater sent, the number of UploadImage calls, and bytes sent that the device already had. |
 | times | The updater's wall clock in UTC milliseconds: planned, offered, first byte, last byte, verified, applied, trial seen, ended; and the time of the last event of any kind. |
 | link errors | The last 8 Link statuses with the call that got them (UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the rest), each with its time. |
-| outcome | One of: confirmed, rolled back, failed, cancelled, stalled (three segments without a gained byte), unreachable (the policy's retry limit with no session), and the reason. |
+| outcome | One of: confirmed, rolled back, failed, cancelled, stalled (three segments without a gained byte), unreachable (the policy's retry limit with no session), unsupported (the session has no streaming, or the table has no ids of updates), and the reason. |
 
 An attempt of the updater has two more states that the device does not have: PLANNED (a decision to offer, no offer yet) and WAITING (offered, session lost, waiting for the device to return). They are the updater's own and are never sent.
 
