@@ -64,6 +64,6 @@ fn the_keys_of_the_rust_target_are_checked() {
     assert!(err("table:\n  rust_dir: \"a b\"\n").contains("table.rust_dir must be a relative directory"));
     assert!(err("rust_crate: \"a-b\"\n").contains("rust_crate must be a Rust module path"));
     assert!(err("rust_paths:\n  a.b: \"x y\"\n").contains("rust_paths: the value for a.b must be a Rust module path"));
-    assert!(err("rust_paths:\n  \"a-b\": crate::x\n").contains("rust_paths: the key a-b must be a proto package"));
+    assert!(err("rust_paths:\n  a-b: crate::x\n").contains("rust_paths: the key a-b must be a proto package"));
     assert!(err("rust_paths: x\n").contains("rust_paths must be a map"));
 }
