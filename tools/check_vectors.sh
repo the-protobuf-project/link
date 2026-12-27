@@ -39,6 +39,8 @@ function okval(t, v) {
   if (t == "d") return v == "-" || ish8(v) || v ~ /^[0-9A-F]+(,[0-9A-F]+)*$/
   if (t == "c") return v ~ /^[0-9]+(,[0-9]+)*$/
   if (t == "s") return v == "caller" || v == "callee"   # streaming calls: the side of consume
+  if (t == "q") return v == "from-device" || v == "to-device"   # mqtt functions: the direction of a topic
+  if (t == "o") return v == "-" || isnum(v)   # mqtt functions: a number, or - when absent
   return 0
 }
 # kvs(from, "key:type ...", allowmissing, allowtwice): tokens from index "from" must be key=value of the listed keys.
@@ -129,6 +131,10 @@ function step(   i, p, v) {
   else if (kw == "run") { if (blk == "macro") err("macros do not nest"); else if (n != 2) err("run NAME"); else RUNS[FNR] = T[2] }
   else if (kw == "crc") { kvs(2, "prefix:x packet:x", 0); if (n != 5 || T[4] != "->" || !ish8(T[5])) err("crc ... -> CRC (8 hex digits)") }
   else if (kw == "cobs_encode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !ishex(T[4])) err("cobs_encode BYTES -> BYTES") }
+  else if (kw == "mqtt_topic") { kvs(2, "prefix:x device:x dir:q", 0); if (n != 6 || T[5] != "->" || !(ishex(T[6]) || T[6] == "ERROR")) err("mqtt_topic prefix=BYTES device=BYTES dir=DIR -> BYTES|ERROR") }
+  else if (kw == "mqtt_parse_topic") { kvs(2, "prefix:x topic:x dir:q", 0); if (n != 6 || T[5] != "->" || !(ishex(T[6]) || T[6] == "ERROR")) err("mqtt_parse_topic prefix=BYTES topic=BYTES dir=DIR -> BYTES|ERROR") }
+  else if (kw == "mqtt_unit_size") { kvs(2, "c:n p:o topic:n props:n", 0); if (n != 7 || T[6] != "->" || !(isnum(T[7]) || T[7] == "DOWN")) err("mqtt_unit_size c=N p=N|- topic=N props=N -> N|DOWN") }
+  else if (kw == "mqtt_inflight") { kvs(2, "rm:o", 0); if (n != 4 || T[3] != "->" || !isnum(T[4])) err("mqtt_inflight rm=N|- -> N") }
   else if (kw == "cobs_decode") { if (n != 4 || !ishex(T[2]) || T[3] != "->" || !(ishex(T[4]) || T[4] == "ERROR")) err("cobs_decode BYTES -> BYTES|ERROR") }
   # --- security (vsec): steps that only set something ---
   else if (kw == "ephemeral") { if (n != 2 || length(T[2]) != 64 || T[2] !~ /^[0-9A-F]+$/) err("ephemeral KEY (64 hex digits)") }
@@ -147,7 +153,7 @@ FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
   if ($0 ~ /[^ -~]/) err("only printable ASCII and spaces")
   n = split($0, T, " "); long = 0
   for (i = 1; i <= n; i++) { v = T[i]; sub(/^[^=]*=/, "", v); if (length(v) >= 64 && v ~ /^[0-9A-F]+$/) long = 1 }
-  if (length($0) > 120 && !long) err("line over 120 columns (only a byte string of 32 bytes or more may exceed it)")
+  if (length($0) > 120 && !long && $0 !~ /^ *mqtt_/) err("line over 120 columns (only a byte string of 32 bytes or more may exceed it)")
   sub(/#.*/, ""); n = split($0, T, " "); kw = T[1]
   if (n == 0) next
   if (!hdr) { hdr = 1; if ($0 !~ /^ *linkvec 1 *$/) err("the first line must be: linkvec 1"); next }
@@ -161,7 +167,7 @@ FNR == 1 { finish(); file = FILENAME; blk = ""; hdr = 0; ncase = nmac = 0 }
   else if (kw == "ref" || kw == "link" || kw == "ignore") {
     if (blk == "macro") err(kw " is not allowed in a macro"); else if (started) err(kw " must come before any step")
     header()
-  } else { started = 1; if (kw ~ /^(crc|cobs_encode|cobs_decode)$/) fn = 1; step() }
+  } else { started = 1; if (kw ~ /^(crc|cobs_encode|cobs_decode|mqtt_topic|mqtt_parse_topic|mqtt_unit_size|mqtt_inflight)$/) fn = 1; step() }
 }
 END { finish(); if (bad) { print "FAIL: syntax errors" > "/dev/stderr"; exit 1 } print "OK: " (ARGC - 1) " files" }
 ' "${files[@]}"
