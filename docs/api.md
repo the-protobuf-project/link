@@ -462,7 +462,7 @@ with 0, tpp_link_get_counters returns TPP_LINK_E_UNSUPPORTED and fills out with 
 extern "C" {
 #endif
 /* ---- version ---- */
-#define TPP_LINK_ABI_VERSION 0x00010001u /* (major << 16) | minor, of this header; 1.1 added streaming calls (below) */
+#define TPP_LINK_ABI_VERSION 0x00010002u /* (major << 16) | minor, of this header; 1.1 added streaming calls (below), 1.2 tpp_link_now_ms */
 #define TPP_LINK_ALIGN 8u                /* the memory given to init must be aligned to this */
 #define TPP_LINK_HEAD(T) .struct_size = sizeof(T), .abi_version = TPP_LINK_ABI_VERSION
 uint32_t tpp_link_abi_version(void);     /* The library's ABI number, same encoding. */
@@ -784,6 +784,12 @@ int32_t tpp_link_consume(tpp_link *l, uint32_t side, uint32_t call_id, uint32_t 
        else OK, and a GRANT (RGRANT) is built when enough credit is free. */
 /* ---- inspection ---- */
 uint32_t tpp_link_get_state(const tpp_link *l);                     /* TPP_LINK_STATE_*. */
+uint64_t tpp_link_now_ms(const tpp_link *l);                        /* ABI 1.2: the now_ms of the entry point in progress (the last one when none is): receive, tick,
+                                                                       poll_send, publish, call, cancel, reply, send_item, end, send_ritem, consume, ping, close, set_mtu,
+                                                                       transport_up and transport_down record the time they were given, and the callbacks that run inside
+                                                                       them read it here. It never goes back (a smaller time reads as the last one, spec.md section 1).
+                                                                       0 for a NULL link, a link never entered, or a stale handle. It reads one field and runs nothing:
+                                                                       a callback may call it. The generated C service layer (generator.md 12.7) hands it to its handlers. */
 int32_t tpp_link_get_peer_info(const tpp_link *l, tpp_link_peer_info *out);  /* Fill out (caller sets struct_size). */
 int32_t tpp_link_get_counters(const tpp_link *l, tpp_link_counters *out);    /* Fill out (caller sets struct_size). */
 #ifdef __cplusplus
@@ -910,7 +916,8 @@ The rules, exactly:
 
 How a struct grows. On a 64-bit target release 1.0 has tpp_link_config of 136 bytes (108 on a 32-bit target). The real
 release 1.1 appended streaming (section 2: stream_window and reserved2, the two item handlers, arg2 and reserved of the
-event, stream_window and reserved2 of peer_info, the struct tpp_link_item, the four functions and the two events);
+event, stream_window and reserved2 of peer_info, the struct tpp_link_item, the four functions and the two events); release 1.2 added one
+function, tpp_link_now_ms, and no field (rule 8: a new function raises the minor number; 0x00010002);
 the sketch below is only an illustration of the rule, with a field that does not exist. A release that appends two
 fields after the old end:
 
