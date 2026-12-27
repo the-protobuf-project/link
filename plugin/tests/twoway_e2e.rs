@@ -22,24 +22,33 @@ fn two_sides_that_call_in_one_turn_both_end_ok_and_a_kept_reply_is_dropped_with_
     let Some(snap) = runtime_snapshot("twoway e2e", &work) else { return };
     let case = manifest.join("tests/cases/twoway");
     let (dev, host) = (work.join("gen_device"), work.join("gen_host"));
-    let (e2e, pump, wire, rt) = (manifest.join("tests/e2e/twoway"), manifest.join("tests/e2e/pump"), manifest.join("tests/e2e/service"), snap.join("src"));
+    let (e2e, pump, wire, rt) =
+        (manifest.join("tests/e2e/twoway"), manifest.join("tests/e2e/pump"), manifest.join("tests/e2e/service"), snap.join("src"));
     let yaml = fs::read_to_string(case.join("link.yaml")).unwrap();
-    fs::write(work.join("host.yaml"), yaml.replace("c_prefix: relay_link\n", "c_prefix: h_relay_link\n") + "table:\n  name: htab\n  c_prefix: h_table\n").unwrap();
+    fs::write(
+        work.join("host.yaml"),
+        yaml.replace("c_prefix: relay_link\n", "c_prefix: h_relay_link\n") + "table:\n  name: htab\n  c_prefix: h_table\n",
+    )
+    .unwrap();
     generate(&case, &case.join("link.yaml"), "device", &PROTOS, &dev);
     generate(&case, &work.join("host.yaml"), "host", &PROTOS, &host);
 
     let base = runtime_objects(&work, &snap);
-    let compile = |src: PathBuf, dir: &PathBuf, name: &str, flags: &[&str]| cc_with(&work, &src, &[dir, &rt, &e2e, &pump, &wire], name, flags);
+    let compile =
+        |src: PathBuf, dir: &PathBuf, name: &str, flags: &[&str]| cc_with(&work, &src, &[dir, &rt, &e2e, &pump, &wire], name, flags);
     let main = compile(e2e.join("main.c"), &dev, "main", &[]);
-    let hosts: Vec<String> = [(host.join("acme/twoway/v1/twoway.service.c"), "h_svc"), (host.join("htab.table.c"), "h_tab"), (e2e.join("host.c"), "h_side")]
-        .into_iter()
-        .map(|(src, name)| compile(src, &host, name, &[]))
-        .collect();
+    let hosts: Vec<String> =
+        [(host.join("acme/twoway/v1/twoway.service.c"), "h_svc"), (host.join("htab.table.c"), "h_tab"), (e2e.join("host.c"), "h_side")]
+            .into_iter()
+            .map(|(src, name)| compile(src, &host, name, &[]))
+            .collect();
     for (mode, flags) in [("plenty", vec![]), ("tight", vec!["-DRELAY_LINK_SLOTS=3u"])] {
         let mut objs = base.clone();
         objs.extend(hosts.iter().cloned());
         objs.push(main.clone());
-        for (src, name) in [(dev.join("acme/twoway/v1/twoway.service.c"), "d_svc"), (dev.join("link.table.c"), "d_tab"), (e2e.join("device.c"), "d_side")] {
+        for (src, name) in
+            [(dev.join("acme/twoway/v1/twoway.service.c"), "d_svc"), (dev.join("link.table.c"), "d_tab"), (e2e.join("device.c"), "d_side")]
+        {
             objs.push(compile(src, &dev, &format!("{name}_{mode}"), &flags));
         }
         let exe = work.join(format!("twoway_{mode}")).display().to_string();

@@ -23,7 +23,11 @@ fn push_pull_and_chat_run_over_the_memory_wire_with_generated_code() {
     let (dev, host) = (work.join("gen_device"), work.join("gen_host"));
     let (e2e, wire, rt) = (manifest.join("tests/e2e/pump"), manifest.join("tests/e2e/service"), snap.join("src"));
     let yaml = fs::read_to_string(case.join("link.yaml")).unwrap();
-    fs::write(work.join("host.yaml"), yaml.replace("c_prefix: pump_link\n", "c_prefix: h_pump_link\n") + "table:\n  name: htab\n  c_prefix: h_table\n").unwrap();
+    fs::write(
+        work.join("host.yaml"),
+        yaml.replace("c_prefix: pump_link\n", "c_prefix: h_pump_link\n") + "table:\n  name: htab\n  c_prefix: h_table\n",
+    )
+    .unwrap();
     generate(&case, &case.join("link.yaml"), "device", &PROTOS, &dev);
     generate(&case, &work.join("host.yaml"), "host", &PROTOS, &host);
     let codecs = fs::read_to_string(e2e.join("codecs.h")).unwrap();

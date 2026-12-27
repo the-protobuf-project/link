@@ -28,7 +28,8 @@ pub fn steps(pl: &Plan) -> String {
     let (cp, pre) = (&pl.cp, &pl.pre);
     let mut o = format!("#define {pre}_STEP_END 1u\n#define {pre}_STEP_FAILED 2u\n#define {pre}_STEP_ENDED 3u\n\n");
     if !pl.serves_stream() {
-        return o + &format!("/* ENDED: the call is over, so a reply that is kept for it is dropped (a unary handler learns it from NOT_FOUND). */
+        return o + &format!(
+            "/* ENDED: the call is over, so a reply that is kept for it is dropped (a unary handler learns it from NOT_FOUND). */
 static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step, int32_t status) {{
     {cp}_slot *s = {cp}_find(svc, TPP_LINK_SIDE_CALLEE, call_id, 0u);
     (void)link;
@@ -36,7 +37,8 @@ static void {cp}_step({cp} *svc, tpp_link *link, uint32_t call_id, uint32_t step
     if (s != NULL && step == {pre}_STEP_ENDED) s->used = 0u;
 }}
 
-");
+"
+        );
     }
     for m in pl.of(Op::Serve).filter(|m| m.stream()) {
         o += &step_fn(m);

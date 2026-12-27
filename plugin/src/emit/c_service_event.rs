@@ -71,7 +71,8 @@ static int32_t {cp}_poll(void *p, uint64_t now_ms) {{
         }}
     }}\n");
     if pl.wakes() {
-        let offer = "        if (".to_string() + &format!("{cp}_offer(svc, now_ms) != 0) any = 1;   /* only a reply that the core took counts: the loop cannot spin */\n");
+        let offer = "        if (".to_string()
+            + &format!("{cp}_offer(svc, now_ms) != 0) any = 1;   /* only a reply that the core took counts: the loop cannot spin */\n");
         let retry = if pl.serves_end() {
             format!(
                 "        for (i = 0u; i < {pre}_SLOTS; i++) {{

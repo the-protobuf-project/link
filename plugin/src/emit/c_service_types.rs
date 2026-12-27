@@ -54,7 +54,10 @@ pub fn object(pl: &Plan, o: &mut String) {
             ),
         );
         if pl.keeps() {
-            p(o, "    uint8_t kept_status;                /**< the status of the kept answer */\n    uint16_t kept_len, kept_chan;       /**< its payload bytes, and the channel of its method */\n    uint32_t kept_order;                /**< the order number: the lower goes first */");
+            p(
+                o,
+                "    uint8_t kept_status;                /**< the status of the kept answer */\n    uint16_t kept_len, kept_chan;       /**< its payload bytes, and the channel of its method */\n    uint32_t kept_order;                /**< the order number: the lower goes first */",
+            );
             if pl.reply_max() > 0 {
                 p(o, format!("    uint8_t reply[{pre}_REPLY_MAX_SIZE];   /**< the encoded payload of a kept reply */"));
             }
@@ -88,7 +91,10 @@ pub fn object(pl: &Plan, o: &mut String) {
         ),
     );
     if pl.wakes() {
-        p(o, "    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */");
+        p(
+            o,
+            "    uint32_t can_send;                  /**< TPP_LINK_EV_CAN_SEND came: the poll runs the kept replies and the END steps that were refused */",
+        );
     }
     if pl.keeps() {
         p(o, "    uint32_t kept_seq;                  /**< the order number of the latest kept reply */");
