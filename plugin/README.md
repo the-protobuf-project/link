@@ -4,6 +4,10 @@ The protoc plugin of Link. It reads a CodeGeneratorRequest, resolves the Link ta
 sizes), keeps `link.lock`, and writes typed C, C++ and Kotlin code and a JSON contract. The design and every rule it
 implements are in `../docs/generator.md`. It has no dependencies; the crate builds with cargo alone.
 
+<p align="center">
+  <img src="../docs/assets/plugin-run.svg" alt="protoc or kiln runs protoc-gen-link on a .proto; the plugin reads link.yaml and link.lock and writes C, C++ and Kotlin service code, a JSON contract, a nanopb options file and the lock." width="900">
+</p>
+
 ## Build
 
 ```sh

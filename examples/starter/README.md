@@ -21,6 +21,10 @@ starting point for a new Link service: copy the folder and rename the package.
 
 Every message has a largest encoded size: no string, bytes, repeated or map field. A published reading is at most 30 bytes.
 
+<p align="center">
+  <img src="../../docs/assets/starter-roles.svg" alt="The device publishes readings to the host; the host calls ConfigureReporting on the device and replays its stored readings as a server stream." width="900">
+</p>
+
 ## Lint it
 
 ```sh
