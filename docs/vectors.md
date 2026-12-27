@@ -412,5 +412,7 @@ Not covered by any vector:
   default. The format would need "a key not given is not passed to the core", or a 0 for these keys.
 - An mtu above 65535 (4.2): INVALID_ARGUMENT in both APIs; no vector gives one (see `set_mtu`).
 - Streaming: no vector has a window above 15 (W is 4 bits).
+- A failure of the crypto interface at run time (10.3, "Failure of the crypto interface": UNSUPPORTED at the responder, a refusal at the initiator, the cause SECURITY
+  for a failed seal, AUTH for a failed open): the format has no step that makes the key-pair source or the library fail, so no case checks it.
 - Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the
   codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.
