@@ -41,6 +41,9 @@ class Pump {
   using Codecs = PumpCodecs;  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time.
   /// The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.
   static constexpr std::uint32_t kMaxMessage = 6;
+  /// The largest encoded reply of the methods this role serves with one reply (unary and request stream), in bytes; 0 when it serves none.
+  /// An application may size Limits::scratch by it: a reply is encoded into that buffer before the core takes it, or the layer keeps it.
+  static constexpr std::uint32_t kMaxReplySize = 6;
   /// The stream window that this service needs: 1, Push, Pull and Chat stream.
   static constexpr std::uint32_t kStreamWindowNeeded = 1;
   /// Handler table entries this service takes on the link: role=device, 4 serve. The retired ids are counted once, in the table unit.

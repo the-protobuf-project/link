@@ -1,7 +1,7 @@
 //! The service class of NAME.service.hpp (generator.md 12.6): Use, status, Fits, kHandlersNeeded and one accessor for every method,
 //! of the port class that the role gives it (TopicPublisher, UnaryCaller, ..., or TopicPort, UnaryPort, ... for role=both).
 
-use super::cpp_service::{doc, largest, streaming};
+use super::cpp_service::{doc, largest, largest_reply, streaming};
 use super::{Ctx, line as p};
 use crate::model::Item;
 use crate::model::members::{Member, Op, members};
@@ -121,6 +121,12 @@ pub fn class(ctx: &Ctx, codecs: &str) -> String {
         "",
     ));
     p(&mut o, format!("  static constexpr std::uint32_t kMaxMessage = {};", largest(ctx)));
+    o.push_str(&doc(
+        "  ",
+        "The largest encoded reply of the methods this role serves with one reply (unary and request stream), in bytes; 0 when it serves none.",
+        "An application may size Limits::scratch by it: a reply is encoded into that buffer before the core takes it, or the layer keeps it.",
+    ));
+    p(&mut o, format!("  static constexpr std::uint32_t kMaxReplySize = {};", largest_reply(ctx)));
     let window = u32::from(s.items.iter().any(Item::streams));
     o.push_str(&doc("  ", &format!("The stream window that this service needs: {}.", streaming(ctx)), ""));
     p(&mut o, format!("  static constexpr std::uint32_t kStreamWindowNeeded = {window};"));

@@ -5,6 +5,7 @@
 
 use super::cpp_service_class::class;
 use super::{Ctx, line as p, size_msgs, words};
+use crate::model::members::{Op, members};
 use crate::model::{Item, Shape};
 use crate::names::{cpp_type, short};
 
@@ -34,6 +35,13 @@ fn descriptor(i: &Item) -> &'static str {
 /// The largest payload of the service, in bytes: the requests, and the replies that are not a topic's.
 pub fn largest(ctx: &Ctx) -> u64 {
     ctx.svc.items.iter().map(|i| i.input.max_size.max(if i.kind == "topic" { 0 } else { i.output.max_size })).max().unwrap_or(0)
+}
+
+/// The largest encoded reply of the methods this role serves with one reply (unary and request stream), in bytes; 0 when it serves none.
+pub fn largest_reply(ctx: &Ctx) -> u64 {
+    let served = members(ctx.svc, ctx.opts.role).members;
+    let one_reply = served.iter().filter(|m| m.op == Op::Serve && matches!(m.shape, Shape::Unary | Shape::ClientStream));
+    one_reply.filter_map(|m| ctx.svc.items.iter().find(|i| i.id == m.id)).map(|i| i.output.max_size).max().unwrap_or(0)
 }
 
 /// The names of the methods that stream, for the comment of kStreamWindowNeeded of the service class.
