@@ -114,6 +114,10 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         lock_text,
         facts: facts.present,
     };
+    let clashes = super::unit_names::clashes(&model, opts);
+    if !clashes.is_empty() {
+        return Err(clashes);
+    }
     super::kotlin::finish(&mut model, cfg, opts)?;
     Ok(model)
 }

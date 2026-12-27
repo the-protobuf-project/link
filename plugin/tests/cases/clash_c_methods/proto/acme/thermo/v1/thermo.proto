@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package acme.thermo.v1;
+
+import "google/protobuf/empty.proto";
+
+// A service whose C names meet: the subscriber of one method is the publisher of another, and so on.
+service Thermometer {
+  rpc PublishReading(Reading) returns (google.protobuf.Empty);
+  rpc OnPublishReading(Reading) returns (google.protobuf.Empty);
+  rpc ConfigureReporting(Reading) returns (Reading);
+  rpc ReplyConfigureReporting(Reading) returns (Reading);
+  rpc ReplayReadings(Reading) returns (stream Reading);
+  rpc SendReplayReadings(Reading) returns (stream Reading);
+}
+
+message Reading {
+  int32 centi_celsius = 1;
+}

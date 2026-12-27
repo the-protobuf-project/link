@@ -1,0 +1,2 @@
+--link_out: acme.meter.v1.Meter.Names: its C++ constant kNames is also the constant kNames of the table unit; rename the method in the proto, or set table.cpp_namespace (or services[].cpp_namespace) in link.yaml
+acme.meter.v1.Meter.MaxMessage: its C++ constant kMaxMessage is also the constant kMaxMessage of the table unit; rename the method in the proto, or set table.cpp_namespace (or services[].cpp_namespace) in link.yaml

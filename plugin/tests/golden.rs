@@ -113,4 +113,5 @@ cases!(starter_device, starter_host, two_services_one_package_device, two_servic
 cases!(two_services_two_packages_device, two_services_two_packages_host);
 cases!(subset_run, subset_run_check, imported_only, removed_service_ok, removed_service_live);
 cases!(clash_names, clash_macro, clash_cpp);
+cases!(clash_c_methods, clash_c_reserved, clash_table_c, clash_table_cpp, clash_constants, clash_cpp_members);
 cases!(cpp_acme, cpp_acme_device, cpp_acme_host, cpp_stream, cpp_stream_device, cpp_stream_host, cpp_member_clash);

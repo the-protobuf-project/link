@@ -1,15 +1,19 @@
 //! The resolved Model (generator.md section 3): every default and every check lives here.
 
 mod build;
+mod c_names;
 mod candidates;
+mod clash;
 pub mod cpp_names;
 mod hints;
 pub mod kotlin;
 pub mod members;
+mod other_names;
 pub mod schema;
 pub mod services;
 pub mod sizes;
 pub mod table;
+mod unit_names;
 
 pub use build::build;
 

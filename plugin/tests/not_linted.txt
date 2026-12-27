@@ -41,3 +41,9 @@ cases/cpp_stream | The Pump of stream_service with the target cpp: the C++ servi
 cases/cpp_stream_device | The same as cpp_stream for role=device.
 cases/cpp_stream_host | The same as cpp_stream for role=host.
 cases/cpp_member_clash | Methods named Use, Fits and Meter (the name of the service): the error case for the names of the C++ service class; AIP wants verb and noun and a resource.
+cases/clash_c_methods | Error case: methods named PublishReading with OnPublishReading, ConfigureReporting with ReplyConfigureReporting, ReplayReadings with SendReplayReadings, so that C names meet; AIP wants resources and standard methods, and its golden is the error text.
+cases/clash_c_reserved | Error case: methods named Attach, Use, CallCtx, Codecs, Poll and PullSteps, like the names the C service files keep; AIP wants resources and standard methods, and its golden is the error text.
+cases/clash_table_c | Error case: a service whose C prefix is that of the table unit; AIP wants a resource, and its golden is the error text.
+cases/clash_table_cpp | Error case: methods named Names and MaxMessage in the C++ namespace of the table unit; AIP wants resources and standard methods, and its golden is the error text.
+cases/clash_constants | Error case: methods whose C++ constants and Kotlin members meet (Read and ReadDeadline, SampleMaxSize, Object and ObjectMethod); AIP wants resources and standard methods, and its golden is the error text.
+cases/clash_cpp_members | Error case: methods named like the constants and private members of the C++ service class (kMaxMessage, kHandled, bound_); AIP wants resources and standard methods, and its golden is the error text.

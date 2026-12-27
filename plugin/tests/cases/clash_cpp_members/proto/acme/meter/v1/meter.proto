@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// Methods named like the constants and the private members of the C++ service class.
+service Meter {
+  rpc kMaxMessage(Sample) returns (Sample);
+  rpc kStreamWindowNeeded(Sample) returns (Sample);
+  rpc kHandlersNeeded(Sample) returns (Sample);
+  rpc kHandled(Sample) returns (Sample);
+  rpc bound_(Sample) returns (Sample);
+}
+
+message Sample {
+  int32 value = 1;
+}

@@ -1,0 +1,7 @@
+--link_out: acme.meter.v1.Meter.Codecs: its C member codecs is also the member codecs of the struct meter_link_handlers; rename the method in the proto
+acme.meter.v1.Meter.Attach: its C function meter_link_attach is also the attach function of the service; rename the method in the proto
+acme.meter.v1.Meter.Use: its C function meter_link_use is also the use function of the service; rename the method in the proto
+acme.meter.v1.Meter.CallCtx: its C function meter_link_call_ctx is also the call context type of the service; rename the method in the proto
+acme.meter.v1.Meter.Codecs: its C function meter_link_codecs is also the codecs type of the service; rename the method in the proto
+acme.meter.v1.Meter.Poll: its C function meter_link_poll is also the poll function of the service file; rename the method in the proto
+acme.meter.v1.Meter.Pull and acme.meter.v1.Meter.PullSteps: both write the C function meter_link_pull_steps (the steps type of the first, the caller of the second); rename one of the methods in the proto

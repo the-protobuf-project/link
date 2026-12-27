@@ -1,0 +1,17 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.meter.v1.Meter.Attach"
+    kind: call
+  - match: "acme.meter.v1.Meter.Use"
+    kind: call
+  - match: "acme.meter.v1.Meter.CallCtx"
+    kind: call
+  - match: "acme.meter.v1.Meter.Codecs"
+    kind: call
+  - match: "acme.meter.v1.Meter.Poll"
+    kind: call
+  - match: "acme.meter.v1.Meter.Pull"
+    channel: 3
+  - match: "acme.meter.v1.Meter.PullSteps"
+    kind: call

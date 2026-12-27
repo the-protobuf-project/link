@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// A service whose C prefix is the one of the table unit.
+service Meter {
+  rpc Measure(Sample) returns (Sample);
+}
+
+message Sample {
+  int32 value = 1;
+}

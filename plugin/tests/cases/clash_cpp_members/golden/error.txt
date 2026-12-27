@@ -1,0 +1,5 @@
+--link_out: acme.meter.v1.Meter.kMaxMessage: its C++ accessor kMaxMessage is also a constant of the service class; rename the method in the proto
+acme.meter.v1.Meter.kStreamWindowNeeded: its C++ accessor kStreamWindowNeeded is also a constant of the service class; rename the method in the proto
+acme.meter.v1.Meter.kHandlersNeeded: its C++ accessor kHandlersNeeded is also a constant of the service class; rename the method in the proto
+acme.meter.v1.Meter.kHandled: its C++ accessor kHandled is also a private member of the service class; rename the method in the proto
+acme.meter.v1.Meter.bound_: its C++ accessor bound_ is also a private member of the service class; rename the method in the proto

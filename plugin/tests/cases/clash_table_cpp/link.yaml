@@ -1,0 +1,7 @@
+version: v1
+max_message: 256
+services:
+  - match: "acme.meter.v1.Meter"
+    cpp_namespace: meter_link
+table:
+  cpp_namespace: meter_link

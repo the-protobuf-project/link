@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// Names that meet in the constants of C++ and in the members of Kotlin.
+service Meter {
+  rpc Read(Sample) returns (Sample);
+  rpc ReadDeadline(Sample) returns (Sample);
+  rpc SampleMaxSize(Sample) returns (Sample);
+  rpc Object(Sample) returns (Sample);
+  rpc ObjectMethod(Sample) returns (Sample);
+}
+
+message Sample {
+  int32 value = 1;
+}

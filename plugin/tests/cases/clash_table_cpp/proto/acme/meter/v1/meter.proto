@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// A service in the C++ namespace of the table unit, with a method called Names and one called MaxMessage.
+service Meter {
+  rpc Names(Sample) returns (Sample);
+  rpc MaxMessage(Sample) returns (Sample);
+}
+
+message Sample {
+  int32 value = 1;
+}

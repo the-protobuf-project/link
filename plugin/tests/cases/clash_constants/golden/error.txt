@@ -1,0 +1,3 @@
+--link_out: acme.meter.v1.Meter.Read and acme.meter.v1.Meter.ReadDeadline: both write the C++ constant kReadDeadline (the deadline constant of the first, the descriptor of the second); rename one of the methods in the proto
+acme.meter.v1.Meter.SampleMaxSize: its C++ constant kSampleMaxSize is also the size constant of acme.meter.v1.Sample; rename the method in the proto
+acme.meter.v1.Meter.Object and acme.meter.v1.Meter.ObjectMethod: both write the Kotlin member objectMethod (the member of Object of the first, the member of ObjectMethod of the second); rename one of the methods in the proto

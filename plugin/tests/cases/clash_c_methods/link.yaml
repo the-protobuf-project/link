@@ -1,0 +1,17 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.thermo.v1.Thermometer.PublishReading"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.thermo.v1.Thermometer.OnPublishReading"
+    kind: topic
+    direction: host_to_device
+  - match: "acme.thermo.v1.Thermometer.ConfigureReporting"
+    kind: call
+  - match: "acme.thermo.v1.Thermometer.ReplyConfigureReporting"
+    kind: call
+  - match: "acme.thermo.v1.Thermometer.ReplayReadings"
+    channel: 3
+  - match: "acme.thermo.v1.Thermometer.SendReplayReadings"
+    channel: 4

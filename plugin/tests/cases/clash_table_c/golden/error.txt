@@ -1,0 +1,1 @@
+--link_out: acme.meter.v1.Meter and the table unit: both have the C prefix meter_link; set services[].c_prefix for the service, or table.c_prefix, in link.yaml
