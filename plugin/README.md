@@ -97,6 +97,32 @@ Errors only this target has, each naming the service:
 The golden files are compiled, linted (ktlint, detekt) and run end to end by `link/tests/generated` of runtime-kotlin.
 Details: `../docs/generator.md` section 7.4.
 
+## Streaming methods
+
+A client-streaming, server-streaming or bidirectional method is a model item (`Item.shape`: unary, client_stream, server_stream, bidi_stream). Its lock entry has the kind word `client_stream`, `server_stream` or `bidi_stream`, so the shape is part of the entry hash and a method that changes shape gets a new id (a warning says so). It is an acknowledged call: `kind: topic` on it is the error "a streaming method cannot be a topic", `delivery: best_effort` the error of any call, `deadline_ms` is the deadline of the whole call. `input` and `output` are the types of the request and of the reply, or of each item; both are checked against `max_message`. A stream that shares its channel with another live method gets a warning (a stream holds the in-flight position of its channel, spec.md 7.7).
+
+What api=flat writes for a stream (generator.md is silent; this is the plugin's choice): C the macro `PREFIX_ID_NAME` and the `..._MAX_SIZE` macros of its two payloads, C++ the constant `kNameId` and the `k..MaxSize` constants, Kotlin `NAME_ID` and the largest sizes per direction. No wrapper, no handler, no codec, no dispatch case: the C dispatch answers the id UNKNOWN_ID. The service API (the later emitters) will write the stream members.
+
+## A topic's reply
+
+A topic may reply `google.protobuf.Empty` or a message with no fields (generator.md 10.7); any other reply is the error "a topic must return google.protobuf.Empty or a message with no fields, found X". The lock entry and the schema digest of a new topic carry the reply name the proto gives; the reply size is 0; no emitter writes anything for it.
+
+## Several services, the table unit and the refusals
+
+One run is one table (generator.md 12.13): all service protos of an application in one run, with one link.yaml and one link.lock. Keys of link.yaml for it:
+
+- `services[].file_stem`: the path without extension of `NAME.link.h`, `.link.c`, `.link.hpp` of the service. Default: with one service the proto path without `.proto`; with several the directory plus the service name, in snake_case under api=flat (the names the files always had) and as written under api=service (generator.md 2.4).
+- `table.name` (snake_case, default `link`), `table.c_prefix` (default NAME_table), `table.cpp_namespace` (default NAME_table), `table.kotlin_package` (default NAME), `table.kotlin_name` (default the upper camel case of NAME plus Table): the names of the table unit.
+- `removed_services`: a list of service full names that were removed on purpose.
+
+The table unit is written under `api=service` only, once for the run, in the root of the output: C `NAME.table.h` and `NAME.table.c` (macros, the prefix digests and a `tpp_link_table` value; the header includes `tpp/link_hub.h`, which runtime-cpp does not have yet, so `tests/standin/tpp/link_hub.h` stands in for it in the compile test), C++ `NAME.table.hpp` (namespace of `table.cpp_namespace`: `kTableSize`, digests, `kNames`, `kRetired`, `kChannelsNeeded`, `kMaxMessage`, `kStreamWindowNeeded`, `kHandlersNeeded`, `Fits`) and Kotlin `PACKAGE/OBJECT.kt` (`NAMES_COUNT` ... `config`, `check`; `check` needs `Link.config`, which runtime-kotlin does not have yet). `kHandlersNeeded` depends on the role (the sum of the services' handlers plus the retired ids); every other number is the same for every role and equals the number in the service files of the same run (tests/table.rs). With api=service the contract also has `stream_window_needed`.
+
+Errors (generator.md 12.13.4, exact texts in tests/cases/*/golden/error.txt): two services with the same C prefix, the same macro prefix (`Thermo_link` and `thermo_link`), the same file stem, or the same C++ constant in one namespace; the table unit and a service with the same C prefix (the plugin's own text); a run that would mark every live entry of a service removed, which names the entries and says to name the service in `removed_services` or to generate all protos in one run, in check mode too; a service with live entries whose file is only imported; `removed_services` that names a service with live methods (an error), or one with no live entry (a warning).
+
+## The model for the emitters of the service API
+
+`model::members::members(service, role)` gives a `ServiceMembers`: for each item the members of that side (`Member`: `Op` publish, subscribe, call or serve; the port type name such as `UnaryCallee`; id, channel, direction, delivery, deadline, request and reply names and sizes; handlers) and the handlers and stream window the service needs. `model::table::Table` (`Model.table`) holds the numbers of the whole link. `generate::model(request_bytes)` builds the Model without writing a file. tests/members.rs keeps a snapshot of the starter's members for the three roles (`tests/snapshots/members_starter.txt`, `LINK_UPDATE=1` rewrites it).
+
 ## Parameters
 
 | Parameter | Values | Default |
@@ -106,6 +132,7 @@ Details: `../docs/generator.md` section 7.4.
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
 | role | device, host, both | both |
+| api | flat, service | flat (the constant `DEFAULT_API` in src/opts.rs; one place to flip). `service` adds the table unit (below); the service files stay the flat ones until the emitters of the service API are written |
 | facts | path of a kiln facts file, or context | none |
 | c_include | proto=header, per proto file | foo/bar.proto becomes foo/bar.pb.h |
 
@@ -126,6 +153,8 @@ kiln plugin test                             # testdata/thermometer under kiln a
 Lint (tests/lint.rs): every case of tests/cases passes `kiln -D warnings` with no rule off, except the cases listed in
 tests/not_linted.txt, which gives the reason of each. A case in neither set, a listed case that no longer exists and a
 listed case that now passes all fail the test. Add a new case with a proto that passes lint, or list it with a reason.
+
+A case may have a `lib/` directory of protos that are only imported (never generated), for the refusal of an imported-only service. The cases of the service API (starter, two_services_one_package, two_services_two_packages, each also as `_device` and `_host` with the C++ table unit that depends on the role) have `api=service` in their params; tests/starter.rs keeps the copies of the starter byte for byte those of examples/starter; tests/order.rs runs a multi-service case with the files in the other order; tests/table.rs compares the table unit with the service files. Kotlin goldens that runtime-kotlin does not list yet are named in `WAITING` of tests/kotlin.rs (the list only shrinks).
 
 The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //link/tests/generated/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 
