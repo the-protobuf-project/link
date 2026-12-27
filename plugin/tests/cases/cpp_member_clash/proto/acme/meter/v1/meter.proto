@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// A service whose methods are named like members of the C++ service class.
+service Meter {
+  rpc Use(UseRequest) returns (UseResponse);
+  rpc Fits(FitsRequest) returns (FitsResponse);
+  rpc Meter(MeterRequest) returns (MeterResponse);
+  rpc Measure(MeasureRequest) returns (MeasureResponse);
+}
+
+message UseRequest {}
+message UseResponse {}
+message FitsRequest {}
+message FitsResponse {}
+message MeterRequest {}
+message MeterResponse {}
+message MeasureRequest {}
+message MeasureResponse {}

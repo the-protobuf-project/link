@@ -1,0 +1,3 @@
+--link_out: acme.meter.v1.Meter.Use: its C++ accessor Use is also the factory of the service class; rename the method in the proto
+acme.meter.v1.Meter.Fits: its C++ accessor Fits is also the Fits function of the service class; rename the method in the proto
+acme.meter.v1.Meter.Meter: its C++ accessor Meter is also the name of the service class; rename the method in the proto

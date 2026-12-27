@@ -57,6 +57,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
     }
     let by_svc: Vec<Vec<&Item>> = (0..svcs.len()).map(|s| cands.iter().filter(|c| c.svc == s).map(|c| &c.item).collect()).collect();
     errs.extend(services::clashes(&svcs, &by_svc, cfg, opts));
+    errs.extend(super::cpp_names::clashes(&svcs, &by_svc, opts));
     let live: Vec<Live> = cands
         .iter()
         .map(|c| Live {

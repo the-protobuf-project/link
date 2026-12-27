@@ -2,6 +2,7 @@
 
 mod build;
 mod candidates;
+pub mod cpp_names;
 mod hints;
 pub mod kotlin;
 pub mod members;

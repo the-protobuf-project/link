@@ -37,3 +37,7 @@ cases/topic_reply_message | A topic whose reply is a message with no fields (Ack
 cases/imported_only | Error case: thermo.proto imports a library proto that it does not use, so that the library service is only imported; kiln flags the unused import.
 cases/clash_names | Error case: two protos in one directory whose packages do not match it (acme/a.proto, acme/b.proto), so that two services get one file stem; its golden is the error text.
 cases/clash_cpp | Error case: Device reuses the request of ConfigureReporting, so that two services of one namespace share a size constant; AIP wants a request named after the RPC.
+cases/cpp_stream | The Pump of stream_service with the target cpp: the C++ service API of every stream shape; AIP wants resources and standard methods.
+cases/cpp_stream_device | The same as cpp_stream for role=device.
+cases/cpp_stream_host | The same as cpp_stream for role=host.
+cases/cpp_member_clash | Methods named Use, Fits and Meter (the name of the service): the error case for the names of the C++ service class; AIP wants verb and noun and a resource.
