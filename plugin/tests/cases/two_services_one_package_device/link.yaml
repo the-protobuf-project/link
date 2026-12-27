@@ -14,7 +14,6 @@ methods:
     kind: call
     deadline_ms: 2000
   # A server stream: a channel of its own, and one deadline for the whole replay (docs/generator.md 12.2).
-  # The plugin refuses streaming methods today, so this rule matches nothing in a run that comments the method out.
   - match: "acme.thermo.v1.Thermometer.ReplayReadings"
     channel: 3
     deadline_ms: 10000

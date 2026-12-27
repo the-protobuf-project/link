@@ -12,23 +12,23 @@ cases/empty_glob | Same shapes as empty_call_rule, with a glob rule: tests that 
 cases/empty_msgs | Empty and empty-field messages as input and output (Tick, Nop, Info), so sizes of 0; AIP refuses these names and replies.
 cases/empty_topic_rule | Same shapes as empty_call_rule, with a rule of kind topic.
 cases/empty_warn | Same shapes as empty_call_rule, with no rule: tests the Empty-default warning.
-cases/facts_bad | Thermometer with a bad facts file: a topic must reply Empty (the generator contract), plus uint32 and ms fields that AIP refuses.
-cases/facts_partial | Thermometer with a partial facts file: a topic must reply Empty (the generator contract), plus uint32 and ms fields that AIP refuses.
+cases/facts_bad | Thermometer with a bad facts file (the error case). Old-shape case kept because its ids, lock file and golden bytes are what the lock tests pin; it still fails lint on names (verb-noun, request and response names, synonyms), Empty replies, uint32 and ms fields, and on missing comments, options and http bindings.
+cases/facts_partial | Thermometer with a partial facts file. Old-shape case kept because its ids, lock file and golden bytes are what the lock tests pin; it still fails lint on names (verb-noun, request and response names, synonyms), Empty replies, uint32 and ms fields, and on missing comments, options and http bindings.
 cases/kotlin_keyword | An RPC named Set: tests the Kotlin keyword escape; AIP wants Update.
 cases/kotlin_names | RPCs named Object, Open, Level, Reset: tests Kotlin name clashes; AIP wants verb and noun.
-cases/lock_edited | Thermometer with a hand-edited link.lock: a topic must reply Empty (the generator contract), plus uint32 and ms fields.
+cases/lock_edited | Thermometer with a hand-edited link.lock. Old-shape case kept because its ids, lock file and golden bytes are what the lock tests pin; it still fails lint on names (verb-noun, request and response names, synonyms), Empty replies, uint32 and ms fields, and on missing comments, options and http bindings.
 cases/lock_stale | Thermometer with a stale link.lock and an extra method Calibrate; names are kept in the lock.
 cases/oversized | Get and Put with a Blob and an Ack: the error case for max_message, whose text names these messages.
 cases/removed | Thermometer with a method removed from the proto but kept in link.lock; names are kept in the lock.
 cases/rename | SetPeriod renamed from SetInterval (renamed_from): the lock keeps the old name; uint32 and Empty as in the thermometer.
-cases/thermometer | The example: a topic must reply google.protobuf.Empty (generator contract), ms and uptime_s are uint32 for the bounds, ids depend on the names.
-cases/thermometer_facts | The thermometer with a kiln facts file as input: same Empty topic and uint32 fields.
+cases/thermometer | The first example. Old-shape case kept because its ids, lock file and golden bytes are what the lock tests pin; it still fails lint on names (verb-noun, request and response names, synonyms), Empty replies, uint32 and ms fields, and on missing comments, options and http bindings.
+cases/thermometer_facts | The thermometer with a kiln facts file as input. Old-shape case kept because its ids, lock file and golden bytes are what the lock tests pin; it still fails lint on names (verb-noun, request and response names, synonyms), Empty replies, uint32 and ms fields, and on missing comments, options and http bindings.
 cases/unbounded | Error case: fields with no bound (string, repeated, map); its golden is the error text, which names these fields.
-cases/stream_shapes | A client stream, a server stream, a bidi stream and a call (Push, Pull, Chat, Ping): the shapes of generator.md 12.3; AIP wants resources and standard methods.
-cases/stream_service | The Pump of stream_shapes with api=service and a channel of its own for Chat: the C service API of every stream shape; AIP wants resources and standard methods.
+cases/stream_shapes | A client stream, a server stream, a bidi stream and a call (Push, Pull, Chat, Ping): the shapes of generator.md 12.3; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
+cases/stream_service | The Pump of stream_shapes with api=service and a channel of its own for Chat: the C service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
 cases/stream_service_device | The same as stream_service for role=device.
 cases/stream_service_host | The same as stream_service for role=host.
-cases/kotlin_stream | The Pump of stream_shapes with api=service for the Kotlin service API of every stream shape; AIP wants resources and standard methods.
+cases/kotlin_stream | The Pump of stream_shapes with api=service for the Kotlin service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
 cases/kotlin_stream_device | The same as kotlin_stream for role=device.
 cases/kotlin_stream_host | The same as kotlin_stream for role=host.
 cases/stream_errors | Error case: a stream that is a topic and a best-effort stream; its golden is the error text.
@@ -37,7 +37,7 @@ cases/topic_reply_message | A topic whose reply is a message with no fields (Ack
 cases/imported_only | Error case: thermo.proto imports a library proto that it does not use, so that the library service is only imported; kiln flags the unused import.
 cases/clash_names | Error case: two protos in one directory whose packages do not match it (acme/a.proto, acme/b.proto), so that two services get one file stem; its golden is the error text.
 cases/clash_cpp | Error case: Device reuses the request of ConfigureReporting, so that two services of one namespace share a size constant; AIP wants a request named after the RPC.
-cases/cpp_stream | The Pump of stream_service with the target cpp: the C++ service API of every stream shape; AIP wants resources and standard methods.
+cases/cpp_stream | The Pump of stream_service with the target cpp: the C++ service API of every stream shape; AIP wants resources and standard methods; cases/stream_lint is the lint-clean streaming service with all three shapes.
 cases/cpp_stream_device | The same as cpp_stream for role=device.
 cases/cpp_stream_host | The same as cpp_stream for role=host.
 cases/cpp_member_clash | Methods named Use, Fits and Meter (the name of the service): the error case for the names of the C++ service class; AIP wants verb and noun and a resource.

@@ -1,0 +1,24 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: bidi_stream
+    name: acme.recorder.v1.Recorder.ExchangeReadings
+    input: acme.recorder.v1.ExchangeReadingsRequest
+    output: acme.recorder.v1.ExchangeReadingsResponse
+    hash: fd592862
+    digest: c63c2090
+  - id: 33
+    kind: server_stream
+    name: acme.recorder.v1.Recorder.ReplayReadings
+    input: acme.recorder.v1.ReplayReadingsRequest
+    output: acme.recorder.v1.ReplayReadingsResponse
+    hash: f19eed75
+    digest: e5450efe
+  - id: 34
+    kind: client_stream
+    name: acme.recorder.v1.Recorder.UploadReadings
+    input: acme.recorder.v1.UploadReadingsRequest
+    output: acme.recorder.v1.UploadReadingsResponse
+    hash: 5d5aa82d
+    digest: dbd57d91

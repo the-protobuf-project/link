@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package acme.recorder.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "RecorderProto";
+option java_package = "com.acme.recorder.v1";
+
+// A recorder on a device. It keeps readings. Over Link the three methods are one client stream (UploadReadings, host to device),
+// one server stream (ReplayReadings, host to device) and one bidirectional stream (ExchangeReadings); link.yaml says which.
+// The google.api.http bindings exist for the API rules only: nothing serves HTTP (AIP-127: a bidirectional stream has none).
+service Recorder {
+  // The host sends readings, one message each, and the device answers once at the end with how many it stored.
+  rpc UploadReadings(stream UploadReadingsRequest) returns (UploadReadingsResponse) {
+    option (google.api.http) = {
+      post: "/v1/readings:upload"
+      body: "*"
+    };
+  }
+
+  // Sends the last stored readings, oldest first, one message each.
+  rpc ReplayReadings(ReplayReadingsRequest) returns (stream ReplayReadingsResponse) {
+    option (google.api.http) = {
+      post: "/v1/readings:replay"
+      body: "*"
+    };
+  }
+
+  // The host and the device send readings to each other, each in its own pace.
+  rpc ExchangeReadings(stream ExchangeReadingsRequest) returns (stream ExchangeReadingsResponse);
+}
+
+// One temperature measurement.
+message Reading {
+  // Temperature in hundredths of a degree Celsius (2150 is 21.50 degrees).
+  sint32 centi_celsius = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).sint32 = {gte: -5000, lte: 15000}
+  ];
+
+  // Time since the device started, when the reading was taken. The device has no wall clock.
+  google.protobuf.Duration uptime = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// One reading to store, an item of the upload.
+message UploadReadingsRequest {
+  // The reading to store.
+  Reading reading = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// What the device did with the upload.
+message UploadReadingsResponse {
+  // How many readings were stored.
+  int32 stored_count = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 1000}
+  ];
+}
+
+// The request to replay stored readings.
+message ReplayReadingsRequest {
+  // How many of the most recent readings to send, from 1 to 60.
+  int32 count = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 60}
+  ];
+}
+
+// One stored reading of a replay.
+message ReplayReadingsResponse {
+  // The stored reading.
+  Reading reading = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// One reading that the host sends in an exchange.
+message ExchangeReadingsRequest {
+  // The reading.
+  Reading reading = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// One reading that the device sends in an exchange.
+message ExchangeReadingsResponse {
+  // The reading.
+  Reading reading = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

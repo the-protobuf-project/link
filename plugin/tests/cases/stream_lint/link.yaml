@@ -1,0 +1,16 @@
+# Link rules for the Recorder service: one stream of each shape, each on a channel of its own. See docs/generator.md section 2.4 for every key.
+version: v1
+max_message: 256
+services:
+  - match: "acme.recorder.v1.Recorder"
+    c_prefix: recorder_link
+methods:
+  - match: "acme.recorder.v1.Recorder.UploadReadings"
+    channel: 1
+    deadline_ms: 20000
+  - match: "acme.recorder.v1.Recorder.ReplayReadings"
+    channel: 2
+    deadline_ms: 10000
+  - match: "acme.recorder.v1.Recorder.ExchangeReadings"
+    channel: 3
+    deadline_ms: 20000

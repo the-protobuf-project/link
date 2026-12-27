@@ -1,0 +1,115 @@
+{
+  "channels_needed": 4,
+  "digests": [
+      "00000000",
+      "c63c2090",
+      "e5450efe",
+      "dbd57d91"
+  ],
+  "entries": [
+    {
+      "digest": "c63c2090",
+      "hash": "fd592862",
+      "id": 32,
+      "input": "acme.recorder.v1.ExchangeReadingsRequest",
+      "kind": "bidi_stream",
+      "name": "acme.recorder.v1.Recorder.ExchangeReadings",
+      "output": "acme.recorder.v1.ExchangeReadingsResponse",
+      "removed": false
+    },
+    {
+      "digest": "e5450efe",
+      "hash": "f19eed75",
+      "id": 33,
+      "input": "acme.recorder.v1.ReplayReadingsRequest",
+      "kind": "server_stream",
+      "name": "acme.recorder.v1.Recorder.ReplayReadings",
+      "output": "acme.recorder.v1.ReplayReadingsResponse",
+      "removed": false
+    },
+    {
+      "digest": "dbd57d91",
+      "hash": "5d5aa82d",
+      "id": 34,
+      "input": "acme.recorder.v1.UploadReadingsRequest",
+      "kind": "client_stream",
+      "name": "acme.recorder.v1.Recorder.UploadReadings",
+      "output": "acme.recorder.v1.UploadReadingsResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 256,
+  "schema_digest": {"hex": "b8d5b6fa", "u32": 4206286264},
+  "services": [
+    {
+      "c_prefix": "recorder_link",
+      "cpp_namespace": "acme::recorder::v1::link",
+      "doc": "A recorder on a device.",
+      "file": "acme/recorder/v1/recorder.proto",
+      "full_name": "acme.recorder.v1.Recorder",
+      "items": [
+        {
+          "channel": 1,
+          "deadline_ms": 20000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "The host sends readings, one message each, and the device answers once at the end with how many it stored.",
+          "full_name": "acme.recorder.v1.Recorder.UploadReadings",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.UploadReadingsRequest", "max_size": 30},
+          "kind": "client_stream",
+          "method_class": "custom",
+          "name": "upload_readings",
+          "output": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.UploadReadingsResponse", "max_size": 3},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 10000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sends the last stored readings, oldest first, one message each.",
+          "full_name": "acme.recorder.v1.Recorder.ReplayReadings",
+          "id": 33,
+          "idempotent": false,
+          "input": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.ReplayReadingsRequest", "max_size": 2},
+          "kind": "server_stream",
+          "method_class": "custom",
+          "name": "replay_readings",
+          "output": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.ReplayReadingsResponse", "max_size": 30},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 3,
+          "deadline_ms": 20000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "The host and the device send readings to each other, each in its own pace.",
+          "full_name": "acme.recorder.v1.Recorder.ExchangeReadings",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.ExchangeReadingsRequest", "max_size": 30},
+          "kind": "bidi_stream",
+          "method_class": "custom",
+          "name": "exchange_readings",
+          "output": {"file": "acme/recorder/v1/recorder.proto", "fixed": false, "full_name": "acme.recorder.v1.ExchangeReadingsResponse", "max_size": 30},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "recorder",
+      "package": "acme.recorder.v1"
+    }
+  ],
+  "stream_window_needed": 1
+}
