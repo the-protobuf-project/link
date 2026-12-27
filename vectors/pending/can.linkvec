@@ -5,7 +5,8 @@ linkvec 1
 # and it does not read any runtime), and the arithmetic of every case is in its comments, so that a reader can redo each
 # one by hand. A byte string is hex as everywhere (- is empty); a frame is its data bytes.
 # Functions (docs/vectors.md, "Function cases of the CAN binding"): can_fd_len, can_split, can_shape, can_rx, can_fc,
-# can_fc_parse, can_id_fixed, can_id_pair, can_id_accept, can_id_explicit, can_max_packet, can_unit_size. The units of
+# can_fc_parse, can_id_fixed, can_id_pair, can_id_accept, can_id_explicit, can_max_packet, can_unit_size, can_fc_seq.
+# The units of
 # the cases are the
 # bytes 01 02 03 ... (byte i is i + 1). Link never gives the engine a unit below 24 bytes (a packet is at least 20 and
 # the trailer 4): the short units are cases of the engine at that length, as 4.8 itself lists them (an SF of 1 and of 7
@@ -2704,4 +2705,129 @@ case id_explicit_29_rx_too_big
   ref 4.8 What a deployment configures: a setting out of its range is refused, INVALID_ARGUMENT
   # 29-bit: rx 0x20000000 is above 0x1FFFFFFF: refused
   can_id_explicit tx=00000001 rx=20000000 bits=29 -> INVALID_ARGUMENT
+end
+
+# can_fc_seq: the FCs that a sender gets while it waits, one block after another: CTS (BS, STmin), WAIT with at most
+# WFTmax = 3 in a row for one block, then the abort (4.8 Sender). Each FC is read as can_fc_parse reads it
+
+case fc_seq_cts_only
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # no WAIT: the first FC is a CTS, BS 0, STmin 0: the sender goes on; nothing counted
+  can_fc_seq frames=300000 -> cts:0:0 ctr=-
+end
+
+case fc_seq_one_wait
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # one WAIT (1 in a row), then CTS: taken
+  can_fc_seq frames=310000,300000 -> cts:0:0 ctr=-
+end
+
+case fc_seq_three_waits_honoured
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # three WAITs (the limit), then CTS: the 4th FC is not a WAIT, so the CTS is taken
+  can_fc_seq frames=310000,310000,310000,300000 -> cts:0:0 ctr=-
+end
+
+case fc_seq_four_waits_abort
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # four WAITs in a row: the 4th aborts; the transfer ends, the unit is lost, CAN_FC_ABORT
+  can_fc_seq frames=310000,310000,310000,310000 -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_two_waits_then_end
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # two WAITs, then no frame: the sender still waits (N_Bs, not a case of this file); no counter
+  can_fc_seq frames=310000,310000 -> waiting ctr=-
+end
+
+case fc_seq_three_waits_then_end
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # three WAITs, then no frame: the limit is not passed, the sender still waits
+  can_fc_seq frames=310000,310000,310000 -> waiting ctr=-
+end
+
+case fc_seq_second_block_resets_count
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # block 1: three WAITs and a CTS; block 2: three WAITs and a CTS: the series count starts again at 0 after a CTS, so
+  # neither aborts
+  can_fc_seq frames=310000,310000,310000,300000,310000,310000,310000,300000 -> cts:0:0 cts:0:0 ctr=-
+end
+
+case fc_seq_second_block_four_waits
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # block 1: three WAITs and a CTS (BS 4, STmin 2: 30 04 02); block 2: four WAITs: the 4th aborts
+  can_fc_seq frames=310000,310000,310000,300402,310000,310000,310000,310000 -> cts:4:2 abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_bad_frame_in_series
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # three WAITs, a 2-byte FC (malformed: CAN_BAD_FRAME, ignored, not a WAIT), then a 4th WAIT: the series was not
+  # broken, so it aborts
+  can_fc_seq frames=310000,310000,310000,3100,310000 -> abort ctr=CAN_BAD_FRAME,CAN_FC_ABORT
+end
+
+case fc_seq_bad_frame_then_cts
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # one WAIT, a 2-byte FC (CAN_BAD_FRAME, ignored), then CTS 30 02 05: taken
+  can_fc_seq frames=310000,3000,300205 -> cts:2:5 ctr=CAN_BAD_FRAME
+end
+
+case fc_seq_bad_frame_only
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # a frame of one byte (30): malformed, ignored; the sender still waits
+  can_fc_seq frames=30 -> waiting ctr=CAN_BAD_FRAME
+end
+
+case fc_seq_empty_frame_only
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # an empty frame (-): malformed, ignored; the sender still waits
+  can_fc_seq frames=- -> waiting ctr=CAN_BAD_FRAME
+end
+
+case fc_seq_ovflw
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # an FC OVFLW (32 00 00): the sender aborts, CAN_FC_ABORT
+  can_fc_seq frames=320000 -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_wait_then_ovflw
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # one WAIT, then OVFLW: abort at the OVFLW
+  can_fc_seq frames=310000,320000 -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_status_3
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # flow status 3 (33 00 00) is reserved: the sender aborts, CAN_FC_ABORT
+  can_fc_seq frames=330000 -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_status_15
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # flow status 15 (3F 00 00): abort
+  can_fc_seq frames=3F0000 -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_cts_then_ovflw
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # block 1: CTS; block 2: OVFLW (the receiver ran out of buffer): cts, then abort
+  can_fc_seq frames=300000,320000 -> cts:0:0 abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_wait_bs_stmin_ignored
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # a WAIT with BS 255 and STmin 255 (31 FF FF) is a WAIT: the bytes are not read; then CTS 30 08 0A: BS 8, STmin 10 ms
+  can_fc_seq frames=31FFFF,30080A -> cts:8:10 ctr=-
+end
+
+case fc_seq_padded_waits
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # four WAITs in frames filled to 8 bytes (31 00 00 CC x5): the padding is ignored; the 4th aborts
+  can_fc_seq frames=310000CCCCCCCCCC,310000CCCCCCCCCC,310000CCCCCCCCCC,310000CCCCCCCCCC -> abort ctr=CAN_FC_ABORT
+end
+
+case fc_seq_stmin_microseconds
+  ref 4.8 Sender: at most WFTmax = 3 WAITs in a row for one block; the 4th aborts
+  # CTS with STmin F1 (100 microseconds): rounded up to 1 ms, as can_fc_parse has it
+  can_fc_seq frames=3000F1 -> cts:0:1 ctr=-
 end

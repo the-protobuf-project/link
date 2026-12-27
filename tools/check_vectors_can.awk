@@ -37,6 +37,17 @@ function canrx(   i, v) {
     } else err("unknown item " T[i])
   }
 }
+# The items after the arrow of can_fc_seq (T[4] on): cts:BS:MS any number of times, then abort or waiting or neither, ctr=LIST last.
+function canseq(   i, v, e) {
+  for (i = 4; i <= n; i++) {
+    v = T[i]
+    if (v ~ /^cts:[0-9]+:[0-9]+$/ && !e) continue
+    if ((v == "abort" || v == "waiting") && !e) { e = 1; continue }
+    if (v ~ /^ctr=(-|CAN_[A-Z_]+(,CAN_[A-Z_]+)*)$/ && i == n) continue
+    err("can_fc_seq item: cts:BS:MS, abort or waiting, then ctr= last: " v)
+  }
+  if (T[n] !~ /^ctr=/) err("can_fc_seq: ctr= is the last item")
+}
 # One can_ line, by its keyword.
 function cancheck() {
   if (kw == "can_split") { kvs(2, "frame:k txdl:n unit:x", 0); cantxdl(); if (T[5] != "->") err("expected ->"); else if (!caninv(6)) canframes(6) }
@@ -49,6 +60,7 @@ function cancheck() {
     if (T[3] != "->") err("expected ->")
     else if (!((n == 4 && T[4] ~ /^(wait|ovflw|abort|bad_frame)$/) || (n == 6 && T[4] == "cts" && T[5] ~ /^bs=[0-9]+$/ && T[6] ~ /^stmin=[0-9]+$/))) err("can_fc_parse frame=BYTES -> cts bs=N stmin=N | wait | ovflw | abort | bad_frame")
   }
+  else if (kw == "can_fc_seq") { kvs(2, "frames:l", 0); if (T[3] != "->" || n < 5) err("can_fc_seq frames=F,F,... -> cts:BS:MS ... abort|waiting ctr=LIST"); else canseq() }
   else if (kw == "can_id_fixed") { kvs(2, "p:n ta:n sa:n", 0); if (n != 6 || T[5] != "->" || (T[6] != "INVALID_ARGUMENT" && !ish8(T[6]))) err("can_id_fixed p=N ta=N sa=N -> HEX8 | INVALID_ARGUMENT") }
   else if (kw == "can_id_pair") { kvs(2, "own:n peer:n p:n q:n", 0); if (T[6] != "->" || (n != 8 && !caninv(7))) err("can_id_pair own=N peer=N p=N q=N -> tx=HEX8 rx=HEX8 | INVALID_ARGUMENT"); else if (n == 8) kvs(7, "tx:h rx:h", 0) }
   else if (kw == "can_id_explicit") { kvs(2, "tx:h rx:h bits:n", 0); if (n != 6 || T[5] != "->" || T[6] !~ /^(ok|INVALID_ARGUMENT)$/ || (T[4] != "bits=11" && T[4] != "bits=29")) err("can_id_explicit tx=HEX8 rx=HEX8 bits=11|29 -> ok | INVALID_ARGUMENT") }
