@@ -141,7 +141,7 @@ removed_services:
   - acme.legacy.v1.OldSensor   # this service is gone on purpose: its live lock entries become removed
 ```
 
-Without link.yaml: every unary method is a call on channel 2, acknowledged, host_to_device, deadline 5000 ms; nothing is a topic. A topic method must reply google.protobuf.Empty or a message with no fields (the payload is the input; a topic has no reply on the wire, so the size of the reply is 0 in both cases); otherwise it is an error. The plugin accepts only google.protobuf.Empty today; the message with no fields is not implemented yet (2026-12-27).
+Without link.yaml: every unary method is a call on channel 2, acknowledged, host_to_device, deadline 5000 ms; nothing is a topic. A topic method must reply google.protobuf.Empty or a message with no fields (the payload is the input; a topic has no reply on the wire, so the size of the reply is 0 in both cases); otherwise it is an error. The plugin accepts both since 2026-12-27 (plugin/tests/cases/topic_reply_message and topic_reply_error).
 
 **The default of a method that returns google.protobuf.Empty.** Without a rule that says otherwise such a method is a call, acknowledged, host to device (the rule above). For a sensor reading that is the wrong direction, so the generator keeps the default and warns, once per method, on stderr (never in an output file): the message names the method by its full name, says that it became an acknowledged call from host to device, and shows the lines that make it a topic from device to host:
 
@@ -184,7 +184,7 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | Case | Example message |
 | --- | --- |
 | Streaming method (today; section 12.3 replaces this row) | acme.thermo.v1.Thermometer.Watch: streaming methods are not supported by Link v1 (server_streaming); use a topic with a unary method or mark it kind: skip |
-| Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty or a message with no fields, found acme.thermo.v1.Ack (not implemented yet (2026-12-27): the plugin still says "a topic must return google.protobuf.Empty, found acme.thermo.v1.Ack") |
+| Topic with a real response | acme.thermo.v1.Thermometer.Reading: a topic must return google.protobuf.Empty or a message with no fields, found acme.thermo.v1.Ack |
 | Unbounded string, bytes, repeated or map | acme/thermo/v1/thermo.proto: acme.thermo.v1.Reading.label: string has no bound; add (buf.validate.field).string.max_len |
 | Payload too large | acme.thermo.v1.Snapshot: needs at most 1100 bytes, max_message is 1024; used by acme.thermo.v1.Thermometer.Get, acme.thermo.v1.Thermometer.Put |
 | Recursive message | acme/thermo/v1/thermo.proto: acme.thermo.v1.Node: message contains itself through field child; a bound cannot be computed |
@@ -192,7 +192,7 @@ Errors decided in the Model (all stop generation, all name the proto element):
 | Channel out of range | acme.thermo.v1.Thermometer.Reading: channel 16 is not in 1..15 (channel 0 is Link's control channel) |
 | Deadline out of range | acme.thermo.v1.Thermometer.SetInterval: deadline_ms 0 is not in 1..2097151 |
 | Two methods, same C name | thermo_link_set_interval: produced by acme.thermo.v1.Thermometer.SetInterval and acme.thermo.v1.Thermometer.SetInterval2 |
-| The set of services of a run (new; not implemented yet (2026-12-27)) | two services with one C prefix, macro prefix, file stem, Kotlin file or C++ name; a service whose live lock entries would all become removed; a service with live lock entries whose file is only imported; a wrong removed_services. The conditions and the exact texts are in 12.13.4 |
+| The set of services of a run (new; not implemented yet (2026-12-27)) | two services with one C prefix, macro prefix, file stem, Kotlin file or C++ name; a service whose live lock entries would all become removed; a service with live lock entries whose file is only imported; a wrong removed_services; two names of the service API of one service that are one name (12.4). The conditions and the exact texts are in 12.13.4 |
 | Unknown key in link.yaml | link.yaml line 9: unknown key "chanel" in methods[1] |
 | Rule needs a missing method | link.yaml line 12: renamed_from "acme.thermo.v1.Thermometer.Old": no live lock entry has this name |
 | Lock errors | see 4.2 |
@@ -766,7 +766,7 @@ Targets build text with plain string writers split by section; no template engin
 | 10.4 | Longest common prefix search in the handshake | not in v1; costs a second SETUP round |
 | 10.5 | One lock per run covers all services of the run; per-service locks? | one lock per run, and all services of one application that share a link are generated in one run over all their protos, with one link.yaml and one link.lock (12.13.1); a project with several links (several device protocols) uses one run, one link.yaml and one lock for each link, and two table names when both tables are in one program |
 | 10.6 | Runtime names (tpp_link_*, tpp::link, codec struct, tpp_link_publish_msg, tpp_link_reply_msg) | api.md decides; generated code follows |
-| 10.7 | A topic is written as a unary method that returns google.protobuf.Empty or a message with no fields | yes in v1, because link.yaml marks it with kind: topic and the proto stays plain. Today the plugin accepts only google.protobuf.Empty (the message with no fields is not implemented yet (2026-12-27)); the AIP rules ask for a named Response message on every method (AIP-136), so a lint-clean service (examples/starter) replies a message with no fields, and the plugin must accept both. The size of the reply is 0 in both cases. Existing services are untouched: their lock entries hold google.protobuf.Empty and a hash is fixed at creation (5.1); a new service's entry and schema digest carry the real name of the reply. Alternative: events as messages, proposal 0024, where a topic would not need a fake response type |
+| 10.7 | A topic is written as a unary method that returns google.protobuf.Empty or a message with no fields | yes in v1, because link.yaml marks it with kind: topic and the proto stays plain. The AIP rules ask for a named Response message on every method (AIP-136), so a lint-clean service (examples/starter) replies a message with no fields, and the plugin accepts both since 2026-12-27 (plugin/tests/cases/topic_reply_message, and topic_reply_error for the error). The size of the reply is 0 in both cases. Existing services are untouched: their lock entries hold google.protobuf.Empty and a hash is fixed at creation (5.1); a new service's entry and schema digest carry the real name of the reply. Alternative: events as messages, proposal 0024, where a topic would not need a fake response type |
 | 10.8 | Does the Empty-default warning of 2.4 also fire for a method whose reply is a message with no fields? | open, no today: the warning is for google.protobuf.Empty only, so a lint-clean service says `kind: topic` in link.yaml for its topic, as the starter does. A warning for every reply with no fields would also fire for every call with an empty reply and no rule |
 
 ## 11. Editions and compilers
@@ -806,12 +806,12 @@ Under protoc nothing is attached, so facts=context is an error there; facts=PATH
 ### 11.4 Lint of the test protos
 tests/lint.rs runs kiln -D warnings, with no rule turned off, on every case of tests/cases that is not listed in tests/not_linted.txt: today the ed2023_* cases and proto3_equal. The test fails when a case is in neither set (a new case cannot escape lint), when a listed entry no longer exists, and when a listed case now passes (it leaves the list). core::0191::proto-version asks every file for proto3; kiln leaves it out for a file that extends google.protobuf.FeatureSet, so each edition 2023 payload file defines a feature of its own (LampFeatures, unused) and the service sits in a proto3 file. A service in an edition file cannot pass at all, so tests/compilers.rs writes those files at run time.
 
-The listed cases are protos that exist to break rules, and the reason of each is one line in tests/not_linted.txt, the only place that explains them. They fall in three groups: shapes the AIP rules refuse and the generator must handle (every scalar type in bounds, Empty replies and empty messages, RPC names such as Set or Object in the kotlin_* cases); the thermometer family (thermometer, thermometer_facts, the lock_*, facts_*, removed and rename cases), which keeps a topic with a google.protobuf.Empty reply (10.7: the plugin accepts Empty, which the lock entries of existing services hold; the message with no fields that the design adds is not implemented yet (2026-12-27)) and uint32 fields for the bounds, so it cannot pass without changing what it tests; and the two edition 2024 cases, which kiln v0.4.5 cannot lint cleanly (it does not compile the FeatureSet extension in an edition 2024 file, "mismatched types"; protoc does). No rule is turned off for a real proto: the lint-clean example is examples/starter, which replies a message with no fields (12.2), and the thermometer family stays in the list for the shapes it tests.
+The listed cases are protos that exist to break rules, and the reason of each is one line in tests/not_linted.txt, the only place that explains them. They fall in three groups: shapes the AIP rules refuse and the generator must handle (every scalar type in bounds, Empty replies and empty messages, RPC names such as Set or Object in the kotlin_* cases); the thermometer family (thermometer, thermometer_facts, the lock_*, facts_*, removed and rename cases), which keeps a topic with a google.protobuf.Empty reply (10.7: the plugin accepts Empty, which the lock entries of existing services hold, and a message with no fields) and uint32 fields for the bounds, so it cannot pass without changing what it tests; and the two edition 2024 cases, which kiln v0.4.5 cannot lint cleanly (it does not compile the FeatureSet extension in an edition 2024 file, "mismatched types"; protoc does). No rule is turned off for a real proto: the lint-clean example is examples/starter, which replies a message with no fields (12.2), and the thermometer family stays in the list for the shapes it tests.
 
 ## 12. Service API
 Status: not implemented yet (2026-12-27). This section is a design. Nothing in it exists in plugin/ or in the runtimes; what is built is the flat output of section 7. Where this section says "the runtime" it means a small addition to runtime-cpp or runtime-kotlin that is also not implemented yet; each addition is named in 12.5 to 12.7 and 12.13 (`Step::Ended` of runtime-cpp is the one addition that exists since, 12.6). Several services on one link (a general device service, the application's own service, later an updates service) are designed in 12.13; the examples of 12.11 use two.
 
-The flat output of section 7 is a set of constants and functions: the application passes the link, the codecs, the ids and the channel to each call. This section designs one object per service on top of it. The application writes `thermometer.reading.publish(r)` and no id appears in its code.
+The flat output of section 7 is a set of constants and functions: the application passes the link, the codecs, the ids and the channel to each call. This section designs one object per service on top of it. The application writes `thermometer.publishReading(request)` (Kotlin), `thermometer.PublishReading().Send(request, now)` (C++) or `thermo_link_publish_reading(&thermometer, &request, now)` (C) and no id appears in its code.
 
 ### 12.1 Rules
 1. One factory per service, named Use (Kotlin `use`, C++ `Use`, C `thermo_link_use`; C also has `thermo_link_attach`, before the link exists, 12.7). It borrows the link, as Use does in api.md 1.4: the service never owns the link, never closes it, never opens a transport, and never sends a byte by itself. There is no Connect on a service: Connect opens and owns, and that is what the drivers do.
@@ -824,53 +824,89 @@ The flat output of section 7 is a set of constants and functions: the applicatio
 8. One shape with one service or many. Under api=service every run writes a table unit with the per-link numbers (12.13.2), the service files hold only what belongs to the service, and a run with one service gives the same ids, digests and link.lock as a run before the service API existed.
 
 ### 12.2 The example service
-The thermometer of 7.1 and of tests/cases/thermometer, with one streaming method added: the host asks for the last stored readings and the device streams them. The method History is a server stream (one request, a reply stream). Comments are as in the golden proto. The example follows the starter proto at examples/starter once that exists (the starter must pass kiln -D warnings), and the proto text below is then replaced by it.
+The example is the starter, examples/starter: its proto (examples/starter/proto/acme/thermo/v1/thermo.proto) and its link.yaml. It passes `kiln -D warnings` with no rule turned off, so what its names look like is what a lint-clean service looks like: every method is a verb and a noun, and every request and every reply is a message of its own, named after the method (AIP-136). The member names of 12.4 are made from these names and from nothing else. The service has the three shapes: a topic (PublishReading, device to host), a unary call (ConfigureReporting, host to device, with a google.protobuf.Duration inside) and a server stream (ReplayReadings, host to device). The flat layer of section 7 and the test cases of section 9 keep the older thermometer, whose method names the AIP rules refuse (tests/not_linted.txt); sections 12 to 14 use the starter.
+
+Shortened: the google.api.http options, the field_behavior and buf.validate options and the file options are left out. They change no name and no number here except the sizes, which come from the buf.validate bounds (section 8).
 
 ```proto
-// A thermometer on a device.
+// A thermometer on a device. ...
 service Thermometer {
-  // Publishes a temperature reading. The device sends it.
-  rpc Reading(.acme.thermo.v1.Reading) returns (google.protobuf.Empty);
-  // Sets the reporting interval.
-  rpc SetInterval(SetIntervalRequest) returns (SetIntervalResponse) {
+  // Publishes one temperature reading. The device sends it; the host gets no answer.
+  rpc PublishReading(PublishReadingRequest) returns (PublishReadingResponse);
+  // Sets how often the device publishes a reading.
+  rpc ConfigureReporting(ConfigureReportingRequest) returns (ConfigureReportingResponse) {
     option idempotency_level = IDEMPOTENT;
   }
-  // Sends the last stored readings, oldest first.
-  rpc History(HistoryRequest) returns (stream Reading);
+  // Sends the last stored readings, oldest first, one message each.
+  rpc ReplayReadings(ReplayReadingsRequest) returns (stream ReplayReadingsResponse);
 }
-message HistoryRequest {
-  uint32 count = 1 [(buf.validate.field).uint32 = {gte: 1, lte: 60}];
-}
+message Reading { sint32 centi_celsius = 1; google.protobuf.Duration uptime = 2; }
+message PublishReadingRequest { Reading reading = 1; }
+message PublishReadingResponse {}                                   // no fields: the reply of a topic, never sent
+message ConfigureReportingRequest { google.protobuf.Duration interval = 1; }
+message ConfigureReportingResponse { google.protobuf.Duration interval = 1; }
+message ReplayReadingsRequest { int32 count = 1; }                  // 1..60
+message ReplayReadingsResponse { Reading reading = 1; }
 ```
 
-link.yaml: the rules of section 2.4 for Reading and SetInterval (kind topic; deadline_ms 2000) and one more for History. A streaming method is a call: its default is the call default, and a stream should have a channel of its own (spec.md 7.7), so:
+The topic replies PublishReadingResponse, a message with no fields. Since 10.7 a topic may reply google.protobuf.Empty or a message with no fields; a topic has no reply on the wire, so the reply is never sent, its size is 0 in both cases, and no codec, no type parameter and no codec field is written for it. The lock keeps the real name of the reply (below). The sizes, from the rules of section 8 (computed by hand): Duration 22 bytes (seconds 1 + 10, nanos 1 + 10; a buf.validate bound on a Duration is not read), Reading 28 (tag 1 + 3, then tag 1 + length 1 + 22), PublishReadingRequest 30, ConfigureReportingRequest and ConfigureReportingResponse 24, ReplayReadingsRequest 2, ReplayReadingsResponse 30, PublishReadingResponse 0.
+
+The link.yaml of the starter, without its comments:
 
 ```yaml
-  - match: "acme.thermo.v1.Thermometer.History"
+version: v1
+max_message: 256
+services:
+  - match: "acme.thermo.v1.Thermometer"
+    c_prefix: thermo_link
+methods:
+  - match: "acme.thermo.v1.Thermometer.PublishReading"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.thermo.v1.Thermometer.ConfigureReporting"
+    kind: call
+    deadline_ms: 2000
+  - match: "acme.thermo.v1.Thermometer.ReplayReadings"
     channel: 3
     deadline_ms: 10000      # covers the whole call, the stream included (spec.md 7.7)
 ```
 
-The lock of 4.1 gets one appended entry. The hash and the digest are computed as in section 5 with the creation text 35|server_stream|acme.thermo.v1.Thermometer.History|acme.thermo.v1.HistoryRequest|acme.thermo.v1.Reading (computed with the commands that reproduce the numbers of 5.3 and the schema digest of 5.4):
+A streaming method is a call: its default is the call default, and a stream should have a channel of its own (spec.md 7.7), which is why the last rule names channel 3. Since 2026-12-27 the plugin has streaming methods as items of its model, with the lock kind word and, in the flat output, their id and sizes only (the service API of 12.5 to 12.7 for them is not implemented yet); the golden case plugin/tests/cases/starter is generated from the starter, ReplayReadings included.
+
+The lock of a first run over the starter alone. New entries are appended sorted by full name (4.2), so the ids are 32 ConfigureReporting, 33 PublishReading and 34 ReplayReadings. Each hash and digest is computed as in section 5, with the method of 5.3 (python3 and hashlib; the same commands give the numbers of 5.3 and the schema digest of 5.4), from creation texts such as `33|topic|acme.thermo.v1.Thermometer.PublishReading|acme.thermo.v1.PublishReadingRequest|acme.thermo.v1.PublishReadingResponse`. These numbers were computed by hand from 5.3, and the golden lock of plugin/tests/cases/starter has the same three entries with the same hashes and digests (2026-12-27).
 
 ```yaml
-  - id: 35
+entries:
+  - id: 32
+    kind: call
+    name: acme.thermo.v1.Thermometer.ConfigureReporting
+    input: acme.thermo.v1.ConfigureReportingRequest
+    output: acme.thermo.v1.ConfigureReportingResponse
+    hash: 5015d47b
+    digest: 3526f6df
+  - id: 33
+    kind: topic
+    name: acme.thermo.v1.Thermometer.PublishReading
+    input: acme.thermo.v1.PublishReadingRequest
+    output: acme.thermo.v1.PublishReadingResponse     # the real name of the reply; a lock made before 10.7 holds google.protobuf.Empty here
+    hash: 85d90d91
+    digest: 03f21461
+  - id: 34
     kind: server_stream
-    name: acme.thermo.v1.Thermometer.History
-    input: acme.thermo.v1.HistoryRequest
-    output: acme.thermo.v1.Reading
-    hash: da2dd659
-    digest: e8838b2b
+    name: acme.thermo.v1.Thermometer.ReplayReadings
+    input: acme.thermo.v1.ReplayReadingsRequest
+    output: acme.thermo.v1.ReplayReadingsResponse
+    hash: e6781c2a
+    digest: a91d6df9
 ```
 
 | id | Member | Kind | Channel | Direction | Request | Reply |
 | --- | --- | --- | --- | --- | --- | --- |
-| 32 | Reading | topic | 1 | device to host | Reading | none |
-| 33 | SetInterval | call | 2 | host to device | SetIntervalRequest | SetIntervalResponse |
-| 34 | (removed: Reset) | | | | | |
-| 35 | History | server_stream | 3 | host to device | HistoryRequest | a stream of Reading |
+| 32 | ConfigureReporting | call | 2 | host to device | ConfigureReportingRequest | ConfigureReportingResponse |
+| 33 | PublishReading | topic | 1 | device to host | PublishReadingRequest | none (PublishReadingResponse, no fields, never sent) |
+| 34 | ReplayReadings | server_stream | 3 | host to device | ReplayReadingsRequest | a stream of ReplayReadingsResponse |
 
-The numbers that change in the generated files: n = 4, d(4) = 0x2b8b83e8 (bytes e8838b2b), the schema digest 0xdadb94ae (bytes ae94dbda, from the canonical text of 5.4 with the added message HistoryRequest), channels needed 4. HistoryRequest is at most 2 bytes. Every other number is that of 7.2 to 7.4.
+The numbers of this table (computed by hand from 5.3 and 5.4, and equal to those of the golden files of plugin/tests/cases/starter: the lock, the names digest, the schema digest, the channels, the sizes): n = 3, d(3) = 0xf96d1da9 (bytes a91d6df9), the schema digest 0x2dd3c53d (bytes 3dc5d32d, from the canonical text of 5.4 with the six messages of the three entries and the two that they reach, Reading and google.protobuf.Duration), channels needed 4, the largest payload 30 bytes.
 
 ### 12.3 Method shapes in the model
 Today the plugin refuses a streaming method (section 3). This section replaces that error. The model gets three more kinds; the shape is decided by the two flags of the method and by nothing else:
@@ -890,7 +926,7 @@ Rules:
 3. The input and the output message of the entry are the type of the request (or of each request item) and the type of the reply (or of each reply item). Both are checked against max_message as in section 3, as the size of one item.
 4. The Model item gets the field shape (unary, client_stream, server_stream, bidi_stream), the contract (`NAME.link.json`) writes the kind word in its member kind, and the model has stream_window_needed = 1 when any live item streams, else 0; it is written to the contract and to the constants of each language (12.5 to 12.7).
 5. A warning, stderr only: a streaming method on a channel that another live method also uses (spec.md 7.7: a stream holds the in-flight position of its channel while an item is in flight, so other acknowledged messages of that channel get WOULD_BLOCK).
-6. The error that exists only with streams takes the place of the streaming error in the order of section 3 (first): "acme.thermo.v1.Thermometer.History: a streaming method cannot be a topic".
+6. The error that exists only with streams takes the place of the streaming error in the order of section 3 (first): "acme.thermo.v1.Thermometer.ReplayReadings: a streaming method cannot be a topic".
 
 ### 12.4 Members and roles
 The direction of an item (section 2.4) says who publishes, or who calls. The parameter role (device, host, both; default both) says which side this file is for. A member has the operations of its side, and with role=both of both sides:
@@ -904,22 +940,44 @@ The direction of an item (section 2.4) says who publishes, or who calls. The par
 
 The role is a parameter of the run, so every service of one run has the same role; the host side and the device side of an application are two runs over the same protos, the same link.yaml and the same link.lock. A member that a role has no operation for is not emitted at all for that role (no accessor, no property). The constants of section 7, the digests and the table are always complete: every role has the whole table, because the names digest covers all of it. The role also decides the limits that the service needs on the link (12.6, 12.7): a side that serves needs handler entries, and a side that calls or serves a stream needs a window.
 
-Names of a member, for the method `SetInterval` (name as written) of the service Thermometer:
+Names of a member. A member is named exactly after its proto method, in the case of the language: lower camel case in Kotlin (`publishReading`), upper camel case in C++ (`PublishReading`), snake case in C (`publish_reading`). Nothing is stripped from the name (no verb is cut off) and nothing is added (no suffix, no `Port`, no `Service`). The one change that is not a change of case is the keyword escape of Kotlin in 7.4, which a lint-clean name never needs: a keyword is one word, and the lint rules ask for a verb and a noun. A method name is a verb phrase, so the operations must not repeat it: there is no `publishReading.publish(...)` and no `configureReporting.call(...)` in Kotlin. The publisher is the member itself (the `invoke` operator, `thermometer.publishReading(request)`); a caller is the member itself too; the other operations are the words `subscribe` and `serve`. In C++ the operations are `Send`, `Subscribe`, `Call` and `Serve`. In C the function is the prefix and the snake case of the method for the side that publishes or starts a call, and the prefix, one word and the snake case of the method for the other operations.
 
-| Language | Member | Operations |
-| --- | --- | --- |
-| Kotlin | property `setInterval` of the service object (a keyword gets Method or Topic after it, as in 7.4) | `invoke` (so `setInterval(request)`), `serve`, `publish`, `subscribe` |
-| C++ | accessor `SetInterval()` of the service object | `Call`, `Serve`, `Publish`, `Subscribe` |
-| C | functions `thermo_link_call_set_interval`, `thermo_link_serve_set_interval`, `thermo_link_publish_reading`, `thermo_link_subscribe_reading` | one function each |
+The names of the starter (12.2). A role writes only the rows of its side; role=both writes both rows of a member. The service objects are `thermometer` and, for the Device of 12.11, `device`:
+
+| Member (kind, direction) | Side | Kotlin | C++ | C |
+| --- | --- | --- | --- | --- |
+| PublishReading (topic, device to host) | publisher (device) | `thermometer.publishReading(request)`, a `TopicPublisher` | `thermometer.PublishReading().Send(request, now)` | `thermo_link_publish_reading(&thermometer, &request, now)` |
+| | subscriber (host) | `thermometer.publishReading.subscribe()`, a `Flow` | `thermometer.PublishReading().Subscribe(handler)` | `thermo_link_on_publish_reading(&thermometer, handler, user)` |
+| ConfigureReporting (call, host to device) | caller (host) | `thermometer.configureReporting(request, timeout = default)` | `thermometer.ConfigureReporting().Call(request, on_reply, now)` | `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, now)` |
+| | callee (device) | `thermometer.configureReporting.serve { request -> response }` | `thermometer.ConfigureReporting().Serve(handler)` | `thermo_link_serve_configure_reporting(&thermometer, handler, user)`, and the answer `thermo_link_reply_configure_reporting(cx, status, &response, now)` |
+| ReplayReadings (server stream, host to device) | caller (host) | `thermometer.replayReadings(request)`, a `Flow` | `thermometer.ReplayReadings().Call(request, on_item, on_done, now)` | `thermo_link_replay_readings(&thermometer, &request, on_item, on_done, user, &call_id, now)` |
+| | callee (device) | `thermometer.replayReadings.serve { request -> flow }` | `thermometer.ReplayReadings().Serve(handler)` | `thermo_link_serve_replay_readings(&thermometer, &steps, user)`, then `thermo_link_send_replay_readings(cx, &item, now)` for each item, and `thermo_link_finish_replay_readings(cx, now)` or `thermo_link_fail_replay_readings(cx, status, now)` |
+| ReportUptime of Device (call, host to device) | caller (host) | `device.reportUptime(request)` | `device.ReportUptime().Call(request, on_reply, now)` | `device_link_report_uptime(&device, &request, on_reply, user, now)` |
+| | callee (device) | `device.reportUptime.serve { request -> response }` | `device.ReportUptime().Serve(handler)` | `device_link_serve_report_uptime(&device, handler, user)`, `device_link_reply_report_uptime(cx, status, &response, now)` |
+
+The types of the Kotlin members, by role: role=device `TopicPublisher`, `UnaryCallee`, `ServerStreamCallee`; role=host `TopicSubscriber`, `UnaryCaller`, `ServerStreamCaller`; role=both the Port of the shape, which has the operations of both sides (12.5). The Kotlin and C++ publisher sends the request message of the topic (PublishReadingRequest), not the message inside it. The C finish and fail of a served reply stream: finish ends it with status OK and no payload; fail ends it with a status other than OK (fail with the status 0 returns INVALID_ARGUMENT). For the shapes the starter has no method of, the C functions are `PREFIX_METHOD` to start a call (the caller of a client or bidi stream gets `PREFIX_put_METHOD(svc, call_id, &item, now)` and `PREFIX_end_METHOD(svc, call_id, now)` for its request items), `PREFIX_serve_METHOD`, `PREFIX_reply_METHOD` (a unary or client stream reply) and `PREFIX_send_METHOD`, `PREFIX_finish_METHOD`, `PREFIX_fail_METHOD` (a served reply stream). The caller's request items are not `send_`, because a bidi method in role=both would then have two functions of one name.
 
 In C++ the operation `Call` has the name of the type `tpp::link::Call`. Inside a generated port class a member function named Call that returns `Result<Call>` changes the meaning of Call, and GCC rejects it. So the return types of the ports are written qualified: `tpp::link::Call`, `tpp::link::RequestStreamCall<...>` (12.6). The same holds for the generated code of the service class, which writes every type of the runtime with its namespace.
 
+Clashes of this scheme. A scheme that adds no suffix can make two names one. The plugin builds the full list of names that a service writes, for role=both (so that a proto that generates for one role generates for all), and refuses a run in which two entries of the list are one name; nothing is written. The plugin does not rename anything to resolve a clash, and no key of link.yaml resolves one inside a service: the method is renamed in the proto, which is a lock change (4.2).
+
+| Where | What meets | Example | What happens |
+| --- | --- | --- | --- |
+| C, inside one service | a name of the form PREFIX + snake(method) and one of the form PREFIX + word + snake(method) (word: on, serve, reply, send, finish, fail, put, end), or two of the second form | methods PublishReading and OnPublishReading: the subscriber of the first and the publisher of the second are both `thermo_link_on_publish_reading`; ReplayReadings and SendReplayReadings: `thermo_link_send_replay_readings` | refused: error of 12.13.4 (5) |
+| C, the names kept from the flat layer | the service output keeps `PREFIX_reply_METHOD`, `PREFIX_call_ctx` and `PREFIX_codecs` (7.2), and writes `PREFIX_attach`, `PREFIX_use` and the types `PREFIX_METHOD_steps` | a method named ReplyConfigureReporting meets the answer function of ConfigureReporting; a method named Attach, Use or CallCtx meets the function or the type of that name | refused: error of 12.13.4 (5) |
+| C, the flat wrappers of 7.2 | the flat output writes `PREFIX_publish_METHOD` and `PREFIX_call_METHOD` (api=flat only). With the scheme of this section the service name of PublishReading, `thermo_link_publish_reading`, is the flat name of a method called Reading, and the flat name of PublishReading is `thermo_link_publish_publish_reading` | a run writes one layer, so the two never meet in one file | nothing to do; two runs with one prefix in one program are the clash of 12.13.4 (3) |
+| C, two spellings of one snake case | GetURL and GetUrl are `get_url` | the check of section 3, "Two methods, same C name", which stays | refused as today |
+| C++, inside the service class | the accessors `PublishReading()` and the members `Use`, `Fits`, `Codecs` (`status()` and `kHandlersNeeded` differ in case) | a method named Use | refused: error of 12.13.4 (5) |
+| Kotlin | property names in lower camel case, the codec parameters (7.4) | an item whose name is the name of a codec parameter | refused as today (7.4); a name that is a keyword is escaped by 7.4 |
+
+Nothing meets by default in the starter: no method name is a word of the scheme, and `Call`, `Send` and the other operation words are members of a port, not of the service.
+
 ### 12.5 Kotlin
-Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports in runtime-kotlin, one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own.
+Not implemented yet (2026-12-27). Runtime addition: package dev.tpp.link.ports in runtime-kotlin, one small class for each pair of shape and side. Each wraps a Link and a descriptor of the runtime (Topic, Method, ClientStreamMethod, ServerStreamMethod, BidiStreamMethod) and calls the typed functions that exist (`publish`, `subscribe`, `call`, `serve`, `callStream`). They hold no state of their own. The operation of a caller and of a publisher is `invoke`, so that the member named after the verb (`thermometer.publishReading(request)`) is the call and nothing is said twice (12.4).
 
 | Class (both sides: the same name ending in Port) | Operation |
 | --- | --- |
-| `TopicPublisher<T>` | `suspend fun publish(value: T)` (acknowledged when the table says so) |
+| `TopicPublisher<T>` | `suspend operator fun invoke(value: T)` (acknowledged when the table says so) |
 | `TopicSubscriber<T>` | `fun subscribe(): Flow<T>` |
 | `UnaryCaller<Q, R>`, `UnaryCallee<Q, R>` | `suspend operator fun invoke(request: Q, timeout: Duration = default): R`; `fun serve(handler: suspend (Q) -> R): Job` |
 | `ClientStreamCaller<Q, R>`, `ClientStreamCallee<Q, R>` | `suspend operator fun invoke(requests: Flow<Q>, timeout = default): R`; `fun serve(handler: suspend (Flow<Q>) -> R): Job` |
@@ -935,56 +993,63 @@ The default timeout is the deadline of the item (`NAME_DEADLINE_MS` of 7.4). Its
  */
 ```
 
-A class with Port at the end (`UnaryPort`, `TopicPort`, ...) is the class of both sides and has the operations of both. The generated file gets, for the example, with role=both (shortened; each public name has its KDoc, as now):
+A class with Port at the end (`UnaryPort`, `TopicPort`, ...) is the class of both sides and has the operations of both. The generated file gets, for the starter, with role=both (shortened; each public name has its KDoc, as now):
 
 ```kotlin
 public object ThermometerLink {
-    // the constants of 7.4 that belong to the service (ids, channels, deadlines, NAME_ACKNOWLEDGED, the sizes of its messages), and for the new method:
-    public const val HISTORY_ID: Int = 35
-    public const val HISTORY_CHANNEL: Int = 3
-    public const val HISTORY_DEADLINE_MS: Int = 10000
+    // the constants of 7.4 that belong to the service (ids, channels, deadlines, NAME_ACKNOWLEDGED, the sizes of its messages), for example for the stream:
+    public const val REPLAY_READINGS_ID: Int = 34
+    public const val REPLAY_READINGS_CHANNEL: Int = 3
+    public const val REPLAY_READINGS_DEADLINE_MS: Int = 10000
     public const val STREAM_WINDOW_NEEDED: Int = 1          // of this service: 0 when none of its live methods streams
 
     // NAMES_COUNT, NAMES_DIGESTS, SCHEMA_DIGEST, CHANNELS_NEEDED, RETIRED and config(base) are per link: they are in the table unit (12.13.2)
 
-    public fun <TReading : Any, TSetIntervalRequest : Any, TSetIntervalResponse : Any, THistoryRequest : Any> use(
+    public fun <TPublishReadingRequest : Any, TConfigureReportingRequest : Any, TConfigureReportingResponse : Any,
+        TReplayReadingsRequest : Any, TReplayReadingsResponse : Any> use(
         link: Link,
-        codecs: ThermometerLinkCodecs<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest>,
-    ): ThermometerService<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest> {
+        codecs: ThermometerLinkCodecs<TPublishReadingRequest, TConfigureReportingRequest, TConfigureReportingResponse,
+            TReplayReadingsRequest, TReplayReadingsResponse>,
+    ): ThermometerService<TPublishReadingRequest, TConfigureReportingRequest, TConfigureReportingResponse,
+        TReplayReadingsRequest, TReplayReadingsResponse> {
         AcmeTable.check(link)        // IllegalArgumentException when the link was not made with the table of this run (12.13.3)
         return ThermometerService(link, codecs)
     }
 }
 
-// ThermometerLinkCodecs gains the val history: ServerStreamMethod<THistoryRequest, TReading>, built with the reading codec for the items.
+// ThermometerLinkCodecs has one val for each method, in the order of the proto: publishReading: Topic<TPublishReadingRequest>,
+// configureReporting: Method<..>, and the new replayReadings: ServerStreamMethod<TReplayReadingsRequest, TReplayReadingsResponse>.
+// There is no codec for PublishReadingResponse: a topic has no reply on the wire.
 
-public class ThermometerService<TReading : Any, TSetIntervalRequest : Any, TSetIntervalResponse : Any, THistoryRequest : Any>(
+public class ThermometerService<TPublishReadingRequest : Any, TConfigureReportingRequest : Any, TConfigureReportingResponse : Any,
+    TReplayReadingsRequest : Any, TReplayReadingsResponse : Any>(
     link: Link,
-    codecs: ThermometerLinkCodecs<TReading, TSetIntervalRequest, TSetIntervalResponse, THistoryRequest>,
+    codecs: ThermometerLinkCodecs<TPublishReadingRequest, TConfigureReportingRequest, TConfigureReportingResponse,
+        TReplayReadingsRequest, TReplayReadingsResponse>,
 ) {
-    public val reading: TopicPort<TReading> = TopicPort(link, codecs.reading)
-    public val setInterval: UnaryPort<TSetIntervalRequest, TSetIntervalResponse> =
-        UnaryPort(link, codecs.setInterval, ThermometerLink.SET_INTERVAL_DEADLINE_MS.milliseconds)
-    public val history: ServerStreamPort<THistoryRequest, TReading> =
-        ServerStreamPort(link, codecs.history, ThermometerLink.HISTORY_DEADLINE_MS.milliseconds)
+    public val publishReading: TopicPort<TPublishReadingRequest> = TopicPort(link, codecs.publishReading)
+    public val configureReporting: UnaryPort<TConfigureReportingRequest, TConfigureReportingResponse> =
+        UnaryPort(link, codecs.configureReporting, ThermometerLink.CONFIGURE_REPORTING_DEADLINE_MS.milliseconds)
+    public val replayReadings: ServerStreamPort<TReplayReadingsRequest, TReplayReadingsResponse> =
+        ServerStreamPort(link, codecs.replayReadings, ThermometerLink.REPLAY_READINGS_DEADLINE_MS.milliseconds)
 }
 ```
 
-With role=device the three properties have the types `TopicPublisher<TReading>`, `UnaryCallee<..>` and `ServerStreamCallee<..>`; with role=host `TopicSubscriber<TReading>`, `UnaryCaller<..>` and `ServerStreamCaller<..>`. `use` checks the table of the link (12.13.3) and remembers the link; it does not call `serve`. The table unit `AcmeTable` (table.name is acme in the examples of 12.11; the default is link and the object LinkTable, 12.13.2) holds `config(base)`, which also sets `streamWindow = maxOf(base.streamWindow, STREAM_WINDOW_NEEDED)` when the table needs the window; under api=flat the object of 7.4 keeps its own `config`, byte for byte. An acknowledged topic passes its flag to the publisher (`NAME_ACKNOWLEDGED` of 7.4).
+With role=device the three properties have the types `TopicPublisher<TPublishReadingRequest>`, `UnaryCallee<..>` and `ServerStreamCallee<..>`; with role=host `TopicSubscriber<TPublishReadingRequest>`, `UnaryCaller<..>` and `ServerStreamCaller<..>`. `use` checks the table of the link (12.13.3) and remembers the link; it does not call `serve`. The table unit `AcmeTable` (table.name is acme in the examples of 12.11; the default is link and the object LinkTable, 12.13.2) holds `config(base)`, which also sets `streamWindow = maxOf(base.streamWindow, STREAM_WINDOW_NEEDED)` when the table needs the window; under api=flat the object of 7.4 keeps its own `config`, byte for byte. An acknowledged topic passes its flag to the publisher (`NAME_ACKNOWLEDGED` of 7.4).
 
 Credit and consume: the runtime layer, and nothing in the generated code. A flow of the caller is cold; a send suspends while the peer has no room; an item counts as consumed when its collector has taken it, so a slow collector holds the sender back (TypedStreams.kt). The generated file never calls `consume` and never sets a window; the `config` of the table unit raises `streamWindow` to 1 only so that the link can stream.
 
 ### 12.6 C++
-Not implemented yet (2026-12-27). Runtime addition: `tpp/link/cpp/ports.hpp` in runtime-cpp, with the templates `TopicPublisher<T>`, `TopicSubscriber<T>`, `TopicPort<T>`, `UnaryCaller<Req, Rep>`, `UnaryCallee<Req, Rep>`, `ClientStreamCaller<Item, Rep>`, `ServerStreamCaller<Req, Item>`, `BidiStreamCaller<ReqItem, RepItem>` and the same four ending in Callee, and the Port forms of both sides. Each is a value of two words (the link and a descriptor of the flat layer: `kReading`, `kSetInterval`, ...). It calls the member functions of LinkBase that exist: `publish`, `on`, `call`, `serve` and the streaming overloads of 5.1 of api.md.
+Not implemented yet (2026-12-27). Runtime addition: `tpp/link/cpp/ports.hpp` in runtime-cpp, with the templates `TopicPublisher<T>`, `TopicSubscriber<T>`, `TopicPort<T>`, `UnaryCaller<Req, Rep>`, `UnaryCallee<Req, Rep>`, `ClientStreamCaller<Item, Rep>`, `ServerStreamCaller<Req, Item>`, `BidiStreamCaller<ReqItem, RepItem>` and the same four ending in Callee, and the Port forms of both sides. Each is a value of two words (the link and a descriptor of the flat layer: `kPublishReading`, `kConfigureReporting`, ...). It calls the member functions of LinkBase that exist: `publish`, `on`, `call`, `serve` and the streaming overloads of 5.1 of api.md.
 
-The generated header gets, for the example and role=both (shortened; each name has its doc comment):
+The generated header gets, for the starter and role=both (shortened; each name has its doc comment):
 
 ```cpp
 namespace acme::thermo::v1::link {
-// the constants of 7.3 that belong to the service (ids, channels, deadlines, the sizes of its messages), and for the new method;
+// the constants of 7.3 that belong to the service (ids, channels, deadlines, the sizes of its messages), and for the stream;
 // kTableSize, kNamesDigest, kSchemaDigest, kPrefixDigests, kRetired and kChannelsNeeded are per link: they are in the table unit (12.13.2)
-inline constexpr tpp::link::ReplyStreamMethod<::acme::thermo::v1::HistoryRequest, ::acme::thermo::v1::Reading> kHistory{.id = 35, .channel = 3};
-inline constexpr std::chrono::milliseconds kHistoryDeadline{10000};
+inline constexpr tpp::link::ReplyStreamMethod<::acme::thermo::v1::ReplayReadingsRequest, ::acme::thermo::v1::ReplayReadingsResponse> kReplayReadings{.id = 34, .channel = 3};
+inline constexpr std::chrono::milliseconds kReplayReadingsDeadline{10000};
 inline constexpr std::uint32_t kStreamWindowNeeded = 1;      // of this service
 
 /// The payload codecs of Thermometer: a witness, no data (13.1).
@@ -1001,26 +1066,26 @@ class Thermometer {
   [[nodiscard]] static Thermometer Use(tpp::link::LinkBase& link, const Codecs& codecs);                     // a Link<Limits>, or *connection
   template <class Handle> [[nodiscard]] static Thermometer Use(const Handle& link, const Codecs& codecs);   // a Connection: takes its operator->
   tpp::link::Status status() const;            // Ok, or why Use failed (the table of the link, the handler table); every member then answers it
-  tpp::link::TopicPort<::acme::thermo::v1::Reading> Reading() const;
-  tpp::link::UnaryPort<::acme::thermo::v1::SetIntervalRequest, ::acme::thermo::v1::SetIntervalResponse> SetInterval() const;
-  tpp::link::ServerStreamPort<::acme::thermo::v1::HistoryRequest, ::acme::thermo::v1::Reading> History() const;
+  tpp::link::TopicPort<::acme::thermo::v1::PublishReadingRequest> PublishReading() const;
+  tpp::link::UnaryPort<::acme::thermo::v1::ConfigureReportingRequest, ::acme::thermo::v1::ConfigureReportingResponse> ConfigureReporting() const;
+  tpp::link::ServerStreamPort<::acme::thermo::v1::ReplayReadingsRequest, ::acme::thermo::v1::ReplayReadingsResponse> ReplayReadings() const;
 };
 }  // namespace acme::thermo::v1::link
 ```
 
-The payload types are written fully qualified, as in 7.3, because a member may have the name of its message (Reading). The operations of the ports, for a callable `f` stored as in api.md 5.1 (trivially copyable, at most four pointers, checked at compile time) and `now` in milliseconds; the optional last argument of each `Call` is the deadline, `std::chrono::milliseconds`, default the `kXDeadline` of the member:
+The payload types are written fully qualified, as in 7.3, so that no member name can hide a message. The operations of the ports, for a callable `f` stored as in api.md 5.1 (trivially copyable, at most four pointers, checked at compile time) and `now` in milliseconds; the optional last argument of each `Call` is the deadline, `std::chrono::milliseconds`, default the `kXDeadline` of the member:
 
 | Shape | Caller | Callee |
 | --- | --- | --- |
-| topic | `Status Publish(const T&, now)`; `Status Publish(const T&, now, done)` for an acknowledged topic | `Status Subscribe(f)` with f(const T&) |
+| topic | `Status Send(const T&, now)`; `Status Send(const T&, now, done)` for an acknowledged topic | `Status Subscribe(f)` with f(const T&) |
 | unary | `Result<tpp::link::Call> Call(const Req&, done, now)` with done(const Outcome<Rep>&) | `Status Serve(f)` with f(const Req&, Reply<Rep>) |
 | client_stream | `Result<tpp::link::RequestStreamCall<Item>> Call(done, now)`; the handle has `send` and `end` | `Status Serve(f)` with f(Incoming<Item>&, Reply<Rep>) |
 | server_stream | `Result<tpp::link::Call> Call(const Req&, items, done, now)` with items(Incoming<Item>&) and done(Rpc) | `Status Serve(f)` with f(Incoming<Req>&, StreamReply<Item>) |
 | bidi_stream | `Result<tpp::link::RequestStreamCall<ReqItem>> Call(items, done, now)` | `Status Serve(f)` with f(Incoming<ReqItem>&, StreamReply<RepItem>) |
 
-Each is the call of LinkBase of the same name with the descriptor filled in; the callable types and the Step, keep and Busy rules are those of api.md 5.1, Streaming calls in C++. Both `Use` overloads are `[[nodiscard]]`: the object that Use returns carries the status of its table check and of the claim of its handlers (`status()`), and a program that drops it never learns that the table was too small. The return types of the ports are written qualified because a member function named Call, with `Call` as its return type, changes the meaning of the name, and GCC rejects it (12.4).
+Each is a call of LinkBase with the descriptor filled in (`Send` is `publish`, `Subscribe` is `on`, `Call` is `call`, `Serve` is `serve`); the callable types and the Step, keep and Busy rules are those of api.md 5.1, Streaming calls in C++. Both `Use` overloads are `[[nodiscard]]`: the object that Use returns carries the status of its table check and of the claim of its handlers (`status()`), and a program that drops it never learns that the table was too small. The return types of the ports are written qualified because a member function named Call, with `Call` as its return type, changes the meaning of the name, and GCC rejects it (12.4).
 
-Ended. A served stream must learn that its call ended without it. Step gets one more value, `Step::Ended`, after `Failed`: the handler of a served stream (all three shapes) is run with it once, with `in.status` the Rpc that ended the call: `Cancelled` (the caller cancelled), `DeadlineExceeded` (the deadline of the call passed) or `Unavailable` (the session was lost). It is run only for a call that the handler did not end itself (an accepted `finish()`, `fail()` or reply is the end it already knows), it is the last step of the call, and the handler frees what it kept for the call: the StreamReply, the position, any item it holds with `keep()`. After it, `send`, `finish` and `fail` of the StreamReply return NotFound, and a handler treats NotFound from any of them as the end of the call too (the second signal, for a copy of the StreamReply that lives outside the handler's state). Without this step a handler that keeps a flag such as "a replay is active" never clears it for a cancelled call, and refuses every later request with Busy.
+Ended. A served stream must learn that its call ended without it. Step has one more value, `Step::Ended`, after `Failed`: the handler of a served stream (all three shapes) is run with it once, with `in.status` the Rpc that ended the call: `Cancelled` (the caller cancelled), `DeadlineExceeded` (the deadline of the call passed) or `Unavailable` (the session was lost). It is run only for a call that the handler did not end itself (an accepted `finish()`, `fail()` or reply is the end it already knows), it is the last step of the call, and the handler frees what it kept for the call: the StreamReply, the position, any item it holds with `keep()`. After it, `send`, `finish` and `fail` of the StreamReply return NotFound, and a handler treats NotFound from any of them as the end of the call too (the second signal, for a copy of the StreamReply that lives outside the handler's state). Without this step a handler that keeps a flag such as "a replay is active" never clears it for a cancelled call, and refuses every later request with Busy.
 
 Implemented in runtime-cpp (2026-12-27): `Step::Ended` is in link/include/tpp/link/cpp/types.hpp (commit a35aa63), and `LinkBase` runs the handler of a served stream with it, once the slot is freed, for Ev::CallCancelled (status Cancelled), Ev::CallExpired (DeadlineExceeded) and, for every served stream still open, the loss, the close or the take-down of the session (Unavailable). The C service layer's ended step is not implemented yet (12.7).
 
@@ -1034,7 +1099,7 @@ Where the storage is, and who supplies it. The service object holds only a point
 Credit and consume: the runtime layer (api.md 5.1). A handler that returns Ok for an item has taken it, and `LinkBase::receive` consumes it as soon as the core has counted it; `in.keep()` defers it; the generated header does not call `consume`.
 
 ### 12.7 C
-Not implemented yet (2026-12-27). No heap. The service API of C is the output of the parameter `api` (2.3, which also says how it becomes the default); `api=flat` writes exactly the output of 7.2, byte for byte, and it is the lower layer: the new functions below are thin calls to `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h, which do what the flat wrappers did in one line each. C has no overloading and the required shape uses the flat names, so the service output does not write the flat wrappers of the same names: `thermo_link_publish_reading` and `thermo_link_call_set_interval` take the service as their first argument (`thermo_link_publish_reading(&thermometer, &reading, now)`, `thermo_link_call_set_interval(&thermometer, &request, on_reply, user, now)`), and `thermo_link_handlers` and the application-facing `thermo_link_on_message` and `thermo_link_on_request` are replaced by the service object and `thermo_link_attach` (the dispatch functions are the `ops` of the hub, 12.13.3). What is the same as in 7.2: the macros of ids, sizes and deadlines, `thermo_link_reply_set_interval(cx, status, rep, now)` and `thermo_link_call_ctx` (a served call's context already names the link and the codecs), and the codecs struct with its CODEC macros (it gets one field, `codec_id`, 13.2). What is not in the service file: the numbers of the whole link (`THERMO_LINK_N`, the digests, `thermo_link_prefix_digests`, `thermo_link_fill_config`), which are in the table unit (12.13.2).
+Not implemented yet (2026-12-27). No heap. The service API of C is the output of the parameter `api` (2.3, which also says how it becomes the default); `api=flat` writes exactly the output of 7.2, byte for byte, and it is the lower layer: the new functions below are thin calls to `tpp_link_publish_msg`, `tpp_link_call_msg` and `tpp_link_reply_msg` of link_typed.h, which do what the flat wrappers did in one line each. C has no overloading, so the service functions take the service as their first argument: `thermo_link_publish_reading(&thermometer, &request, now)`, `thermo_link_configure_reporting(&thermometer, &request, on_reply, user, now)`. Their names are those of the scheme of 12.4, which is not the flat scheme: the flat wrappers of the same methods are `thermo_link_publish_publish_reading` and `thermo_link_call_configure_reporting`, and they are written only under api=flat. The service output does not write them, and `thermo_link_handlers` and the application-facing `thermo_link_on_message` and `thermo_link_on_request` are replaced by the service object and `thermo_link_attach` (the dispatch functions are the `ops` of the hub, 12.13.3). What is the same as in 7.2: the macros of ids, sizes and deadlines, `thermo_link_reply_configure_reporting(cx, status, rep, now)` and `thermo_link_call_ctx` (a served call's context already names the link and the codecs), and the codecs struct with its CODEC macros (it gets one field, `codec_id`, 13.2). What is not in the service file: the numbers of the whole link (`THERMO_LINK_N`, the digests, `thermo_link_prefix_digests`, `thermo_link_fill_config`), which are in the table unit (12.13.2).
 
 The service object is caller storage, defined in the header so that it can be a static, and zero before `attach`. Its fields are private: a node of the hub (two pointers: the next service of the hub and the function table of this service, 12.13.3), the link, the codecs, one handler pointer and one user pointer for each member that the role receives, and an array of slots, `THERMO_LINK_SLOTS` long (`#ifndef` in the header, default 8, two tables of the default max_calls of 4). A slot holds one open call of this side, and it is keyed by two values together: the side (caller, for a call this side issued; callee, for a call it serves) and the call id. The two call tables of the core number their calls separately, so the same call id can be open at once as an issued call and as a served call, and an item carries only its call id and no method id (`tpp_link_item`): a search by call id alone could find the slot of the other side. The generated `on_item` (an ITEM reaches a callee) looks up (callee, call id), `on_ritem` (an RITEM reaches a caller) looks up (caller, call id), the slot names the member, and the poll of the service hands the side of the slot to `tpp_link_consume`. A slot holds, for a call issued, its done function and its user; for a stream, also the member and the number of items the handler has taken but not yet consumed. A service with no call and no stream member has no slots. When no slot is free, a call returns `TPP_LINK_E_WOULD_BLOCK` and a served stream's REQUEST is answered BUSY (the peer sends it again). A slot is freed when the done function has run, when the call ends, and at the loss of the session. The slots of one service are its own: a service with no free slot does not take one from another service of the link (12.13.3).
 
@@ -1064,17 +1129,18 @@ The members, with role=both. Types are those of the payload header; `done` funct
 
 | Member | Function |
 | --- | --- |
-| topic | `int32_t thermo_link_publish_reading(thermo_link*, const Reading *m, uint64_t now)`; `int32_t thermo_link_subscribe_reading(thermo_link*, int32_t (*fn)(void *user, const Reading *m), void *user)` |
-| unary, caller | `int32_t thermo_link_call_set_interval(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep), void *user, uint64_t now)` (default deadline) |
-| unary, callee | `int32_t thermo_link_serve_set_interval(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req), void *user)`; answer with `thermo_link_reply_set_interval` |
-| server_stream, caller | `thermo_link_call_history(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now)` (call_id may be NULL) |
-| server_stream, callee | `thermo_link_serve_history(thermo_link*, const thermo_link_history_steps *steps, void *user)`; the steps are `start(user, cx, req)`, `failed(user, cx, status)` (optional) and `ended(user, cx, status)` (optional; below); then `thermo_link_send_history(cx, &item, now)` for each item and `thermo_link_finish_history(cx, status, now)` for the REPLY (status 0 sends no payload) |
-| client_stream, caller | `thermo_link_call_calibrate(thermo_link*, done(user, status, rep), user, uint32_t *call_id, now)`, then `thermo_link_send_calibrate(thermo_link*, call_id, &item, now)` and `thermo_link_end_calibrate(thermo_link*, call_id, now)` |
-| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`, `ended`; the handler answers `end` with `thermo_link_reply_calibrate(cx, status, &rep, now)` |
-| bidi_stream, caller | `thermo_link_call_tune(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_send_tune`, `thermo_link_end_tune` |
-| bidi_stream, callee | steps as client_stream (`ended` included), and `thermo_link_send_tune(cx, ...)` for each reply item and `thermo_link_finish_tune(cx, status, now)` |
+| topic, publisher | `int32_t thermo_link_publish_reading(thermo_link*, const PublishReadingRequest *m, uint64_t now)` |
+| topic, subscriber | `int32_t thermo_link_on_publish_reading(thermo_link*, int32_t (*fn)(void *user, const PublishReadingRequest *m), void *user)` |
+| unary, caller | `int32_t thermo_link_configure_reporting(thermo_link*, const Req *req, void (*done)(void *user, int32_t status, const Rep *rep), void *user, uint64_t now)` (default deadline) |
+| unary, callee | `int32_t thermo_link_serve_configure_reporting(thermo_link*, int32_t (*fn)(void *user, const thermo_link_call_ctx *cx, const Req *req), void *user)`; answer with `thermo_link_reply_configure_reporting` |
+| server_stream, caller | `thermo_link_replay_readings(thermo_link*, const Req *req, int32_t (*on_item)(void *user, uint32_t call_id, const Item *item), void (*done)(void *user, int32_t status), void *user, uint32_t *call_id, uint64_t now)` (call_id may be NULL) |
+| server_stream, callee | `thermo_link_serve_replay_readings(thermo_link*, const thermo_link_replay_readings_steps *steps, void *user)`; the steps are `start(user, cx, req)`, `failed(user, cx, status)` (optional) and `ended(user, cx, status)` (optional; below); then `thermo_link_send_replay_readings(cx, &item, now)` for each item, and `thermo_link_finish_replay_readings(cx, now)` for the REPLY with status OK (no payload) or `thermo_link_fail_replay_readings(cx, status, now)` for a status other than OK |
+| client_stream, caller | `thermo_link_upload_samples(thermo_link*, done(user, status, rep), user, uint32_t *call_id, now)`, then `thermo_link_put_upload_samples(thermo_link*, call_id, &item, now)` and `thermo_link_end_upload_samples(thermo_link*, call_id, now)` |
+| client_stream, callee | steps `start`, `item(user, cx, const Item*)`, `end(user, cx)`, `failed`, `ended`; the handler answers `end` with `thermo_link_reply_upload_samples(cx, status, &rep, now)` |
+| bidi_stream, caller | `thermo_link_exchange_samples(thermo_link*, on_item, done(user, status), user, uint32_t *call_id, now)`, `thermo_link_put_exchange_samples`, `thermo_link_end_exchange_samples` |
+| bidi_stream, callee | steps as client_stream (`ended` included), and `thermo_link_send_exchange_samples(cx, ...)` for each reply item, `thermo_link_finish_exchange_samples(cx, now)` and `thermo_link_fail_exchange_samples(cx, status, now)` |
 
-(Return type int32_t where none is written. Calibrate and Tune are not in the example proto; they stand for a client_stream method and a bidi_stream method, as History stands for server_stream.) With a role, only the functions of its side are written. A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the own or the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
+(Return type int32_t where none is written. UploadSamples and ExchangeSamples are not in the starter; they stand for a client_stream method and a bidi_stream method, as ReplayReadings stands for server_stream.) With a role, only the functions of its side are written. The words are those of 12.4: no word for the side that publishes or starts a call, `on_` for a subscriber, `serve_`, `reply_`, `send_`, `finish_`, `fail_`, and `put_` and `end_` for the request items of a caller (not `send_`, which a bidi method would then have twice); two names that meet are refused (12.4, 12.13.4 (5)). A function of a caller returns `TPP_LINK_E_UNSUPPORTED` before it sends the REQUEST when the own or the peer's stream_window is 0 (tpp_link_get_peer_info, as the C++ layer does); the core cannot know the method classes (spec.md 7.7). The unary call has no call id out, so the service has no cancel; code that must cancel uses `tpp_link_call_msg` and `tpp_link_cancel` of the lower layer.
 
 Ended. A served stream must learn that its call ended without it. The step `ended(user, cx, status)` is run once, with status TPP_LINK_STATUS_CANCELLED (1, EV_CALL_CANCELLED: the caller cancelled), TPP_LINK_STATUS_DEADLINE_EXCEEDED (4, EV_CALL_EXPIRED) or TPP_LINK_STATUS_UNAVAILABLE (14, the loss of the session, for every served stream still open). It is run only for a call that the handler did not end itself (a `finish`, a `reply` or a `fail` that returned OK is the end it knows), it is the last step of the call, and the generated code frees the slot after it. The handler frees its state in it. After it, `thermo_link_send_*` and `thermo_link_finish_*` on that context return TPP_LINK_E_NOT_FOUND, and a handler treats NOT_FOUND from either as the end of the call too. The generated `on_event` makes the step from the three events (arg is the call id, looked up as (callee, call id)); the core needs nothing new. The C++ layer has the matching `Step::Ended` (12.6): implemented in runtime-cpp. The C service layer's ended step is not implemented yet (2026-12-27).
 
@@ -1118,40 +1184,58 @@ Why the C loop steps again after poll. `tpp_link_consume` does not send anything
 | What a service does not need to know | the clock, the transport, the nonce: the service takes them from the link it borrows |
 
 ### 12.11 Complete examples
-One application with two services on one link: Thermometer (12.2) and Device (below). The three languages, the device side and the host side of each. The files that two sides share are shown once. Both services are generated in one run, with one link.yaml and one link.lock, so the link has one table and one table unit (12.13.2); in these examples link.yaml has `table: {name: acme}`. The shared codec files of C and C++ use the nanopb adapter of 13.3, which is not approved to be added yet; they are the only place where the programs name it, and with codecs written by hand (7.2 shows one) nothing else in the programs changes. The addresses and the ports are those of api.md 1.1 to 1.3. None of these programs has run: they are written against the runtime APIs of 2026-12-27 and the generated names of this section, and the table unit, the hub and the requirements of 12.13 are not implemented yet (2026-12-27).
+One application with two services on one link: Thermometer (the starter, 12.2) and Device (below). The three languages, the device side and the host side of each. The files that two sides share are shown once. Both services are generated in one run, with one link.yaml and one link.lock, so the link has one table and one table unit (12.13.2); in these examples link.yaml has `table: {name: acme}`. The shared payload files of C and C++ hold a small hand-written codec for the messages of the example, written against the codec interface of 13.1, which needs nothing from nanopb; a nanopb adapter (13.3) is optional and is not approved to be added yet. The Kotlin files use the protobuf adapter of runtime-kotlin (13.3). The addresses and the ports are those of api.md 1.1 to 1.3. The two payload files were compiled with clang (`-std=c11 -Wall -Wextra -pedantic` and `-std=c++20 -Wall -Wextra`) against the headers of runtime-cpp and round-tripped on 2026-12-27; the largest message (PublishReadingRequest) encodes to 30 bytes, as 12.2 says. None of the programs has run: they are written against the runtime APIs of 2026-12-27 and the generated names of this section, and the table unit, the hub and the requirements of 12.13 are not implemented yet (2026-12-27).
 
-The second service, in acme/device/v1/device.proto:
+The second service, in acme/device/v1/device.proto. It passes `kiln -D warnings` with no rule turned off (checked with kiln 0.3.0, the version on this machine, on 2026-12-27). Its method is ReportUptime and not GetUptime: a method that starts with Get is the standard method of AIP-131, which needs a resource as its reply (Uptime), a name field and an HTTP GET (the lint refused GetUptime with six errors), and the plain synonym Read is refused too (`core::0131::synonyms`). A custom verb such as Report is the right shape:
 
 ```proto
 syntax = "proto3";
+
 package acme.device.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.acme.device.v1";
 
 // General facts of a device.
 service Device {
-  // Returns the time since the device started.
-  rpc GetUptime(GetUptimeRequest) returns (GetUptimeResponse) {
+  // Reports the time since the device started.
+  rpc ReportUptime(ReportUptimeRequest) returns (ReportUptimeResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:reportUptime"
+      body: "*"
+    };
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
-message GetUptimeRequest {}
-message GetUptimeResponse {
-  uint32 uptime_s = 1;
+
+// The request for the uptime.
+message ReportUptimeRequest {}
+
+// The uptime of the device.
+message ReportUptimeResponse {
+  // Time since the device started.
+  google.protobuf.Duration uptime = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 ```
 
-GetUptime is a call, host to device, channel 2, deadline 5000 ms: the defaults of 2.4, so link.yaml needs no rule for it. The link.yaml of the run is the one of 12.2 plus `table: {name: acme}`, and `c_prefix: thermo_link` for Thermometer (the default of Device is `device_link`). The lock of 12.2 gets one appended entry, because the new service is added to an existing lock (a first run over both services would sort the five names and give ids 32 to 36 in that order, 12.13.1). The hash and the digest are computed as in section 5 with the creation text `36|call|acme.device.v1.Device.GetUptime|acme.device.v1.GetUptimeRequest|acme.device.v1.GetUptimeResponse` (computed with the commands that reproduce the numbers of 5.3 and the schema digest of 5.4):
+ReportUptime is a call, host to device, channel 2, deadline 5000 ms: the defaults of 2.4, so link.yaml needs no rule for it. The link.yaml of the run is the one of 12.2 plus `table: {name: acme}` (`c_prefix: thermo_link` for Thermometer is in it already; the default of Device is `device_link`). The lock of 12.2 gets one appended entry, because the new service is added to an existing lock (a first run over both services would sort the four names and give ids 32 to 35 in that order, ReportUptime first, 12.13.1). The hash and the digest are computed as in section 5 with the creation text `35|call|acme.device.v1.Device.ReportUptime|acme.device.v1.ReportUptimeRequest|acme.device.v1.ReportUptimeResponse`. These numbers were computed by hand from 5.3; the golden files will confirm them:
 
 ```yaml
-  - id: 36
+  - id: 35
     kind: call
-    name: acme.device.v1.Device.GetUptime
-    input: acme.device.v1.GetUptimeRequest
-    output: acme.device.v1.GetUptimeResponse
-    hash: db9b33c5
-    digest: fdae2419
+    name: acme.device.v1.Device.ReportUptime
+    input: acme.device.v1.ReportUptimeRequest
+    output: acme.device.v1.ReportUptimeResponse
+    hash: 8e506437
+    digest: 350af7e9
 ```
 
-The numbers of the table unit: n = 5, d(5) = 0x1924aefd (bytes fdae2419), the schema digest 0xd2a05eea (bytes ea5ea0d2, from the canonical text of 5.4 with the added messages GetUptimeRequest and GetUptimeResponse), channels needed 4, the largest payload 10 bytes (Reading), the removed ids 34. GetUptimeRequest is at most 0 bytes and GetUptimeResponse at most 6. The run, for the device side (the host side says `role=host`):
+The numbers of the table unit (computed by hand from 5.3 and 5.4; the golden files will confirm them): n = 4, d(4) = 0xe9f70a35 (bytes 350af7e9), the schema digest 0x8addc968 (bytes 68c9dd8a, from the canonical text of 5.4 with the added messages ReportUptimeRequest and ReportUptimeResponse), channels needed 4, the largest payload 30 bytes (PublishReadingRequest and ReplayReadingsResponse). ReportUptimeRequest is at most 0 bytes and ReportUptimeResponse at most 24. This lock has no removed entry, so `kRetired` is empty and counts no handler; a lock with a removed entry lists its id there (as `kRetired{34}` of 7.3) and the table unit counts one handler more for it. The run, for the device side (the host side says `role=host`):
 
 ```text
 kiln --emit=link=out -C link.target=c+cpp+kotlin -C link.api=service -C link.role=device -C link.config=link.yaml -C link.lock=link.lock proto
@@ -1166,36 +1250,44 @@ kiln --emit=link=out -C link.target=c+cpp+kotlin -C link.api=service -C link.rol
 Kotlin, shared (`Codecs.kt`):
 
 ```kotlin
-import acme.device.v1.GetUptimeRequest
-import acme.device.v1.GetUptimeResponse
+import acme.device.v1.ReportUptimeRequest
+import acme.device.v1.ReportUptimeResponse
 import acme.device.v1.link.DeviceLinkCodecs
-import acme.thermo.v1.HistoryRequest
-import acme.thermo.v1.Reading
-import acme.thermo.v1.SetIntervalRequest
-import acme.thermo.v1.SetIntervalResponse
+import acme.thermo.v1.ConfigureReportingRequest
+import acme.thermo.v1.ConfigureReportingResponse
+import acme.thermo.v1.PublishReadingRequest
+import acme.thermo.v1.ReplayReadingsRequest
+import acme.thermo.v1.ReplayReadingsResponse
 import acme.thermo.v1.link.ThermometerLinkCodecs
+import com.google.protobuf.Duration
 import dev.tpp.link.adapters.protobuf.protoCodec
 
 val thermoCodecs = ThermometerLinkCodecs(     // the payload codecs: protobuf-java classes, through the adapter of 13.3
-    protoCodec(Reading.parser()),
-    protoCodec(SetIntervalRequest.parser()),
-    protoCodec(SetIntervalResponse.parser()),
-    protoCodec(HistoryRequest.parser()),
+    protoCodec(PublishReadingRequest.parser()),    // no codec for PublishReadingResponse: a topic has no reply on the wire
+    protoCodec(ConfigureReportingRequest.parser()),
+    protoCodec(ConfigureReportingResponse.parser()),
+    protoCodec(ReplayReadingsRequest.parser()),
+    protoCodec(ReplayReadingsResponse.parser()),
 )
 val deviceCodecs = DeviceLinkCodecs(
-    protoCodec(GetUptimeRequest.parser()),
-    protoCodec(GetUptimeResponse.parser()),
+    protoCodec(ReportUptimeRequest.parser()),
+    protoCodec(ReportUptimeResponse.parser()),
 )
+
+fun durationOf(ms: Long): Duration = Duration.newBuilder().setSeconds(ms / 1000).setNanos((ms % 1000 * 1_000_000).toInt()).build()
+fun Duration.toMillis(): Long = seconds * 1000 + nanos / 1_000_000
 ```
 
 Kotlin, device (generated with role=device):
 
 ```kotlin
 import acme.AcmeTable
-import acme.device.v1.GetUptimeResponse
+import acme.device.v1.ReportUptimeResponse
 import acme.device.v1.link.DeviceLink
+import acme.thermo.v1.ConfigureReportingResponse
+import acme.thermo.v1.PublishReadingRequest
 import acme.thermo.v1.Reading
-import acme.thermo.v1.SetIntervalResponse
+import acme.thermo.v1.ReplayReadingsResponse
 import acme.thermo.v1.link.ThermometerLink
 import dev.tpp.link.core.LinkConfig
 import dev.tpp.link.udp.Udp
@@ -1213,27 +1305,25 @@ fun main(): Unit = runBlocking {
     val thermometer = ThermometerLink.use(link, thermoCodecs)                // borrows the link; refuses a link of another table
     val device = DeviceLink.use(link, deviceCodecs)                          // a second service on the same link
     val started = System.currentTimeMillis()
-    var intervalMs = 2000
+    var intervalMs = 2000L
     val stored = ArrayDeque<Reading>()
     val events = launch { link.events.collect { println("event " + it) } }   // the application's events: a flow, with any number of collectors
-    thermometer.setInterval.serve { request ->                               // UnaryCallee
-        intervalMs = request.ms
-        SetIntervalResponse.newBuilder().setMs(request.ms).build()
+    thermometer.configureReporting.serve { request ->                        // UnaryCallee
+        intervalMs = request.interval.toMillis()
+        ConfigureReportingResponse.newBuilder().setInterval(request.interval).build()
     }
-    thermometer.history.serve { request ->                                   // ServerStreamCallee: the flow is the reply stream
-        flow { stored.takeLast(request.count).forEach { emit(it) } }         // each emit waits while the host has no room
+    thermometer.replayReadings.serve { request ->                            // ServerStreamCallee: the flow is the reply stream
+        flow { stored.takeLast(request.count).forEach { emit(ReplayReadingsResponse.newBuilder().setReading(it).build()) } }   // each emit waits while the host has no room
     }
-    device.getUptime.serve {                                                 // UnaryCallee of the second service
-        GetUptimeResponse.newBuilder().setUptimeS(((System.currentTimeMillis() - started) / 1000).toInt()).build()
+    device.reportUptime.serve {                                              // UnaryCallee of the second service
+        ReportUptimeResponse.newBuilder().setUptime(durationOf(System.currentTimeMillis() - started)).build()
     }
     try {
-        var uptime = 0
         while (isActive) {
-            val reading = Reading.newBuilder().setCentiC(2150).setUptimeS(uptime).build()
+            val reading = Reading.newBuilder().setCentiCelsius(2150).setUptime(durationOf(System.currentTimeMillis() - started)).build()
             stored.addLast(reading)
-            thermometer.reading.publish(reading)                              // TopicPublisher
-            delay(intervalMs.toLong())
-            uptime += intervalMs / 1000
+            thermometer.publishReading(PublishReadingRequest.newBuilder().setReading(reading).build())   // TopicPublisher: invoke publishes
+            delay(intervalMs)
         }
     } finally {
         events.cancel()
@@ -1246,10 +1336,10 @@ Kotlin, host (role=host):
 
 ```kotlin
 import acme.AcmeTable
-import acme.device.v1.GetUptimeRequest
+import acme.device.v1.ReportUptimeRequest
 import acme.device.v1.link.DeviceLink
-import acme.thermo.v1.HistoryRequest
-import acme.thermo.v1.SetIntervalRequest
+import acme.thermo.v1.ConfigureReportingRequest
+import acme.thermo.v1.ReplayReadingsRequest
 import acme.thermo.v1.link.ThermometerLink
 import dev.tpp.link.CallFailed
 import dev.tpp.link.LinkException
@@ -1270,12 +1360,12 @@ fun main(): Unit = runBlocking {
     val events = launch { link.events.collect { println("event " + it) } }
     try {
         link.state.first { it is LinkState.Open }
-        val watcher = launch { thermometer.reading.subscribe().collect { println(it.centiC) } }          // TopicSubscriber
-        val echoed = thermometer.setInterval(SetIntervalRequest.newBuilder().setMs(1000).build())        // UnaryCaller
-        println("interval " + echoed.ms)
-        println("uptime " + device.getUptime(GetUptimeRequest.getDefaultInstance()).uptimeS)            // UnaryCaller of the second service
-        thermometer.history(HistoryRequest.newBuilder().setCount(5).build())                              // ServerStreamCaller: a Flow
-            .collect { println("old " + it.centiC) }                                                      // collecting consumes the item
+        val watcher = launch { thermometer.publishReading.subscribe().collect { println(it.reading.centiCelsius) } }   // TopicSubscriber
+        val echoed = thermometer.configureReporting(ConfigureReportingRequest.newBuilder().setInterval(durationOf(1000)).build())   // UnaryCaller
+        println("interval " + echoed.interval.toMillis() + " ms")
+        println("uptime " + device.reportUptime(ReportUptimeRequest.getDefaultInstance()).uptime.toMillis() + " ms")   // UnaryCaller of the second service
+        thermometer.replayReadings(ReplayReadingsRequest.newBuilder().setCount(5).build())      // ServerStreamCaller: a Flow
+            .collect { println("old " + it.reading.centiCelsius) }                              // collecting consumes the item
         watcher.cancel()
     } catch (e: CallFailed) {
         println("failed with status " + e.status)        // the final status of 12.8
@@ -1287,30 +1377,116 @@ fun main(): Unit = runBlocking {
     }
 }
 ```
-
-C++, shared (`codecs.hpp`):
+C++, shared (`payload.hpp`): the messages in their namespaces, which the generated headers include through the derived names of 7.3 (`acme/thermo/v1/thermo.pb.h` and `acme/device/v1/device.pb.h`: two files of one line, `#include "payload.hpp"`), and their codecs, by hand, as `CodecFor<T>` specialisations of 13.1. There is no codec for PublishReadingResponse: a topic has no reply on the wire, and its type is not named in the generated code. The wire code is the little that these messages need: varint fields and one level of nested message of at most 127 bytes (the length is one byte); a message field is always written, which proto3 allows.
 
 ```cpp
 #pragma once
-#include "acme/device/v1/device.pb.h"   // nanopb structs, and the aliases in acme::device::v1 of 7.3
-#include "acme/thermo/v1/thermo.pb.h"   // the same for acme::thermo::v1
-#include "tpp/link/nanopb.hpp"          // the adapter of 13.3
+// payload.hpp: the messages of the example and their protobuf codecs, by hand. The interface is CodecFor<T> of 13.1; no nanopb.
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <tpp/link.hpp>
 
-#define THERMO_CODEC(T) \
-    template <> struct tpp::link::CodecFor<acme::thermo::v1::T> \
-        : tpp::link::nanopb::Codec<acme::thermo::v1::T, acme_thermo_v1_##T##_fields, acme_thermo_v1_##T##_size> {}
-#define DEVICE_CODEC(T) \
-    template <> struct tpp::link::CodecFor<acme::device::v1::T> \
-        : tpp::link::nanopb::Codec<acme::device::v1::T, acme_device_v1_##T##_fields, acme_device_v1_##T##_size> {}
-THERMO_CODEC(Reading);
-THERMO_CODEC(SetIntervalRequest);
-THERMO_CODEC(SetIntervalResponse);
-THERMO_CODEC(HistoryRequest);
-DEVICE_CODEC(GetUptimeRequest);
-DEVICE_CODEC(GetUptimeResponse);
+namespace google::protobuf {
+struct Duration { std::int64_t seconds = 0; std::int32_t nanos = 0; };
+}
+namespace acme::thermo::v1 {
+struct Reading { std::int32_t centi_celsius = 0; google::protobuf::Duration uptime; };
+struct PublishReadingRequest { Reading reading; };
+struct ConfigureReportingRequest { google::protobuf::Duration interval; };
+struct ConfigureReportingResponse { google::protobuf::Duration interval; };
+struct ReplayReadingsRequest { std::int32_t count = 0; };
+struct ReplayReadingsResponse { Reading reading; };
+}  // namespace acme::thermo::v1
+namespace acme::device::v1 {
+struct ReportUptimeRequest {};
+struct ReportUptimeResponse { google::protobuf::Duration uptime; };
+}  // namespace acme::device::v1
+
+inline std::uint64_t millis(const google::protobuf::Duration& d) { return d.seconds * 1000u + d.nanos / 1000000u; }
+inline google::protobuf::Duration from_ms(std::uint64_t ms) { return {.seconds = std::int64_t(ms / 1000), .nanos = std::int32_t(ms % 1000 * 1000000)}; }
+
+namespace wire {  // the protobuf wire format, the little this example needs; a nested message is at most 127 bytes
+using namespace acme::thermo::v1;
+using namespace acme::device::v1;
+using google::protobuf::Duration;
+struct Out {
+  std::span<std::byte> b; std::size_t n = 0; bool ok = true;
+  void put(unsigned v) { if (n < b.size()) b[n++] = std::byte(v); else ok = false; }
+  void varint(std::uint64_t v) { for (; v >= 0x80; v >>= 7) put(unsigned(v | 0x80)); put(unsigned(v)); }
+  void field(unsigned num, std::uint64_t v) { put(num << 3); varint(v); }
+  template <class M> void message(unsigned num, const M& m) {
+    put(num << 3 | 2); const std::size_t at = n; put(0); enc(*this, m); if (ok) b[at] = std::byte(n - at - 1);
+  }
+};
+struct In {
+  std::span<const std::byte> b; bool ok = true;
+  std::uint64_t varint() {
+    for (std::uint64_t v = 0, s = 0; !b.empty() && s < 70; s += 7) {
+      const unsigned c = unsigned(b[0]); b = b.subspan(1); v |= std::uint64_t(c & 0x7f) << s;
+      if (!(c & 0x80)) return v;
+    }
+    ok = false; return 0;
+  }
+  unsigned next(unsigned& type) { if (b.empty() || !ok) return 0; const auto k = varint(); type = unsigned(k & 7); return unsigned(k >> 3); }
+  std::span<const std::byte> bytes() { const auto n = varint(); if (n > b.size()) { ok = false; return {}; } auto r = b.first(n); b = b.subspan(n); return r; }
+  template <class M> void message(M& m) { In in{bytes()}; dec(in, m); ok = ok && in.ok; }
+  void skip(unsigned type) { if (type == 0) varint(); else if (type == 2) bytes(); else ok = false; }
+};
+inline std::uint64_t zig(std::int32_t v) { return std::uint32_t(v) << 1 ^ std::uint32_t(v >> 31); }
+inline std::int32_t unzig(std::uint64_t v) { return std::int32_t(v >> 1) ^ -std::int32_t(v & 1); }
+inline void enc(Out& o, const Duration& d) { o.field(1, std::uint64_t(d.seconds)); o.field(2, std::uint64_t(std::int64_t(d.nanos))); }
+inline void enc(Out& o, const Reading& m) { o.field(1, zig(m.centi_celsius)); o.message(2, m.uptime); }
+inline void enc(Out& o, const PublishReadingRequest& m) { o.message(1, m.reading); }
+inline void enc(Out& o, const ConfigureReportingRequest& m) { o.message(1, m.interval); }
+inline void enc(Out& o, const ConfigureReportingResponse& m) { o.message(1, m.interval); }
+inline void enc(Out& o, const ReplayReadingsRequest& m) { o.field(1, std::uint64_t(std::int64_t(m.count))); }
+inline void enc(Out& o, const ReplayReadingsResponse& m) { o.message(1, m.reading); }
+inline void enc(Out&, const ReportUptimeRequest&) {}
+inline void enc(Out& o, const ReportUptimeResponse& m) { o.message(1, m.uptime); }
+inline void dec(In& i, Duration& d) {
+  for (unsigned t, f; (f = i.next(t)) != 0;) {
+    if (f == 1 && t == 0) d.seconds = std::int64_t(i.varint());
+    else if (f == 2 && t == 0) d.nanos = std::int32_t(i.varint());
+    else i.skip(t);
+  }
+}
+inline void dec(In& i, Reading& m) {
+  for (unsigned t, f; (f = i.next(t)) != 0;) {
+    if (f == 1 && t == 0) m.centi_celsius = unzig(i.varint());
+    else if (f == 2 && t == 2) i.message(m.uptime);
+    else i.skip(t);
+  }
+}
+inline void dec(In& i, PublishReadingRequest& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.reading); else i.skip(t); } }
+inline void dec(In& i, ConfigureReportingRequest& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.interval); else i.skip(t); } }
+inline void dec(In& i, ConfigureReportingResponse& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.interval); else i.skip(t); } }
+inline void dec(In& i, ReplayReadingsRequest& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 0) m.count = std::int32_t(i.varint()); else i.skip(t); } }
+inline void dec(In& i, ReplayReadingsResponse& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.reading); else i.skip(t); } }
+inline void dec(In& i, ReportUptimeRequest&) { for (unsigned t; i.next(t) != 0;) i.skip(t); }
+inline void dec(In& i, ReportUptimeResponse& m) { for (unsigned t, f; (f = i.next(t)) != 0;) { if (f == 1 && t == 2) i.message(m.uptime); else i.skip(t); } }
+}  // namespace wire
+
+// CodecFor<T>: encode into the caller's buffer (BufferTooSmall when it is full), decode (InvalidArgument for bad bytes).
+#define PAYLOAD_CODEC(T) \
+  template <> struct tpp::link::CodecFor<T> { \
+    static Result<std::size_t> encode(const T& v, std::span<std::byte> out) { \
+      wire::Out o{out}; wire::enc(o, v); \
+      return o.ok ? Result<std::size_t>(o.n) : Result<std::size_t>(Status::BufferTooSmall); } \
+    static Result<T> decode(std::span<const std::byte> in) { \
+      wire::In i{in}; T v{}; wire::dec(i, v); \
+      return i.ok ? Result<T>(v) : Result<T>(Status::InvalidArgument); } \
+  }
+PAYLOAD_CODEC(acme::thermo::v1::PublishReadingRequest);
+PAYLOAD_CODEC(acme::thermo::v1::ConfigureReportingRequest);
+PAYLOAD_CODEC(acme::thermo::v1::ConfigureReportingResponse);
+PAYLOAD_CODEC(acme::thermo::v1::ReplayReadingsRequest);
+PAYLOAD_CODEC(acme::thermo::v1::ReplayReadingsResponse);
+PAYLOAD_CODEC(acme::device::v1::ReportUptimeRequest);
+PAYLOAD_CODEC(acme::device::v1::ReportUptimeResponse);
 ```
 
-C++, device (generated with role=device, so `kHandlersNeeded` is 2 for Thermometer (SetInterval, History), 1 for Device (GetUptime), and 4 in the table unit: the three and the retired id 34):
+C++, device (generated with role=device, so `kHandlersNeeded` is 2 for Thermometer (ConfigureReporting, ReplayReadings), 1 for Device (ReportUptime), and 3 in the table unit: the three, and no retired id):
 
 ```cpp
 #include <algorithm>
@@ -1321,17 +1497,19 @@ C++, device (generated with role=device, so `kHandlersNeeded` is 2 for Thermomet
 #include "acme/thermo/v1/Thermometer.link.hpp"
 #include "link/drivers/udp/udp.hpp"
 #include "link/platforms/os/os.h"
-#include "codecs.hpp"
+#include "payload.hpp"
 
 namespace tl = acme::thermo::v1::link;
 namespace dl = acme::device::v1::link;
 using namespace tpp::link;
-using acme::device::v1::GetUptimeRequest;
-using acme::device::v1::GetUptimeResponse;
-using acme::thermo::v1::HistoryRequest;
+using acme::device::v1::ReportUptimeRequest;
+using acme::device::v1::ReportUptimeResponse;
+using acme::thermo::v1::ConfigureReportingRequest;
+using acme::thermo::v1::ConfigureReportingResponse;
+using acme::thermo::v1::PublishReadingRequest;
 using acme::thermo::v1::Reading;
-using acme::thermo::v1::SetIntervalRequest;
-using acme::thermo::v1::SetIntervalResponse;
+using acme::thermo::v1::ReplayReadingsRequest;
+using acme::thermo::v1::ReplayReadingsResponse;
 
 constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = acme_table::kChannelsNeeded, .max_message = 256, .rx_slots = 1,
                          .tx_slots = 2, .max_calls = 3, .handlers = acme_table::kHandlersNeeded, .stream_window = 2};
@@ -1348,24 +1526,23 @@ int main() {
     if (!thermometer.status() || !device.status()) return 2;                               // for example: the handler table is full
     conn->on_event([](const Event& e) { if (e.code == Ev::Lost) std::puts("session lost"); });   // the application's events: the services use none
 
-    std::uint32_t interval_ms = 2000;
-    thermometer.SetInterval().Serve([&interval_ms](const SetIntervalRequest& req, Reply<SetIntervalResponse> reply) -> Status {
-        if (!reply.ok(SetIntervalResponse{.ms = req.ms})) return Status::Busy;            // nothing done yet: the host sends it again
-        interval_ms = req.ms;
+    std::uint64_t interval_ms = 2000;
+    thermometer.ConfigureReporting().Serve([&interval_ms](const ConfigureReportingRequest& req, Reply<ConfigureReportingResponse> reply) -> Status {
+        if (!reply.ok(ConfigureReportingResponse{.interval = req.interval})) return Status::Busy;   // nothing done yet: the host sends it again
+        interval_ms = millis(req.interval);
         return Status::Ok;
     });
-    device.GetUptime().Serve([](const GetUptimeRequest&, Reply<GetUptimeResponse> reply) -> Status {
-        const auto s = static_cast<std::uint32_t>(tpp_os_now_ms() / 1000);
-        return reply.ok(GetUptimeResponse{.uptime_s = s}) ? Status::Ok : Status::Busy;
+    device.ReportUptime().Serve([](const ReportUptimeRequest&, Reply<ReportUptimeResponse> reply) -> Status {
+        return reply.ok(ReportUptimeResponse{.uptime = from_ms(tpp_os_now_ms())}) ? Status::Ok : Status::Busy;
     });
 
     Reading store[16];                                           // the stored readings: no heap
     std::uint32_t stored = 0;
-    struct Replay { StreamReply<Reading> out{nullptr, 0}; std::uint32_t at = 0, end = 0; bool active = false; } replay;
-    thermometer.History().Serve([&replay, &stored](Incoming<HistoryRequest>& in, StreamReply<Reading> out) -> Status {
+    struct Replay { StreamReply<ReplayReadingsResponse> out{nullptr, 0}; std::uint32_t at = 0, end = 0; bool active = false; } replay;
+    thermometer.ReplayReadings().Serve([&replay, &stored](Incoming<ReplayReadingsRequest>& in, StreamReply<ReplayReadingsResponse> out) -> Status {
         if (in.step == Step::Start) {
             if (replay.active) return Status::Busy;              // one replay at a time: the host sends the REQUEST again
-            const std::uint32_t n = std::min(in.value->count, stored);
+            const std::uint32_t n = std::min<std::uint32_t>(static_cast<std::uint32_t>(in.value->count), stored);
             replay = Replay{out, stored - n, stored, true};
         } else if (in.step == Step::Failed || in.step == Step::Ended) {
             replay.active = false;                                // Failed: a reply item failed for the host, the application decides. Ended: cancelled, expired or session lost
@@ -1377,13 +1554,13 @@ int main() {
     for (;;) {
         const std::uint64_t now = tpp_os_now_ms();
         if (now >= next_reading) {
-            Reading r{.centi_c = 2150, .uptime_s = static_cast<std::uint32_t>(now / 1000)};
+            Reading r{.centi_celsius = 2150, .uptime = from_ms(now)};
             if (stored < 16) store[stored++] = r;
-            next_reading = now + (thermometer.Reading().Publish(r, now) ? interval_ms : 50);   // an error (NOT_OPEN): retry soon
+            next_reading = now + (thermometer.PublishReading().Send(PublishReadingRequest{.reading = r}, now) ? interval_ms : 50);   // an error (NOT_OPEN): retry soon
         }
         if (replay.active) {                                      // credit: a send says WouldBlock when the host has no room
             Status st = Status::Ok;
-            if (replay.at < replay.end) { st = replay.out.send(store[replay.at]); if (st) ++replay.at; }
+            if (replay.at < replay.end) { st = replay.out.send(ReplayReadingsResponse{.reading = store[replay.at]}); if (st) ++replay.at; }
             if (st && replay.at == replay.end) st = replay.out.finish();                    // the REPLY: status Ok, no payload
             if (st == Status::NotFound || (st && replay.at == replay.end)) replay.active = false;   // NotFound: the call ended without us; else: finished
         }
@@ -1392,7 +1569,7 @@ int main() {
 }
 ```
 
-C++, host (role=host, `kHandlersNeeded` is 1 for Thermometer (Reading), 0 for Device, and 2 in the table unit: Reading and the retired id):
+C++, host (role=host, `kHandlersNeeded` is 1 for Thermometer (PublishReading), 0 for Device, and 1 in the table unit):
 
 ```cpp
 #include <cstdint>
@@ -1402,17 +1579,18 @@ C++, host (role=host, `kHandlersNeeded` is 1 for Thermometer (Reading), 0 for De
 #include "acme/thermo/v1/Thermometer.link.hpp"
 #include "link/drivers/udp/udp.hpp"
 #include "link/platforms/os/os.h"
-#include "codecs.hpp"
+#include "payload.hpp"
 
 namespace tl = acme::thermo::v1::link;
 namespace dl = acme::device::v1::link;
 using namespace tpp::link;
-using acme::device::v1::GetUptimeRequest;
-using acme::device::v1::GetUptimeResponse;
-using acme::thermo::v1::HistoryRequest;
-using acme::thermo::v1::Reading;
-using acme::thermo::v1::SetIntervalRequest;
-using acme::thermo::v1::SetIntervalResponse;
+using acme::device::v1::ReportUptimeRequest;
+using acme::device::v1::ReportUptimeResponse;
+using acme::thermo::v1::ConfigureReportingRequest;
+using acme::thermo::v1::ConfigureReportingResponse;
+using acme::thermo::v1::PublishReadingRequest;
+using acme::thermo::v1::ReplayReadingsRequest;
+using acme::thermo::v1::ReplayReadingsResponse;
 
 constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = acme_table::kChannelsNeeded, .max_message = 256, .rx_slots = 1,
                          .tx_slots = 2, .max_calls = 3, .handlers = acme_table::kHandlersNeeded, .stream_window = 2};
@@ -1428,35 +1606,35 @@ int main() {
     auto device = dl::Device::Use(conn, dl::Device::Codecs{});
     if (!thermometer.status() || !device.status()) return 2;
     conn->on_event([](const Event& e) { if (e.code == Ev::Open) std::printf("open, %d names agreed\n", static_cast<int>(e.arg)); });
-    thermometer.Reading().Subscribe([](const Reading& r) { std::printf("%d\n", static_cast<int>(r.centi_c)); });
+    thermometer.PublishReading().Subscribe([](const PublishReadingRequest& m) { std::printf("%d\n", static_cast<int>(m.reading.centi_celsius)); });
 
-    tpp::link::Call set, history, uptime;   // a Call cancels its call when it is destroyed, without its callable: keep all three until done
-    bool asked = false, set_done = false, history_done = false, uptime_done = false;
-    while (!(set_done && history_done && uptime_done)) {
+    tpp::link::Call configure, replay, uptime;   // a Call cancels its call when it is destroyed, without its callable: keep all three until done
+    bool asked = false, configure_done = false, replay_done = false, uptime_done = false;
+    while (!(configure_done && replay_done && uptime_done)) {
         const std::uint64_t now = tpp_os_now_ms();
         if (!asked && conn->state() == State::Open) {
-            auto a = thermometer.SetInterval().Call(SetIntervalRequest{.ms = 1000},
-                [&set_done](const Outcome<SetIntervalResponse>& o) {
-                    std::printf("interval: %s\n", o.ok() ? "set" : "failed");
-                    set_done = true;
+            auto a = thermometer.ConfigureReporting().Call(ConfigureReportingRequest{.interval = from_ms(1000)},
+                [&configure_done](const Outcome<ConfigureReportingResponse>& o) {
+                    std::printf("reporting: %s\n", o.ok() ? "configured" : "failed");
+                    configure_done = true;
                 }, now);
-            auto b = thermometer.History().Call(HistoryRequest{.count = 5},
-                [](Incoming<Reading>& in) -> Status {                       // Ok: taken, and the layer consumes it
-                    std::printf("old %d\n", static_cast<int>(in.value->centi_c));
+            auto b = thermometer.ReplayReadings().Call(ReplayReadingsRequest{.count = 5},
+                [](Incoming<ReplayReadingsResponse>& in) -> Status {                       // Ok: taken, and the layer consumes it
+                    std::printf("old %d\n", static_cast<int>(in.value->reading.centi_celsius));
                     return Status::Ok;
                 },
-                [&history_done](Rpc status) {
-                    std::printf("history ended: %d\n", static_cast<int>(status));
-                    history_done = true;
+                [&replay_done](Rpc status) {
+                    std::printf("replay ended: %d\n", static_cast<int>(status));
+                    replay_done = true;
                 }, now);
-            auto c = device.GetUptime().Call(GetUptimeRequest{},          // a call of the second service
-                [&uptime_done](const Outcome<GetUptimeResponse>& o) {
-                    std::printf("uptime: %u s\n", o.ok() ? static_cast<unsigned>(o.value.uptime_s) : 0u);
+            auto c = device.ReportUptime().Call(ReportUptimeRequest{},          // a call of the second service
+                [&uptime_done](const Outcome<ReportUptimeResponse>& o) {
+                    std::printf("uptime: %llu ms\n", o.ok() ? static_cast<unsigned long long>(millis(o.value.uptime)) : 0ull);
                     uptime_done = true;
                 }, now);
             if (!a || !b || !c) return 3;                                   // a local rejection of 12.8
-            set = std::move(a.value());
-            history = std::move(b.value());
+            configure = std::move(a.value());
+            replay = std::move(b.value());
             uptime = std::move(c.value());
             asked = true;
         }
@@ -1465,35 +1643,121 @@ int main() {
     conn.close();                                                           // the link was made by Connect: closing it is the application's
 }
 ```
+C, shared (`payload.h`): the messages as C structs and their codecs, by hand, in the shape of `tpp_link_codec` of 13.1: encode into a caller buffer, decode from bytes, no nanopb. The generated headers include it through the derived names of 7.3 (`acme/thermo/v1/thermo.pb.h` and `acme/device/v1/device.pb.h`: two files of one line, `#include "payload.h"`). A message is a table of fields (number, kind, size, offset), one table for each message, and one encode and one decode function for each message that a codec struct names; there is none for PublishReadingResponse, which a topic never sends. A nested message is at most 127 bytes (its length is one byte), and a message field is always written, which proto3 allows.
 
-C, shared (`codecs.h`):
+```c
+/* payload.h: the messages of the example and their protobuf codecs, by hand. The interface is tpp_link_codec of 13.1; no nanopb. */
+#ifndef PAYLOAD_H
+#define PAYLOAD_H
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include <tpp/link.h>
+
+typedef struct google_protobuf_Duration { int64_t seconds; int32_t nanos; } google_protobuf_Duration;
+typedef struct acme_thermo_v1_Reading { int32_t centi_celsius; google_protobuf_Duration uptime; } acme_thermo_v1_Reading;
+typedef struct acme_thermo_v1_PublishReadingRequest { acme_thermo_v1_Reading reading; } acme_thermo_v1_PublishReadingRequest;
+typedef struct acme_thermo_v1_ConfigureReportingRequest { google_protobuf_Duration interval; } acme_thermo_v1_ConfigureReportingRequest;
+typedef struct acme_thermo_v1_ConfigureReportingResponse { google_protobuf_Duration interval; } acme_thermo_v1_ConfigureReportingResponse;
+typedef struct acme_thermo_v1_ReplayReadingsRequest { int32_t count; } acme_thermo_v1_ReplayReadingsRequest;
+typedef struct acme_thermo_v1_ReplayReadingsResponse { acme_thermo_v1_Reading reading; } acme_thermo_v1_ReplayReadingsResponse;
+typedef struct acme_device_v1_ReportUptimeRequest { char dummy_field; } acme_device_v1_ReportUptimeRequest;
+typedef struct acme_device_v1_ReportUptimeResponse { google_protobuf_Duration uptime; } acme_device_v1_ReportUptimeResponse;
+
+static inline uint64_t millis(const google_protobuf_Duration *d) { return (uint64_t)d->seconds * 1000u + (uint64_t)d->nanos / 1000000u; }
+static inline google_protobuf_Duration from_ms(uint64_t ms) { google_protobuf_Duration d = { (int64_t)(ms / 1000u), (int32_t)(ms % 1000u * 1000000u) }; return d; }
+
+/* A message is a table of fields: number, kind (int32 or int64, sint32, nested message), size and offset in the struct. A nested message is at most 127 bytes. */
+enum { PB_INT = 1, PB_SINT, PB_MSG };
+typedef struct pb_desc pb_desc;
+typedef struct pb_field { uint8_t num, kind, size; uint16_t off; const pb_desc *sub; } pb_field;
+struct pb_desc { uint8_t n; const pb_field *f; };
+
+static int32_t pb_enc(const pb_desc *d, const void *msg, uint8_t *o, uint32_t cap, uint32_t *len) {
+    uint32_t n = 0;
+    for (uint8_t i = 0; i < d->n; i++) {
+        const pb_field *f = &d->f[i];
+        const uint8_t *p = (const uint8_t *)msg + f->off;
+        if (f->kind == PB_MSG) {
+            uint32_t sub = 0;
+            if (n + 2 > cap) return TPP_LINK_E_BUFFER_TOO_SMALL;
+            o[n] = (uint8_t)(f->num << 3 | 2);
+            if (pb_enc(f->sub, p, o + n + 2, cap - n - 2, &sub) != TPP_LINK_OK) return TPP_LINK_E_BUFFER_TOO_SMALL;
+            o[n + 1] = (uint8_t)sub;
+            n += 2 + sub;
+        } else {
+            uint64_t v;
+            if (f->size == 8) { int64_t x; memcpy(&x, p, 8); v = (uint64_t)x; }
+            else { int32_t x; memcpy(&x, p, 4); v = f->kind == PB_SINT ? ((uint32_t)x << 1 ^ (uint32_t)(x >> 31)) : (uint64_t)(int64_t)x; }
+            if (n + 1 > cap) return TPP_LINK_E_BUFFER_TOO_SMALL;
+            o[n++] = (uint8_t)(f->num << 3);
+            do { if (n >= cap) return TPP_LINK_E_BUFFER_TOO_SMALL; o[n++] = (uint8_t)(v | (v >= 0x80 ? 0x80 : 0)); v >>= 7; } while (v != 0);
+        }
+    }
+    *len = n;
+    return TPP_LINK_OK;
+}
+static int32_t pb_dec(const pb_desc *d, const uint8_t *in, uint32_t len, void *msg) {
+    uint32_t n = 0;
+    while (n < len) {
+        uint64_t k = 0, v = 0;
+        for (int s = 0, more = 1; more; s += 7) { if (n >= len || s > 63) return TPP_LINK_E_INVALID_ARGUMENT; more = in[n] & 0x80; k |= (uint64_t)(in[n++] & 0x7f) << s; }
+        const pb_field *f = NULL;
+        for (uint8_t i = 0; i < d->n; i++) if (d->f[i].num == (k >> 3) && (d->f[i].kind == PB_MSG) == ((k & 7) == 2)) f = &d->f[i];
+        for (int s = 0, more = 1; more && (k & 7) != 5 && (k & 7) != 1; s += 7) { if (n >= len || s > 63) return TPP_LINK_E_INVALID_ARGUMENT; more = in[n] & 0x80; v |= (uint64_t)(in[n++] & 0x7f) << s; }
+        if ((k & 7) > 2) return TPP_LINK_E_INVALID_ARGUMENT;      /* fixed-size fields are not in this example */
+        if (f == NULL) { if ((k & 7) == 2) { if (v > len - n) return TPP_LINK_E_INVALID_ARGUMENT; n += (uint32_t)v; } continue; }
+        uint8_t *p = (uint8_t *)msg + f->off;
+        if (f->kind == PB_MSG) {
+            if (v > len - n || pb_dec(f->sub, in + n, (uint32_t)v, p) != TPP_LINK_OK) return TPP_LINK_E_INVALID_ARGUMENT;
+            n += (uint32_t)v;
+        } else if (f->size == 8) { int64_t x = (int64_t)v; memcpy(p, &x, 8); }
+        else { int32_t x = f->kind == PB_SINT ? (int32_t)(v >> 1) ^ -(int32_t)(v & 1) : (int32_t)v; memcpy(p, &x, 4); }
+    }
+    return TPP_LINK_OK;
+}
+#define PB_FIELD(T, num, kind, size, name, sub) { num, kind, size, (uint16_t)offsetof(T, name), sub }
+static const pb_field pb_duration_f[] = { PB_FIELD(google_protobuf_Duration, 1, PB_INT, 8, seconds, NULL), PB_FIELD(google_protobuf_Duration, 2, PB_INT, 4, nanos, NULL) };
+static const pb_desc pb_duration = { 2, pb_duration_f };
+static const pb_field pb_reading_f[] = { PB_FIELD(acme_thermo_v1_Reading, 1, PB_SINT, 4, centi_celsius, NULL), PB_FIELD(acme_thermo_v1_Reading, 2, PB_MSG, 0, uptime, &pb_duration) };
+static const pb_desc pb_reading = { 2, pb_reading_f };
+/* One descriptor, one encode and one decode function for each message that a codec struct names. */
+#define PB_ONE(T, num, kind, size, name, sub) \
+    static const pb_field T##_f[] = { PB_FIELD(T, num, kind, size, name, sub) }; static const pb_desc T##_d = { 1, T##_f }; \
+    static int32_t T##_enc(const void *m, uint8_t *o, uint32_t cap, uint32_t *len) { return pb_enc(&T##_d, m, o, cap, len); } \
+    static int32_t T##_dec(const uint8_t *in, uint32_t len, void *m) { return pb_dec(&T##_d, in, len, m); }
+PB_ONE(acme_thermo_v1_PublishReadingRequest, 1, PB_MSG, 0, reading, &pb_reading)
+PB_ONE(acme_thermo_v1_ConfigureReportingRequest, 1, PB_MSG, 0, interval, &pb_duration)
+PB_ONE(acme_thermo_v1_ConfigureReportingResponse, 1, PB_MSG, 0, interval, &pb_duration)
+PB_ONE(acme_thermo_v1_ReplayReadingsRequest, 1, PB_INT, 4, count, NULL)
+PB_ONE(acme_thermo_v1_ReplayReadingsResponse, 1, PB_MSG, 0, reading, &pb_reading)
+PB_ONE(acme_device_v1_ReportUptimeResponse, 1, PB_MSG, 0, uptime, &pb_duration)
+static int32_t acme_device_v1_ReportUptimeRequest_enc(const void *m, uint8_t *o, uint32_t cap, uint32_t *len) { (void)m; (void)o; (void)cap; *len = 0; return TPP_LINK_OK; }
+static int32_t acme_device_v1_ReportUptimeRequest_dec(const uint8_t *in, uint32_t len, void *m) { static const pb_desc none = { 0, NULL }; return pb_dec(&none, in, len, m); }
+#endif
+```
+
+C, shared (`codecs.h`): the codec structs of the two services, made with the generated CODEC macros of 7.2 (they set `max_size` from the generated sizes) over the functions of `payload.h`:
 
 ```c
 #include "acme.table.h"                    /* generated: the table unit */
-#include "acme/device/v1/Device.link.h"    /* generated, api=service */
+#include "acme/device/v1/Device.link.h"    /* generated, api=service; it includes payload.h through device.pb.h */
 #include "acme/thermo/v1/Thermometer.link.h"
-#include "tpp/link/nanopb.h"               /* the adapter of 13.3: optional, not approved to be added yet */
-
-TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_Reading, THERMO_LINK_READING_MAX_SIZE)
-TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_SetIntervalRequest, THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE)
-TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_SetIntervalResponse, THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE)
-TPP_LINK_NANOPB_DEFINE(acme_thermo_v1_HistoryRequest, THERMO_LINK_HISTORY_REQUEST_MAX_SIZE)
-TPP_LINK_NANOPB_DEFINE(acme_device_v1_GetUptimeRequest, DEVICE_LINK_GET_UPTIME_REQUEST_MAX_SIZE)
-TPP_LINK_NANOPB_DEFINE(acme_device_v1_GetUptimeResponse, DEVICE_LINK_GET_UPTIME_RESPONSE_MAX_SIZE)
 
 static const thermo_link_codecs g_thermo_codecs = {
     .struct_size = sizeof(thermo_link_codecs),
     .codec_id = TPP_LINK_CODEC_PROTOBUF,
-    .reading = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_Reading, THERMO_LINK_READING_MAX_SIZE),
-    .set_interval_request = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_SetIntervalRequest, THERMO_LINK_SET_INTERVAL_REQUEST_MAX_SIZE),
-    .set_interval_response = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_SetIntervalResponse, THERMO_LINK_SET_INTERVAL_RESPONSE_MAX_SIZE),
-    .history_request = TPP_LINK_NANOPB_CODEC(acme_thermo_v1_HistoryRequest, THERMO_LINK_HISTORY_REQUEST_MAX_SIZE),
+    .publish_reading_request = THERMO_LINK_PUBLISH_READING_REQUEST_CODEC(acme_thermo_v1_PublishReadingRequest_enc, acme_thermo_v1_PublishReadingRequest_dec),
+    .configure_reporting_request = THERMO_LINK_CONFIGURE_REPORTING_REQUEST_CODEC(acme_thermo_v1_ConfigureReportingRequest_enc, acme_thermo_v1_ConfigureReportingRequest_dec),
+    .configure_reporting_response = THERMO_LINK_CONFIGURE_REPORTING_RESPONSE_CODEC(acme_thermo_v1_ConfigureReportingResponse_enc, acme_thermo_v1_ConfigureReportingResponse_dec),
+    .replay_readings_request = THERMO_LINK_REPLAY_READINGS_REQUEST_CODEC(acme_thermo_v1_ReplayReadingsRequest_enc, acme_thermo_v1_ReplayReadingsRequest_dec),
+    .replay_readings_response = THERMO_LINK_REPLAY_READINGS_RESPONSE_CODEC(acme_thermo_v1_ReplayReadingsResponse_enc, acme_thermo_v1_ReplayReadingsResponse_dec),
 };
 static const device_link_codecs g_device_codecs = {
     .struct_size = sizeof(device_link_codecs),
     .codec_id = TPP_LINK_CODEC_PROTOBUF,
-    .get_uptime_request = TPP_LINK_NANOPB_CODEC(acme_device_v1_GetUptimeRequest, DEVICE_LINK_GET_UPTIME_REQUEST_MAX_SIZE),
-    .get_uptime_response = TPP_LINK_NANOPB_CODEC(acme_device_v1_GetUptimeResponse, DEVICE_LINK_GET_UPTIME_RESPONSE_MAX_SIZE),
+    .report_uptime_request = DEVICE_LINK_REPORT_UPTIME_REQUEST_CODEC(acme_device_v1_ReportUptimeRequest_enc, acme_device_v1_ReportUptimeRequest_dec),
+    .report_uptime_response = DEVICE_LINK_REPORT_UPTIME_RESPONSE_CODEC(acme_device_v1_ReportUptimeResponse_enc, acme_device_v1_ReportUptimeResponse_dec),
 };
 ```
 
@@ -1509,7 +1773,7 @@ static tpp_link_conn g_conn;
 static tpp_link_hub g_hub;                               /* caller storage, zero is the start state: no service, not frozen */
 static thermo_link g_thermometer;                        /* the service objects: static, no heap; THERMO_LINK_SLOTS slots inside each */
 static device_link g_device;
-static uint32_t g_interval_ms = 2000;
+static uint64_t g_interval_ms = 2000;
 static uint32_t g_lost;
 static acme_thermo_v1_Reading g_store[16];
 static uint32_t g_stored;
@@ -1520,21 +1784,21 @@ static void on_event(void *user, const tpp_link_event *e) {
     (void)user;
     if (e->code == TPP_LINK_EV_LOST) g_lost++;
 }
-static int32_t on_set_interval(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_SetIntervalRequest *req) {
-    acme_thermo_v1_SetIntervalResponse rep = { .ms = req->ms };
+static int32_t on_configure_reporting(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ConfigureReportingRequest *req) {
+    acme_thermo_v1_ConfigureReportingResponse rep = { .interval = req->interval };
     (void)user;
-    if (thermo_link_reply_set_interval(cx, 0, &rep, tpp_os_now_ms()) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
-    g_interval_ms = req->ms;
+    if (thermo_link_reply_configure_reporting(cx, 0, &rep, tpp_os_now_ms()) != TPP_LINK_OK) return TPP_LINK_E_BUSY;   /* nothing done: sent again */
+    g_interval_ms = millis(&req->interval);
     return TPP_LINK_OK;
 }
-static int32_t on_get_uptime(void *user, const device_link_call_ctx *cx, const acme_device_v1_GetUptimeRequest *req) {
+static int32_t on_report_uptime(void *user, const device_link_call_ctx *cx, const acme_device_v1_ReportUptimeRequest *req) {
     uint64_t now = tpp_os_now_ms();
-    acme_device_v1_GetUptimeResponse rep = { .uptime_s = (uint32_t)(now / 1000u) };
+    acme_device_v1_ReportUptimeResponse rep = { .uptime = from_ms(now) };
     (void)user; (void)req;
-    return device_link_reply_get_uptime(cx, 0, &rep, now) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
+    return device_link_reply_report_uptime(cx, 0, &rep, now) == TPP_LINK_OK ? TPP_LINK_OK : TPP_LINK_E_BUSY;
 }
-static int32_t on_history_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_HistoryRequest *req) {
-    uint32_t n = req->count < g_stored ? req->count : g_stored;
+static int32_t on_replay_start(void *user, const thermo_link_call_ctx *cx, const acme_thermo_v1_ReplayReadingsRequest *req) {
+    uint32_t n = (uint32_t)req->count < g_stored ? (uint32_t)req->count : g_stored;
     (void)user;
     if (g_replay.active) return TPP_LINK_E_BUSY;           /* one replay at a time: the host sends the REQUEST again */
     g_replay.cx = *cx;                                      /* a handler may copy the context (7.2) */
@@ -1543,15 +1807,15 @@ static int32_t on_history_start(void *user, const thermo_link_call_ctx *cx, cons
     g_replay.active = 1;
     return TPP_LINK_OK;
 }
-static void on_history_failed(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+static void on_replay_failed(void *user, const thermo_link_call_ctx *cx, int32_t status) {
     (void)user; (void)cx; (void)status;
     g_replay.active = 0;                                    /* a reply item failed for the host: the application decides */
 }
-static void on_history_ended(void *user, const thermo_link_call_ctx *cx, int32_t status) {
+static void on_replay_ended(void *user, const thermo_link_call_ctx *cx, int32_t status) {
     (void)user; (void)cx; (void)status;
     g_replay.active = 0;                                    /* cancelled, expired or session lost: free the state, or every later request is BUSY */
 }
-static const thermo_link_history_steps g_history = { .start = on_history_start, .failed = on_history_failed, .ended = on_history_ended };
+static const thermo_link_replay_readings_steps g_replay_steps = { .start = on_replay_start, .failed = on_replay_failed, .ended = on_replay_ended };
 
 /* One turn of the loop: step, then poll every service, and step again while a poll did something (its GRANTs and retries are sent by a step). 1 when the link ended. */
 static int turn(uint64_t now, uint64_t *next_ms) {
@@ -1573,23 +1837,24 @@ int main(void) {
     if (tpp_link_udp_connect(&g_conn, "192.0.2.9:4001", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK) board_halt();
     if (thermo_link_use(&g_thermometer, tpp_link_conn_link(&g_conn), &g_thermo_codecs) != TPP_LINK_OK) board_halt();
     if (device_link_use(&g_device, tpp_link_conn_link(&g_conn), &g_device_codecs) != TPP_LINK_OK) board_halt();
-    thermo_link_serve_set_interval(&g_thermometer, on_set_interval, NULL);
-    thermo_link_serve_history(&g_thermometer, &g_history, NULL);
-    device_link_serve_get_uptime(&g_device, on_get_uptime, NULL);
+    thermo_link_serve_configure_reporting(&g_thermometer, on_configure_reporting, NULL);
+    thermo_link_serve_replay_readings(&g_thermometer, &g_replay_steps, NULL);
+    device_link_serve_report_uptime(&g_device, on_report_uptime, NULL);
     for (;;) {
         uint64_t now = tpp_os_now_ms();
         if (now >= next_reading) {
-            acme_thermo_v1_Reading r = { .centi_c = 2150, .uptime_s = (uint32_t)(now / 1000) };
-            if (g_stored < 16) g_store[g_stored++] = r;
-            next_reading = now + (thermo_link_publish_reading(&g_thermometer, &r, now) == TPP_LINK_OK ? g_interval_ms : 50u);
+            acme_thermo_v1_PublishReadingRequest pr = { .reading = { .centi_celsius = 2150, .uptime = from_ms(now) } };
+            if (g_stored < 16) g_store[g_stored++] = pr.reading;
+            next_reading = now + (thermo_link_publish_reading(&g_thermometer, &pr, now) == TPP_LINK_OK ? g_interval_ms : 50u);
         }
         if (g_replay.active) {                              /* credit: a send says WOULD_BLOCK when the host has no room */
             int32_t rc = TPP_LINK_OK;
             if (g_replay.at < g_replay.end) {
-                rc = thermo_link_send_history(&g_replay.cx, &g_store[g_replay.at], now);
+                acme_thermo_v1_ReplayReadingsResponse item = { .reading = g_store[g_replay.at] };
+                rc = thermo_link_send_replay_readings(&g_replay.cx, &item, now);
                 if (rc == TPP_LINK_OK) g_replay.at++;
             }
-            if (rc == TPP_LINK_OK && g_replay.at == g_replay.end) rc = thermo_link_finish_history(&g_replay.cx, 0, now);
+            if (rc == TPP_LINK_OK && g_replay.at == g_replay.end) rc = thermo_link_finish_replay_readings(&g_replay.cx, now);
             if (rc == TPP_LINK_E_NOT_FOUND || (rc == TPP_LINK_OK && g_replay.at == g_replay.end)) g_replay.active = 0;   /* NOT_FOUND: the call ended without us */
         }
         if (turn(now, &next_ms)) break;                     /* step; the hub polls every service; step again while a poll did something */
@@ -1618,26 +1883,26 @@ static void on_event(void *user, const tpp_link_event *e) {   /* the application
     (void)user;
     if (e->code == TPP_LINK_EV_OPEN) printf("open, %d names agreed\n", (int)e->arg);
 }
-static int32_t on_reading(void *user, const acme_thermo_v1_Reading *m) {
+static int32_t on_reading(void *user, const acme_thermo_v1_PublishReadingRequest *m) {
     (void)user;
-    printf("%d\n", (int)m->centi_c);
+    printf("%d\n", (int)m->reading.centi_celsius);
     return TPP_LINK_OK;
 }
-static void on_interval(void *user, int32_t status, const acme_thermo_v1_SetIntervalResponse *rep) {
-    printf("interval: status %d, %u ms\n", (int)status, rep != NULL ? (unsigned)rep->ms : 0u);   /* rep is NULL unless status is 0 */
+static void on_reporting(void *user, int32_t status, const acme_thermo_v1_ConfigureReportingResponse *rep) {
+    printf("reporting: status %d, %llu ms\n", (int)status, rep != NULL ? (unsigned long long)millis(&rep->interval) : 0ull);   /* rep is NULL unless status is 0 */
     *(int *)user = 1;
 }
-static void on_uptime(void *user, int32_t status, const acme_device_v1_GetUptimeResponse *rep) {
-    printf("uptime: status %d, %u s\n", (int)status, rep != NULL ? (unsigned)rep->uptime_s : 0u);
+static void on_uptime(void *user, int32_t status, const acme_device_v1_ReportUptimeResponse *rep) {
+    printf("uptime: status %d, %llu ms\n", (int)status, rep != NULL ? (unsigned long long)millis(&rep->uptime) : 0ull);
     *(int *)user = 1;
 }
-static int32_t on_old(void *user, uint32_t call_id, const acme_thermo_v1_Reading *item) {
+static int32_t on_old(void *user, uint32_t call_id, const acme_thermo_v1_ReplayReadingsResponse *item) {
     (void)user; (void)call_id;
-    printf("old %d\n", (int)item->centi_c);
+    printf("old %d\n", (int)item->reading.centi_celsius);
     return TPP_LINK_OK;                                     /* taken: the poll of the service consumes it and the credit flows back */
 }
-static void on_history_done(void *user, int32_t status) {
-    printf("history ended: status %d\n", (int)status);
+static void on_replay_done(void *user, int32_t status) {
+    printf("replay ended: status %d\n", (int)status);
     *(int *)user = 1;
 }
 
@@ -1653,7 +1918,7 @@ int main(void) {
     tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .max_packet = 244, .mtu = 244, .channels = ACME_TABLE_CHANNELS_NEEDED,
         .max_message = 256, .rx_slots = 1, .tx_slots = 2, .max_calls = 3, .stream_window = 2 };
     tpp_link_udp_options udp = { TPP_LINK_HEAD(tpp_link_udp_options), .bind_port = 4001 };
-    int asked_set = 0, asked_history = 0, asked_uptime = 0, set_done = 0, history_done = 0, uptime_done = 0;
+    int asked_configure = 0, asked_replay = 0, asked_uptime = 0, configure_done = 0, replay_done = 0, uptime_done = 0;
     uint64_t next_ms;
     if (tpp_link_hub_on_event(&g_hub, on_event, NULL) != TPP_LINK_OK) return 1;
     if (thermo_link_attach(&g_hub, &g_thermometer) != TPP_LINK_OK || device_link_attach(&g_hub, &g_device) != TPP_LINK_OK) return 1;
@@ -1661,19 +1926,19 @@ int main(void) {
     if (tpp_link_udp_connect(&g_conn, "192.0.2.7:4000", &udp, &cfg, g_mem, sizeof g_mem) != TPP_LINK_OK) return 1;
     if (thermo_link_use(&g_thermometer, tpp_link_conn_link(&g_conn), &g_thermo_codecs) != TPP_LINK_OK) return 2;
     if (device_link_use(&g_device, tpp_link_conn_link(&g_conn), &g_device_codecs) != TPP_LINK_OK) return 2;
-    thermo_link_subscribe_reading(&g_thermometer, on_reading, NULL);
-    while (!(set_done && history_done && uptime_done)) {
+    thermo_link_on_publish_reading(&g_thermometer, on_reading, NULL);
+    while (!(configure_done && replay_done && uptime_done)) {
         uint64_t now = tpp_os_now_ms();
         if (tpp_link_get_state(tpp_link_conn_link(&g_conn)) == TPP_LINK_STATE_OPEN) {
-            acme_thermo_v1_SetIntervalRequest sr = { .ms = 1000 };
-            acme_thermo_v1_HistoryRequest hr = { .count = 5 };
-            acme_device_v1_GetUptimeRequest ur = { 0 };
-            if (!asked_set)
-                asked_set = thermo_link_call_set_interval(&g_thermometer, &sr, on_interval, &set_done, now) == TPP_LINK_OK;
-            if (!asked_history)
-                asked_history = thermo_link_call_history(&g_thermometer, &hr, on_old, on_history_done, &history_done, NULL, now) == TPP_LINK_OK;
+            acme_thermo_v1_ConfigureReportingRequest cr = { .interval = from_ms(1000) };
+            acme_thermo_v1_ReplayReadingsRequest rr = { .count = 5 };
+            acme_device_v1_ReportUptimeRequest ur = { 0 };
+            if (!asked_configure)
+                asked_configure = thermo_link_configure_reporting(&g_thermometer, &cr, on_reporting, &configure_done, now) == TPP_LINK_OK;
+            if (!asked_replay)
+                asked_replay = thermo_link_replay_readings(&g_thermometer, &rr, on_old, on_replay_done, &replay_done, NULL, now) == TPP_LINK_OK;
             if (!asked_uptime)
-                asked_uptime = device_link_call_get_uptime(&g_device, &ur, on_uptime, &uptime_done, now) == TPP_LINK_OK;
+                asked_uptime = device_link_report_uptime(&g_device, &ur, on_uptime, &uptime_done, now) == TPP_LINK_OK;
         }
         if (turn(now, &next_ms)) break;                     /* without the second step the GRANT of a consumed item waits for next_ms: the stream stalls */
         tpp_link_conn_wait(&g_conn, next_ms);
@@ -1691,7 +1956,7 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.1 | The factory is called Use and borrows; a service has no Connect | A service Connect that opens the transport and owns the link: it mixes the two jobs that api.md 1.4 keeps apart |
 | 12.12.2 | The generic ports (`TopicPublisher`, `UnaryCaller`, ...) live in the runtimes and the generated code only instantiates them | Generating the port classes in every service file: the same code in every service, and a by-hand user could not reuse it |
 | 12.12.3 | The parameter role decides which members and which port types exist, at generation time | One class with every operation and a run-time check: a wrong call would compile |
-| 12.12.4 | C++ `Use` returns the object, with `status()` (as Link does after a failed start) | `Result<Thermometer>`: the required line is `auto thermometer = ...Use(...)` followed by `thermometer.Reading()` |
+| 12.12.4 | C++ `Use` returns the object, with `status()` (as Link does after a failed start) | `Result<Thermometer>`: the required line is `auto thermometer = ...Use(...)` followed by `thermometer.PublishReading()` |
 | 12.12.5 | The C++ `codecs` argument is a witness with no data; the encoders stay `CodecFor<T>`, chosen at compile time | A codec object with function pointers, as in C: LinkBase takes CodecFor at compile time and its byte-level calls are private, so it needs a runtime change |
 | 12.12.6 | C binds in two steps: `attach` on the hub before the link exists, `use` after connect | One `use` that takes the config: the callbacks are in tpp_link_config, which the core copies at init, so they must be there before the link exists |
 | 12.12.7 | The service API is the default in every language once its golden tests pass; `api=flat` stays as the lower layer, and the document shows one way, the service API (2.3 says how the default is reached) | C: `api=flat` as the default until a later, announced change, with both ways described side by side in the document (the earlier text): nothing is released, so there is no existing user to protect and the document would describe a way that is not the target. Both layers in one header under different names (`thermo_link_svc_publish_reading`): two names for one thing, and not the required shape. `service` as the default from the start: it would change the output of every target before any golden test of the service output exists |
@@ -1699,14 +1964,14 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.9 | C: the poll of each service consumes the items, after every step; `tpp_link_hub_poll` runs them all and returns non-zero when any consumed or retried something; the loop runs the step again while it does (12.9) | Consume inside the item callback: not allowed, and the core has not counted the item yet; a hook in the drivers' step function: changes every driver for one feature; a poll that returns nothing, followed by the wait: `next_ms` was computed before poll, the GRANT waits, and a reply stream stalls until its deadline |
 | 12.12.10 | The shape of a stream is a kind word in the lock (client_stream, server_stream, bidi_stream) | Kind stays call and the shape is read from the proto each time: a change of shape would not change the names digest, so two peers could disagree on it without being told |
 | 12.12.11 | A streaming method is never a topic | The old proposal of 10.1, a server stream as a topic marker: a topic has no call, no credit and no end |
-| 12.12.12 | Kotlin: `invoke` has a default timeout, the deadline of the table; its KDoc says that for a stream it covers the whole stream | A required timeout: the required line is `thermometer.setInterval(request)` |
+| 12.12.12 | Kotlin: `invoke` has a default timeout, the deadline of the table; its KDoc says that for a stream it covers the whole stream | A required timeout: the required line is `thermometer.configureReporting(request)` |
 | 12.12.13 | C: the unary call has no call id and no cancel in the service; a stream call returns the id | An id out argument on every call: the required line has none; code that cancels a unary call uses the lower layer |
 | 12.12.14 | C: several services on one link through a hub in caller storage (`tpp_link_hub`): an intrusive list of the attached services, one `fill` that owns every callback of the config and refuses a config that already has one, routing by id and by (side, call id) (12.13.3) | One service for each tpp_link_config, a second `attach` refused (the earlier text): the application's own service and an updates service could not share a link, and the updates capability needs that. A generated chaining function for the services of a run: it would need its own rule for ids, handlers and events, and a service added later would change generated code. Letting the second `attach` overwrite the callbacks of the first: the first service would stop working without an error |
 | 12.12.15 | `tpp_link_hub_fill` raises stream_window to what the attached services need and never lowers it | Leaving it to the application: a service that streams would fail at its first call |
 | 12.12.16 | C++: the service holds a LinkBase pointer | Holding the Connection: it is in the drivers, and the generated header would include them |
 | 12.12.17 | C and C++: a served stream gets a last step, `ended(status)` (`Step::Ended` in C++, implemented in runtime-cpp; the C step is not implemented yet), from the events CALL_CANCELLED and CALL_EXPIRED and from the loss of the session; a send or finish that returns NOT_FOUND is also the end of the call | Leaving it to NOT_FOUND from a send alone: a stream that has nothing to send at that moment never tries, its state stays set and every later request is answered BUSY |
 | 12.12.18 | C: a slot is found by the side and the call id together | The call id alone: the two call tables number their calls separately, so one id can be open on both sides. The method id: an item does not carry it |
-| 12.12.19 | C++: the return types of the ports are written qualified (`tpp::link::Call`, `tpp::link::RequestStreamCall<...>`) | The plain `Result<Call> Call(...)`: GCC rejects it (it changes the meaning of Call). Renaming the member: the operation names of 12.4 are the same in the three languages |
+| 12.12.19 | C++: the return types of the ports are written qualified (`tpp::link::Call`, `tpp::link::RequestStreamCall<...>`) | The plain `Result<Call> Call(...)`: GCC rejects it (it changes the meaning of Call). Renaming the member: the member is named after the proto method (12.12.31) |
 | 12.12.20 | C++: both `Use` overloads are `[[nodiscard]]` | Plain functions: a dropped result loses `status()`, and a handler table that was too small is never noticed |
 | 12.12.21 | The per-link numbers are written once, in a table unit named by the top-level key `table:` of link.yaml (default name `link`), under api=service only; api=flat is unchanged (12.13.2) | Writing the numbers into every service file, as today: the same numbers twice, and application code has a different shape with one service and with many. A name taken from the first service: it depends on the order of the services. A command-line parameter: the name belongs to the project, not to a run |
 | 12.12.22 | The hub node of a service is two words: the pointer that links the list, and a pointer to the const function table of the service (12.13.3) | One word, as the decision said: the hub calls the generated dispatch, poll and event functions of services it does not know by type, so it needs the function table; the only way to have one word is to keep the table pointer in the hub, which has no storage per service. Open: the coordinator may prefer another shape |
@@ -1718,6 +1983,11 @@ Each choice I had to make, with the alternative I rejected.
 | 12.12.28 | C: `use` cannot see which config its link was made with (the core has no getter for it), so the check that the link was made from the hub is the order of the four steps; C++ and Kotlin check the table at `Use` and `use` with a getter the runtime must add (12.13.3) | A core getter `tpp_link_get_names` for C too: a change of the C ABI for one check. Open: it may still be wanted |
 | 12.12.29 | C++: only `serve` is refused when the id already has a handler; a second `on` of a topic still replaces the first | Refusing a second `on` too: Kotlin allows several subscribers of one topic, and the C++ rule for a topic is not decided |
 | 12.12.30 | Kotlin: a second `serve` of an id, and a `use` with a link of another table, throw IllegalArgumentException (a programming error) | A LinkException: it is the family of failures of a call, not of wrong set-up |
+| 12.12.31 | A member is named exactly after the proto method, in the case of the language; nothing is stripped, nothing is added (12.4) | Stripping the verb (`PublishReading` becomes `reading`): the name no longer says which method it is, two methods could meet (`GetX` and `SetX` both `x`), and the names of a lint-clean service would not be the names of the proto. A suffix such as Port or Service: text the proto does not hold |
+| 12.12.32 | The operation of a publisher is the member itself in Kotlin (`invoke`), `Send` in C++ and no word in C; a caller is the member itself in Kotlin and C and `Call` in C++; `subscribe`, `Subscribe` and `on_` for the subscriber | An operation called publish on a member called publishReading, and Publish on PublishReading in C++: the verb twice, because a method name is a verb phrase |
+| 12.12.33 | C: the function of the side that publishes or starts a call is the prefix and the snake case of the method; every other function has one word before the method (on, serve, reply, send, finish, fail, put, end); two names that are one are an error of the plugin (12.4, 12.13.4 (5)) | A key of link.yaml that renames one function: the name would no longer be the proto's (12.12.31). A suffix added by the plugin when two names meet: the names would depend on what else is in the proto |
+| 12.12.34 | C: the request items of a caller of a client or bidi stream are `put_` and `end_`; `send_`, `finish_` and `fail_` are the served reply stream | `send_` for both: a bidi method in role=both would have two functions of one name |
+| 12.12.35 | A topic may reply google.protobuf.Empty or a message with no fields (10.7, 5.1); the lock of a new service holds the real name | Requiring Empty: a lint-clean service could not have a topic. Rewriting the old entries to the new name: a hash is fixed at creation, and a changed output type is a new id (4.2) |
 
 ### 12.13 Several services on one link
 Status: not implemented yet (2026-12-27). A firmware has a general device service, a service of its own and later an updates service, on one link, in C, C++ and Kotlin, in both roles. This section says how: one run and one table (12.13.1), the table unit (12.13.2), how each language puts several services on one link (12.13.3), what the plugin refuses (12.13.4), the events (12.13.5), the tests (12.13.6) and where the code goes (12.13.7). What the plugin does today is stated in 12.13.1; the table unit, the hub, the refusals and the runtime additions of this section do not exist yet.
@@ -1760,13 +2030,13 @@ Two runs in one program (two links, two tables) need two table names, because th
 #ifndef ACME_TABLE_H
 #define ACME_TABLE_H
 #include <tpp/link_hub.h>
-#define ACME_TABLE_N 5u                          /* table entries of all services, removed included */
+#define ACME_TABLE_N 4u                          /* table entries of all services, removed included */
 #define ACME_TABLE_CHANNELS_NEEDED 4u
 #define ACME_TABLE_STREAM_WINDOW_NEEDED 1u       /* 0 when no live method streams */
-#define ACME_TABLE_MAX_MESSAGE 10u               /* the largest payload of the table */
-#define ACME_TABLE_NAMES_DIGEST 0x1924aefdu      /* d(5) */
-#define ACME_TABLE_SCHEMA_DIGEST 0xd2a05eeau
-extern const uint32_t acme_table_prefix_digests[ACME_TABLE_N + 1u];   /* d(0)..d(5) */
+#define ACME_TABLE_MAX_MESSAGE 30u               /* the largest payload of the table */
+#define ACME_TABLE_NAMES_DIGEST 0xe9f70a35u      /* d(4) */
+#define ACME_TABLE_SCHEMA_DIGEST 0x8addc968u
+extern const uint32_t acme_table_prefix_digests[ACME_TABLE_N + 1u];   /* d(0)..d(4) */
 extern const tpp_link_table acme_table;          /* the numbers above and the codec ids as one value */
 #endif
 ```
@@ -1779,16 +2049,16 @@ extern const tpp_link_table acme_table;          /* the numbers above and the co
 #include <cstdint>
 #include <tpp/link.hpp>
 namespace acme_table {
-inline constexpr std::size_t kTableSize = 5;
-inline constexpr std::uint32_t kNamesDigest = 0x1924aefdu;
-inline constexpr std::uint32_t kSchemaDigest = 0xd2a05eeau;
-inline constexpr std::array<std::uint32_t, 6> kPrefixDigests{0x00000000u, 0x09e263a3u, 0x38efee64u, 0x14bbbe7fu, 0x2b8b83e8u, 0x1924aefdu};
+inline constexpr std::size_t kTableSize = 4;
+inline constexpr std::uint32_t kNamesDigest = 0xe9f70a35u;
+inline constexpr std::uint32_t kSchemaDigest = 0x8addc968u;
+inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0xdff62635u, 0x6114f203u, 0xf96d1da9u, 0xe9f70a35u};
 inline constexpr tpp::link::Names kNames{.count = kTableSize, .digest = kNamesDigest, .prefix_digests = kPrefixDigests.data()};
-inline constexpr std::array<std::uint32_t, 1> kRetired{34};   // removed ids: every Use passes each to link.retire
+inline constexpr std::array<std::uint32_t, 0> kRetired{};   // removed ids: none in this lock; every Use passes each to link.retire
 inline constexpr std::uint32_t kChannelsNeeded = 4;
-inline constexpr std::uint32_t kMaxMessage = 10;
+inline constexpr std::uint32_t kMaxMessage = 30;
 inline constexpr std::uint32_t kStreamWindowNeeded = 1;
-inline constexpr std::uint32_t kHandlersNeeded = 5;           // role=both: Thermometer 3 + Device 1 + 1 retired id
+inline constexpr std::uint32_t kHandlersNeeded = 4;           // role=both: Thermometer 3 + Device 1 + 0 retired ids
 constexpr bool Fits(const tpp::link::Limits& limits);         // channels, max_message, handlers and stream_window of the whole link
 }  // namespace acme_table
 ```
@@ -1798,19 +2068,19 @@ constexpr bool Fits(const tpp::link::Limits& limits);         // channels, max_m
 package acme
 
 public object AcmeTable {
-    public const val NAMES_COUNT: Int = 5
-    public val NAMES_DIGESTS: List<UInt> = listOf(0x00000000u, 0x09e263a3u, 0x38efee64u, 0x14bbbe7fu, 0x2b8b83e8u, 0x1924aefdu)
-    public const val SCHEMA_DIGEST: UInt = 0xd2a05eeau
+    public const val NAMES_COUNT: Int = 4
+    public val NAMES_DIGESTS: List<UInt> = listOf(0x00000000u, 0xdff62635u, 0x6114f203u, 0xf96d1da9u, 0xe9f70a35u)
+    public const val SCHEMA_DIGEST: UInt = 0x8addc968u
     public const val CHANNELS_NEEDED: Int = 4
-    public const val MAX_MESSAGE: Int = 10
+    public const val MAX_MESSAGE: Int = 30
     public const val STREAM_WINDOW_NEEDED: Int = 1
-    public val RETIRED: List<Int> = listOf(RETIRED_ID_34)
+    public val RETIRED: List<Int> = emptyList()
     public fun config(base: LinkConfig = LinkConfig()): LinkConfig   // as 7.4, and streamWindow = maxOf(base.streamWindow, STREAM_WINDOW_NEEDED)
     public fun check(link: Link)                                    // IllegalArgumentException when link.config is not this table (12.13.3)
 }
 ```
 
-(The bodies are as in 7.4; each public name has its KDoc. `RETIRED_ID_34` is the const of 7.4.)
+(The bodies are as in 7.4; each public name has its KDoc. The lock of the example has no removed entry, so RETIRED is empty; a removed entry would add a `RETIRED_ID_n` const, as in 7.4.)
 
 #### 12.13.3 Attaching and routing
 C: the hub. A new runtime header `tpp/link_hub.h` in runtime-cpp, next to link_typed.h: static inline functions over the public C API, no new source file, no heap, no capacity constant. Not implemented yet (2026-12-27); api.md gets the section when it is built.
@@ -1868,7 +2138,7 @@ C++. No hub: every service holds a pointer to the one LinkBase. Each `Use` regis
 
 ```cpp
 constexpr Limits kLimits{.max_packet = 244, .mtu = 244, .channels = acme_table::kChannelsNeeded, .max_message = 256, .rx_slots = 1,
-                         .tx_slots = 2, .max_calls = 3, .handlers = 6, .stream_window = 2};
+                         .tx_slots = 2, .max_calls = 3, .handlers = 4, .stream_window = 2};
 static_assert(kLimits.handlers >= tl::Thermometer::kHandlersNeeded + dl::Device::kHandlersNeeded + acme_table::kRetired.size(),
               "Limits::handlers is too small for the services of this link: raise it, or write acme_table::kHandlersNeeded");
 static_assert(acme_table::Fits(kLimits));   // all of it at once: channels, max_message, handlers, stream_window
@@ -1885,7 +2155,7 @@ All are errors that stop generation (nothing is written), reported with the othe
 
 1. An update run that would mark every live entry of one service removed. The service of an entry is its name without the last dot segment. A run over a subset of the application's protos has this effect for each service that is not in the run. The error names the entries and the two ways out:
 ```text
-acme.thermo.v1.Thermometer: every live entry of this service in link.lock (32, 33, 35) would be marked removed. If the service is gone on purpose, name it in removed_services in link.yaml. If this run covers only some of the protos of the application, generate all of them in one run.
+acme.thermo.v1.Thermometer: every live entry of this service in link.lock (32, 33, 34) would be marked removed. If the service is gone on purpose, name it in removed_services in link.yaml. If this run covers only some of the protos of the application, generate all of them in one run.
 ```
    The rule has no exception for a run with one service, and no other cause counts as naming the removal than the key `removed_services` of link.yaml (2.4: a list of full service names). In check mode the same error replaces "link.lock is stale".
 2. A service with live lock entries whose file is only imported. This is the same mistake seen from the request, and it gets its own text in place of the first:
@@ -1897,12 +2167,19 @@ acme.updates.v1.Updater: link.lock has live entries of this service (36, 37), bu
 acme.a.v1.Thermometer and acme.b.v1.Thermometer: both have the C prefix thermometer_link; set services[].c_prefix for one of them in link.yaml
 acme.a.v1.Thermo and acme.b.v1.Thermo: the C prefixes thermo_link and Thermo_link give the same macro prefix THERMO_LINK; set services[].c_prefix for one of them in link.yaml
 acme.a.v1.Thermometer and acme.b.v1.Thermometer: both would write the files acme/Thermometer.link.h, acme/Thermometer.link.c and acme/Thermometer.link.hpp; set services[].file_stem for one of them in link.yaml
-acme.a.v1.Thermometer and acme.a.v1.Sensor: both write kReading in the C++ namespace acme::a::v1::link; set services[].cpp_namespace for one of them in link.yaml
+acme.a.v1.Thermometer and acme.a.v1.Sensor: both write kPublishReading in the C++ namespace acme::a::v1::link; set services[].cpp_namespace for one of them in link.yaml
 ```
    The Kotlin case exists today (model/kotlin.rs: "kotlin file F is also the file of S; set kotlin_package or kotlin_name for one of them in link.yaml"). The C++ case includes the constants of a payload message that two services of one namespace share (kReadingMaxSize): two services of one proto package that share a message need `cpp_namespace` for one of them. The table unit name has the same check against every service stem and prefix.
 4. A wrong `removed_services`. A name whose service still has a live method in this run is an error: `link.yaml line 14: removed_services names acme.thermo.v1.Thermometer, which still has live methods in this run`. A name that no entry of the lock has is a warning on stderr only: `link.yaml line 14: removed_services names acme.legacy.v1.OldSensor, which has no live entry in link.lock`; the key may stay.
+5. Two names of the service API of one service that are one name (12.4), for role=both, so that a proto that generates for one role generates for all. The text names both methods (or the one method and the name it meets) and the name:
+```text
+acme.thermo.v1.Thermometer.PublishReading and acme.thermo.v1.Thermometer.OnPublishReading: both write the C function thermo_link_on_publish_reading (the subscriber of the first, the publisher of the second); rename one of the methods in the proto
+acme.thermo.v1.Thermometer.ReplyConfigureReporting: its C function thermo_link_reply_configure_reporting is also the answer function of acme.thermo.v1.Thermometer.ConfigureReporting; rename the method in the proto
+acme.thermo.v1.Thermometer.Use: its C++ accessor Use is also the factory of the service class; rename the method in the proto
+```
+   No key of link.yaml resolves it, because the name of a member is the name of the method (12.12.31). The check "Two methods, same C name" of section 3 stays; it covers two spellings of one snake case.
 
-The checks of 3 come with the C name collisions; the checks of 1, 2 and 4 need the lock and come with the lock errors.
+The checks of 3 and 5 come with the C name collisions; the checks of 1, 2 and 4 need the lock and come with the lock errors.
 
 #### 12.13.5 How the application gets its events
 Events are session events (OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN) and call events (CALL_CANCELLED, CALL_EXPIRED, REQUEST_END, STREAM_FAILED, whose arg is a call id of a call being served). The core has one `on_event`, and the services need some of the events themselves (a served stream's `ended` step, the retry after CAN_SEND), so the application cannot also have the callback of the config.
@@ -1928,6 +2205,7 @@ Not implemented yet (2026-12-27). Cases with api=service in their params, in plu
 9. Routing: a message and a request reach the owner whatever the order of `attach`; a removed id is UNKNOWN_ID; two streaming services with the same call id open as caller in one and as callee in the other at the same time: each item reaches the right slot.
 10. Events: a lost session gives `ended` once for each open served stream, in every service that holds one, and the application hook sees every event exactly once, last.
 11. A duplicate Use or serve fails in C++ and Kotlin: a second `Serve` of a served id returns InvalidArgument and keeps the first handler; a second `serve` throws IllegalArgumentException; a `Use` or `use` with a link of another table fails; a handler table that is too small fails `static_assert` in a compile-fail case.
+12. The clashes of 12.4: a proto with the methods PublishReading and OnPublishReading is refused with the first text of 12.13.4 (5), one with ReplyConfigureReporting and ConfigureReporting with the second, and one with a method named Use with the third; the starter and the Device of 12.11 generate without any of them, in all three languages and in the three roles.
 
 #### 12.13.7 Where the code goes
 Each hand-written file is at most 200 lines (tools/check_line_count.sh), each public name has a doc comment, and developer documentation is part of done.
@@ -1954,7 +2232,7 @@ The bound exists for every payload type in v1, because an unbounded string, byte
 The id that travels in SETUP is the entry of the CODECS TLV (section 6: [1] for protobuf; spec.md 9, Payload, codec ids). In v1 it is always TPP_LINK_CODEC_PROTOBUF, 1. The three places of 13.1 keep it next to the codecs, not in the generator, so that the owner of a codec states the wire format it speaks: the table unit (12.13.2) holds the list of codec ids, `tpp_link_hub_fill` puts it into `cfg->codecs`, and `thermo_link_use` refuses a `codecs->codec_id` that differs (TPP_LINK_E_INVALID_ARGUMENT); C++ gives `Codecs::kId` for `Config::codecs`; Kotlin keeps it as the constant written by `config()`.
 
 ### 13.3 The adapters
-Two optional folders, outside the core and outside the generated code, one for each library family. Each has its own BUILD file, its own tests and a README; the application names the one it wants in its own build file. Neither library is vendored in this repository. The nanopb adapter is not approved to be added yet (2026-12-27): the folder does not exist, nothing in this repository depends on it, and until it is approved the C and C++ programs write their codecs by hand (7.2 and 7.3 show how; the examples of 12.11 name the adapter in their shared codec files only).
+Two optional folders, outside the core and outside the generated code, one for each library family. Each has its own BUILD file, its own tests and a README; the application names the one it wants in its own build file. Neither library is vendored in this repository. The nanopb adapter is not approved to be added yet (2026-12-27): the folder does not exist, nothing in this repository depends on it, and until it is approved the C and C++ programs write their codecs by hand (7.2 and 7.3 show how; the C and C++ examples of 12.11 do it: a small hand-written codec for their messages, written against the interface of 13.1).
 
 | Folder | For | Library |
 | --- | --- | --- |
@@ -1966,8 +2244,8 @@ The folders follow the layout of the drivers (link/drivers/<name>): a capability
 nanopb, C: `include/tpp/link/nanopb.h`.
 
 ```c
-/* Defines acme_thermo_v1_Reading_link_encode and _link_decode over nanopb (pb_encode, pb_decode, TYPE_fields), and
-   _Static_assert(TYPE_size <= MAX_SIZE). MAX_SIZE is the generated THERMO_LINK_READING_MAX_SIZE. */
+/* Defines acme_thermo_v1_PublishReadingRequest_link_encode and _link_decode over nanopb (pb_encode, pb_decode, TYPE_fields), and
+   _Static_assert(TYPE_size <= MAX_SIZE). MAX_SIZE is the generated THERMO_LINK_PUBLISH_READING_REQUEST_MAX_SIZE. */
 #define TPP_LINK_NANOPB_DEFINE(TYPE, MAX_SIZE)
 /* The initialiser of a tpp_link_codec: .encode, .decode, .max_size = MAX_SIZE (designated, in this order). */
 #define TPP_LINK_NANOPB_CODEC(TYPE, MAX_SIZE)
@@ -2022,85 +2300,103 @@ Status: not implemented yet (2026-12-27). A fourth output for the parameter `tar
 One file for each service, under the output root: the proto package with each dot a slash, then the service name as written, then `.md`. For `acme.thermo.v1.Thermometer`: `acme/thermo/v1/Thermometer.md`. A service of a file with no package: `Thermometer.md`. The path does not depend on the name of the proto file, so moving a service to another file does not move its page, and two services of one run never share a page (the full name of a service is unique). The Kotlin file of the same service is `acme/thermo/v1/link/ThermometerLink.kt` and the others are `thermo.link.*`: nothing collides.
 
 ### 14.3 The page
-Sections, in this order, with these headings: the title (`# ` and the full name of the service); the comment of the service, when it has one; `## Link table`; `## Members` and, when an entry was removed, the line `Removed ids, never reused: ` with the ids and names in id order, each as `ID (NAME)`, joined with a comma and a space and ended by a full stop; `## Roles`; `## Descriptions`, with a `###` heading for each live member in the order of the table that has a comment, and the comment under it (the section is not written when no member has one); `## Messages`, with a `###` heading for each message that a live member names, in the order of first use (the request type, then the reply type, member by member), each once, the line `At most N bytes encoded.` (the size of section 8), and a table of its fields in the order of the proto, a message with no fields having no table. `google.protobuf.Empty` has no section; its place in a cell is `-`.
+Sections, in this order, with these headings: the title (`# ` and the full name of the service); the comment of the service, when it has one; `## Link table`; `## Members` and, when an entry was removed, the line `Removed ids, never reused: ` with the ids and names in id order, each as `ID (NAME)`, joined with a comma and a space and ended by a full stop; `## Roles`; `## Descriptions`, with a `###` heading for each live member in the order of the table that has a comment, and the comment under it (the section is not written when no member has one); `## Messages`, with a `###` heading for each message that a live member names, in the order of first use (the request type, then the reply type, member by member), each once, the line `At most N bytes encoded.` (the size of section 8), and a table of its fields in the order of the proto, a message with no fields having no table. `google.protobuf.Empty` has no section; its place in a cell is `-`. The reply of a topic, `google.protobuf.Empty` or a message with no fields (10.7), is never sent: it has no section and its cell is `-`. A message that a live member reaches only through a field (Reading, google.protobuf.Duration) has no section either (14.6.6).
 
 With several services in one run (12.13) the row of `## Link table` is that of the whole table, the same on every page of the run: the entries of every service (removed ones included), the digests of the link and the largest payload of the table. `## Members` lists the members of this service only, and the line of removed ids lists only the removed entries whose name starts with the full name of this service and a dot; an entry of a service that was removed on purpose is on no page.
 
-Cell rules. Kind is the word of the lock (topic, call, client_stream, server_stream, bidi_stream). Direction is `device to host` or `host to device`. Delivery is `best effort` or `acknowledged`. Deadline is `N ms` for a call or a stream, `-` for a topic. A request or reply type is its full name; a stream is written `stream of FULLNAME` in the column of the side that streams. Cardinality is singular, optional, repeated or map (5.4). Roles, from the table of 12.4: topic `publishes` and `subscribes`, call of any shape `serves` and `calls`, each under the side that does it. Digests are `0x` and eight lower-case hex digits, as in the headers.
+Cell rules. Kind is the word of the lock (topic, call, client_stream, server_stream, bidi_stream). Direction is `device to host` or `host to device`. Delivery is `best effort` or `acknowledged`. Deadline is `N ms` for a call or a stream, `-` for a topic. A request or reply type is its full name; a stream is written `stream of FULLNAME` in the column of the side that streams. Type is the type string of 5.4 (int32, sint32, ...); for a message or an enum it is the full name of the type. Cardinality is singular, optional, repeated or map (5.4). Roles, from the table of 12.4: topic `publishes` and `subscribes`, call of any shape `serves` and `calls`, each under the side that does it. Digests are `0x` and eight lower-case hex digits, as in the headers.
 
-The exact page of the thermometer (tests/cases/thermometer, whose proto has a comment on the service and on both methods; the id 34 is the removed Reset of its lock). The golden file is this text, byte for byte:
+The exact page of the Thermometer of the starter (12.2) in the run of 12.11: two services, one table, so the row of `## Link table` is that of the whole table (four entries, no removed one, so no `Removed ids` line). The page has the three shapes. The numbers are those of 12.2 and 12.11, computed by hand; the golden files will confirm them. The golden file is this text, byte for byte:
 
 ```markdown
 <!-- GENERATED by protoc-gen-link. DO NOT EDIT. Source: acme/thermo/v1/thermo.proto -->
 # acme.thermo.v1.Thermometer
 
-A thermometer on a device.
+A thermometer on a device. The device measures and publishes readings, keeps the last ones, and the host sets how
+often it reports. Over Link the three methods are one topic (PublishReading, device to host), one call
+(ConfigureReporting, host to device) and one server stream (ReplayReadings, host to device); link.yaml says which.
+The google.api.http bindings exist for the API rules only: nothing serves HTTP.
 
 ## Link table
 
 | Entries | Names digest | Schema digest | Channels needed | Largest payload |
 | --- | --- | --- | --- | --- |
-| 3 (1 removed) | 0x14bbbe7f | 0xbca9afe5 | 3 | 10 bytes |
+| 4 | 0xe9f70a35 | 0x8addc968 | 4 | 30 bytes |
 
 ## Members
 
 | Name | Kind | Id | Channel | Direction | Delivery | Deadline | Request | Reply |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Reading | topic | 32 | 1 | device to host | best effort | - | acme.thermo.v1.Reading | - |
-| SetInterval | call | 33 | 2 | host to device | acknowledged | 2000 ms | acme.thermo.v1.SetIntervalRequest | acme.thermo.v1.SetIntervalResponse |
-
-Removed ids, never reused: 34 (acme.thermo.v1.Thermometer.Reset).
+| ConfigureReporting | call | 32 | 2 | host to device | acknowledged | 2000 ms | acme.thermo.v1.ConfigureReportingRequest | acme.thermo.v1.ConfigureReportingResponse |
+| PublishReading | topic | 33 | 1 | device to host | best effort | - | acme.thermo.v1.PublishReadingRequest | - |
+| ReplayReadings | server_stream | 34 | 3 | host to device | acknowledged | 10000 ms | acme.thermo.v1.ReplayReadingsRequest | stream of acme.thermo.v1.ReplayReadingsResponse |
 
 ## Roles
 
 | Name | Device | Host |
 | --- | --- | --- |
-| Reading | publishes | subscribes |
-| SetInterval | serves | calls |
+| ConfigureReporting | serves | calls |
+| PublishReading | publishes | subscribes |
+| ReplayReadings | serves | calls |
 
 ## Descriptions
 
-### Reading
+### ConfigureReporting
 
-Publishes a temperature reading. The device sends it.
+Sets how often the device publishes a reading.
 
-### SetInterval
+### PublishReading
 
-Sets the reporting interval.
+Publishes one temperature reading. The device sends it; the host gets no answer.
+
+### ReplayReadings
+
+Sends the last stored readings, oldest first, one message each.
 
 ## Messages
 
-### acme.thermo.v1.Reading
+### acme.thermo.v1.ConfigureReportingRequest
 
-At most 10 bytes encoded.
-
-| Field | Number | Type | Cardinality |
-| --- | --- | --- | --- |
-| centi_c | 1 | sint32 | singular |
-| uptime_s | 2 | uint32 | singular |
-
-### acme.thermo.v1.SetIntervalRequest
-
-At most 4 bytes encoded.
+At most 24 bytes encoded.
 
 | Field | Number | Type | Cardinality |
 | --- | --- | --- | --- |
-| ms | 1 | uint32 | singular |
+| interval | 1 | google.protobuf.Duration | optional |
 
-### acme.thermo.v1.SetIntervalResponse
+### acme.thermo.v1.ConfigureReportingResponse
 
-At most 4 bytes encoded.
+At most 24 bytes encoded.
 
 | Field | Number | Type | Cardinality |
 | --- | --- | --- | --- |
-| ms | 1 | uint32 | singular |
+| interval | 1 | google.protobuf.Duration | optional |
+
+### acme.thermo.v1.PublishReadingRequest
+
+At most 30 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| reading | 1 | acme.thermo.v1.Reading | optional |
+
+### acme.thermo.v1.ReplayReadingsRequest
+
+At most 2 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| count | 1 | int32 | singular |
+
+### acme.thermo.v1.ReplayReadingsResponse
+
+At most 30 bytes encoded.
+
+| Field | Number | Type | Cardinality |
+| --- | --- | --- | --- |
+| reading | 1 | acme.thermo.v1.Reading | optional |
 ```
 
-The row that a streaming member (12.2) adds to the Members table:
-
-```markdown
-| History | server_stream | 35 | 3 | host to device | acknowledged | 10000 ms | acme.thermo.v1.HistoryRequest | stream of acme.thermo.v1.Reading |
-```
+The topic row has `-` in the Reply column although the proto names PublishReadingResponse: a topic has no reply on the wire, so its reply, Empty or a message with no fields, is not shown and has no section (the reply is still in the lock and in the schema digest, 5.1, 5.4). The stream row has `stream of` in the column of the side that streams.
 
 ### 14.4 Warnings
 Stderr only, never in the page, in the form of the other warnings of section 3, once for each case, the service first and then the members in the order of the table. A removed entry is not warned about.
@@ -2112,7 +2408,7 @@ protoc-gen-link: warning: acme.thermo.v1.Thermometer.Debug has no leading commen
 
 ### 14.5 Tests
 Like the other targets (section 9.4):
-- Golden: tests/cases/thermometer gets `docs` in its params and the file above in golden/acme/thermo/v1/Thermometer.md; its stderr stays as it is (the comments exist). A new case docs_nocomment has a service with no comment on the service and on one method, and holds the two warnings of 14.4 in its golden/stderr.txt and a page with no `## Descriptions` heading for the member. A case with one method of each shape (after 12.3 is built) holds the kind words and the `stream of` cells.
+- Golden: a new case starter_docs takes the proto and the link.yaml of examples/starter and the Device proto of 12.11 (one run, two services), with `docs` in its params, and holds the page above in golden/acme/thermo/v1/Thermometer.md and the page of Device in golden/acme/device/v1/Device.md; its stderr stays empty (the comments exist). The case needs streaming (12.3) for ReplayReadings, so it is added with it; until then its twin without that method, with its own numbers, holds the Members, Roles and Messages tables. The cases that exist today (tests/cases/thermometer and the others) get no `docs` parameter and keep their goldens and their older names. A new case docs_nocomment has a service with no comment on the service and on one method, and holds the two warnings of 14.4 in its golden/stderr.txt and a page with no `## Descriptions` heading for the member. A case with one method of each shape (after 12.3 is built) holds the kind words and the `stream of` cells: the starter is that case.
 - Determinism and compilers: the cases run twice and with the cache off, and under protoc and kiln, as the others; the pages are byte equal.
 - Verbatim: a test reads the leading comments of the proto of each case (its own small reader of the descriptor, not the one of the plugin) and checks that each appears in the page, line by line, after the one-space rule; and that no page has a line that begins with a slash or holds a date.
 - Lint of the pages is not part of the plugin; the pages are plain Markdown tables and headings.
@@ -2126,3 +2422,4 @@ Like the other targets (section 9.4):
 | 14.6.3 | Only the leading comments of the service and of the methods are read | Also the comments of messages and fields: a field table with descriptions needs a rule for bounds and for options that the plugin does not have |
 | 14.6.4 | The page is the same for every role | A page for each role: the readers of a service need both sides, and the role view is a table |
 | 14.6.5 | A missing comment is a warning, never an error | An error: the plugin would refuse a proto that the c target accepts |
+| 14.6.6 | A message that a member reaches only through a field (Reading, google.protobuf.Duration) has no section | A section for every reachable message: the page of the starter would then describe Reading, which a reader needs; it costs a rule for the order and for the well-known types. Open: it may still be wanted |
