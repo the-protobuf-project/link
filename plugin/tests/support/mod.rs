@@ -4,6 +4,7 @@
 pub mod compilers;
 pub mod cpp;
 pub mod go;
+pub mod rust;
 pub mod service;
 pub mod two;
 
