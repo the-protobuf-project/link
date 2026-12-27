@@ -75,8 +75,14 @@ has every option and the kiln command.
 - **Generated services** (`api=service`, docs/generator.md section 12): each service of a `.proto`
   becomes a typed service object in C, C++ and Kotlin, and several services (a general device
   service, your own, later an updates service) share one link, with one table written once for the
-  run. `api=flat` writes only the lower layer under them. The code runs end to end in the tests of
-  the plugin and of both runtimes; nothing has run on a board yet.
+  run. Two names of one service that would be one name are refused when the files are generated.
+  `api=flat` writes only the lower layer under them, and every generated name has a doc comment. A
+  reply that the core cannot take for the moment is kept and sent later, by the Link in Kotlin and
+  C++ and by the generated C service (the C part is being implemented).
+- **The starter** (`examples/starter`, docs/generator.md 12.14) runs on both ends: a C device for a
+  computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host, tested against each other
+  over UDP on loopback and in memory. The code runs end to end in the tests of the plugin and of
+  both runtimes; the firmware has been compiled and never run on a board.
 - **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
   optional protected session (pre-shared key, Noise NNpsk0, section 10); no runtime has it, and
   the design needs an independent review before a product relies on it. Without it, use a
