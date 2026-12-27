@@ -162,9 +162,22 @@ Errors (generator.md 12.13.4, exact texts in tests/cases/*/golden/error.txt): tw
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
 | role | device, host, both | both |
-| api | flat, service | flat (the constant `DEFAULT_API` in src/opts.rs; one place to flip). `service` adds the table unit (below) and, for c and cpp, the service files ("The C service API", "The C++ service API"); the flat files stay |
+| api | service, flat | service (the constant `DEFAULT_API` in src/opts.rs; one place). See "The default API" below |
 | facts | path of a kiln facts file, or context | none |
 | c_include | proto=header, per proto file | foo/bar.proto becomes foo/bar.pb.h |
+
+### The default API
+
+The service API is the default (`api=service`); `api=flat` is the lower layer, still available, and writes what the plugin always wrote. What each writes for a run:
+
+| target | api=flat | api=service (the default) |
+| --- | --- | --- |
+| c | `STEM.link.h`, `STEM.link.c` for each service | the same two files, and beside them `STEM.service.h`, `STEM.service.c`; once for the run `NAME.table.h`, `NAME.table.c` |
+| cpp | `STEM.link.hpp` for each service | the same file, and beside it `STEM.service.hpp`; once for the run `NAME.table.hpp` |
+| kotlin | one file for each service (`PACKAGE/NAME.kt`) | one file for each service, with the same name and the service API in it; once for the run the table unit `PACKAGE/OBJECT.kt` |
+| contract | the contract file `*.link.json` of the run | the same file, with `stream_window_needed` |
+
+A program includes the flat header or the service header of a C or C++ service, never both (they declare the same names; the C service header says `#error` when the flat one is included). The golden cases that show the flat layer have `api=flat` in their params, so that their files are what they were before the default changed; the cases of the service API have `api=service`.
 
 Relative paths are opened from the working directory of the process that runs the plugin. An input that is not a
 CodeGeneratorRequest is an error on stderr and exit code 1; every other error is in the response.
@@ -184,7 +197,7 @@ Lint (tests/lint.rs): every case of tests/cases passes `kiln -D warnings` with n
 tests/not_linted.txt, which gives the reason of each. A case in neither set, a listed case that no longer exists and a
 listed case that now passes all fail the test. Add a new case with a proto that passes lint, or list it with a reason.
 
-A case may have a `lib/` directory of protos that are only imported (never generated), for the refusal of an imported-only service. The cases of the service API (starter, two_services_one_package, two_services_two_packages, each also as `_device` and `_host` with the C++ table unit that depends on the role) have `api=service` in their params; tests/starter.rs keeps the copies of the starter byte for byte those of examples/starter; tests/order.rs runs a multi-service case with the files in the other order; tests/table.rs compares the table unit with the service files (the Kotlin one with the C table unit). Every Kotlin golden is listed in runtime-kotlin; a new case that it does not list yet is named in `WAITING` of tests/kotlin.rs (the list only shrinks, and it is empty now).
+A case may have a `lib/` directory of protos that are only imported (never generated), for the refusal of an imported-only service. The cases of the service API (starter, two_services_one_package, two_services_two_packages, each also as `_device` and `_host` with the C++ table unit that depends on the role) have `api=service` in their params (every other case that shows the flat layer has `api=flat`); tests/starter.rs keeps the copies of the starter byte for byte those of examples/starter; tests/order.rs runs a multi-service case with the files in the other order; tests/table.rs compares the table unit with the service files (the Kotlin one with the C table unit). Every Kotlin golden is listed in runtime-kotlin; a new case that it does not list yet is named in `WAITING` of tests/kotlin.rs (the list only shrinks, and it is empty now).
 
 The Kotlin goldens are compiled by Bazel, not here: `bazelisk test //link/tests/generated/... //tools:line_limit_test` in runtime-kotlin (tests/kotlin.rs only compares their numbers with the c target's).
 

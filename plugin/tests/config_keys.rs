@@ -9,8 +9,8 @@ fn err(yaml: &str) -> String {
 }
 
 #[test]
-fn api_is_flat_or_service_and_flat_is_the_default() {
-    assert_eq!(DEFAULT_API, Api::Flat);
+fn api_is_flat_or_service_and_service_is_the_default() {
+    assert_eq!(DEFAULT_API, Api::Service);
     assert_eq!(opts::parse("target=c").unwrap().api, DEFAULT_API);
     assert_eq!(opts::parse("target=c,api=service").unwrap().api, Api::Service);
     assert_eq!(opts::parse("target=c,api=flat").unwrap().api, Api::Flat);

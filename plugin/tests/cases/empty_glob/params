@@ -1,1 +1,1 @@
-target=c+cpp+kotlin,config=link.yaml,lock=link.lock
+target=c+cpp+kotlin,config=link.yaml,lock=link.lock,api=flat

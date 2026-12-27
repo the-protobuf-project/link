@@ -54,7 +54,7 @@ fn generated_c_and_cpp_run_against_the_runtime() {
             "-I".into(),
             manifest.join("tests/common").display().to_string(),
             format!("--link_out={}", out_dir.display()),
-            "--link_opt=target=c,cpp,config=link.yaml".into(),
+            "--link_opt=target=c,cpp,config=link.yaml,api=flat".into(),
             "acme/thermo/v1/thermo.proto".into(),
         ],
     );

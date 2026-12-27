@@ -29,9 +29,8 @@ pub enum Api {
     Service,
 }
 
-/// The default of the parameter api. One constant: the change that makes the service API the default flips it, with the golden
-/// files of that change (generator.md 2.3).
-pub const DEFAULT_API: Api = Api::Flat;
+/// The default of the parameter api: the service API. api=flat is the lower layer, still available (generator.md 2.3). One constant.
+pub const DEFAULT_API: Api = Api::Service;
 
 /// The parsed parameters.
 #[derive(Clone, Debug)]

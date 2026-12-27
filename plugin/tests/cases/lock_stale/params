@@ -1,1 +1,1 @@
-target=c,kotlin,config=link.yaml,lock_mode=check
+target=c,kotlin,config=link.yaml,lock_mode=check,api=flat

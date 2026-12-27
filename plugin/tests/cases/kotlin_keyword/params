@@ -1,1 +1,1 @@
-target=kotlin,config=link.yaml
+target=kotlin,config=link.yaml,api=flat

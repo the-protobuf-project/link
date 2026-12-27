@@ -1,1 +1,1 @@
-target=contract+c,config=link.yaml
+target=contract+c,config=link.yaml,api=flat
