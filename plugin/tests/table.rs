@@ -106,14 +106,16 @@ fn the_kotlin_table_unit_has_the_numbers_of_the_c_table_unit() {
 
 #[test]
 fn the_table_unit_is_the_same_for_every_role_but_the_handlers() {
-    let strip = |t: String| t.lines().filter(|l| !l.contains("kHandlersNeeded")).collect::<Vec<_>>().join("\n");
+    let strip = |t: String| {
+        t.lines().filter(|l| !l.contains("kHandlersNeeded") && !l.contains("The handlers the role needs")).collect::<Vec<_>>().join("\n")
+    };
     for case in CASES {
         let both = strip(golden(case, "link.table.hpp"));
         for role in ["device", "host"] {
             let other = golden(&format!("{case}_{role}"), "link.table.hpp");
             assert_eq!(both, strip(other.clone()), "{case}: the C++ table unit of role {role} differs in more than kHandlersNeeded");
-            assert!(other.contains(&format!("// role={role}: ")), "{case}: the comment of kHandlersNeeded names the role");
+            assert!(other.contains(&format!("(role={role}: ")), "{case}: the comment of kHandlersNeeded names the role");
         }
-        assert!(golden(case, "link.table.hpp").contains("// role=both: "));
+        assert!(golden(case, "link.table.hpp").contains("(role=both: "));
     }
 }
