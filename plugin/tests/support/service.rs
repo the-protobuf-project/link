@@ -6,8 +6,13 @@ use std::{env, fs};
 
 use super::{s, sh};
 
-/// Runs protoc with the plugin on protos (paths below the proto directory of the case) for api=service and one role, into out.
+/// Runs protoc with the plugin on protos (paths below the proto directory of the case) for target c, api=service and one role, into out.
 pub fn generate(case: &Path, yaml: &Path, role: &str, protos: &[&str], out: &Path) {
+    generate_for(case, yaml, "c", role, protos, out);
+}
+
+/// Like [`generate`] for any target (c, cpp, ...).
+pub fn generate_for(case: &Path, yaml: &Path, target: &str, role: &str, protos: &[&str], out: &Path) {
     fs::create_dir_all(out).unwrap();
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let protoc = env::var("PROTOC").unwrap_or("/opt/homebrew/bin/protoc".into());
@@ -18,7 +23,7 @@ pub fn generate(case: &Path, yaml: &Path, role: &str, protos: &[&str], out: &Pat
         "-I".into(),
         manifest.join("tests/common").display().to_string(),
         format!("--link_out={}", out.display()),
-        format!("--link_opt=target=c,config={},api=service,role={role}", yaml.display()),
+        format!("--link_opt=target={target},config={},api=service,role={role}", yaml.display()),
     ];
     a.extend(protos.iter().map(|p| p.to_string()));
     sh(case, &protoc, &a);
