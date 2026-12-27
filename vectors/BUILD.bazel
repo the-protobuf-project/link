@@ -11,3 +11,17 @@ filegroup(
     name = "vectors",
     srcs = glob(["*.linkvec"]),
 )
+
+# Noise test vectors of the handshake (data from the cacophony project, spec 10.1; the hashes are in SHA256SUMS).
+filegroup(
+    name = "noise",
+    srcs = glob([
+        "noise/*.json",
+        "noise/SHA256SUMS",
+    ]),
+)
+
+filegroup(
+    name = "noise_json",
+    srcs = glob(["noise/*.json"]),
+)

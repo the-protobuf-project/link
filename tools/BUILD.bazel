@@ -42,6 +42,15 @@ sh_test(
     data = ["//vectors"],
 )
 
+# The Noise test vectors (data of another project, unchanged: hash and protocol name; needs jq on the host).
+sh_test(
+    name = "check_noise_vectors_test",
+    size = "small",
+    srcs = ["check_noise_vectors.sh"],
+    args = ["$(rootpaths //vectors:noise_json)"],
+    data = ["//vectors:noise"],
+)
+
 # Formatting of every Starlark file.
 buildifier_test(
     name = "format_test",

@@ -2,8 +2,12 @@
 # Syntax check of .linkvec files against the format "linkvec 1" (docs/vectors.md): known keywords,
 # block structure, hex tokens, unique names, links to macros. It does not run any case.
 #
-# Usage: check_vectors.sh [FILE...]   (without FILE: every vectors/*.linkvec of this repository)
+# Usage: check_vectors.sh [FILE...]   (without FILE: every vectors/*.linkvec of this repository, and first the
+# Noise test vectors of vectors/noise/ through check_noise_vectors.sh; they are data, not .linkvec files, and are
+# not counted in the "OK: N files" line)
 set -euo pipefail
+
+if [ "$#" -eq 0 ]; then "$(dirname "${BASH_SOURCE[0]}")/check_noise_vectors.sh"; fi
 
 files=("$@")
 if [ "${#files[@]}" -eq 0 ]; then

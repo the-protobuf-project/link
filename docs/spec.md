@@ -936,7 +936,7 @@ Link's own protection is optional at compile time and, in a build that has it, a
 
 Both handshake messages are 48 bytes (e 32, tag 16). The suite number of the SECURE message is 1.
 
-Link writes no cryptography. Every primitive (X25519, ChaCha20-Poly1305, SHA-256, HMAC-SHA-256, random bytes) comes from a maintained library through a crypto interface that the caller supplies: PSA Crypto or Mbed TLS on devices, the JCA on the JVM and Android. Link's own code is the Noise state machine (MixHash, MixKey, MixKeyAndHash, EncryptAndHash, DecryptAndHash, Split), written from the Noise specification and checked with the Noise test vectors (the Noise wiki format; the cacophony and snow files) before it is used.
+Link writes no cryptography. Every primitive (X25519, ChaCha20-Poly1305, SHA-256, HMAC-SHA-256, random bytes) comes from a maintained library through a crypto interface that the caller supplies: PSA Crypto or Mbed TLS on devices, the JCA on the JVM and Android. Link's own code is the Noise state machine (MixHash, MixKey, MixKeyAndHash, EncryptAndHash, DecryptAndHash, Split), written from the Noise specification and checked with the Noise test vectors (the Noise wiki format; the cacophony and snow files) before it is used. Every runtime runs the vectors of exactly the protocol name above, the cacophony entry in vectors/noise/ (data of another project, never edited), before Link's handshake is used.
 
 ### 10.2 Modes and negotiation
 
