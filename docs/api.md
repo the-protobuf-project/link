@@ -844,6 +844,36 @@ uint8_t scratch[8]; thermo_reading r = { 2150, board_uptime_s() };
 int32_t rc = tpp_link_publish_msg(link, 1, ID_READING, 0, &k_reading, &r, scratch, sizeof scratch, now);
 ~~~
 
+### 2.2 The hub: several generated services on one link
+Optional, like 2.1: tpp/link_hub.h (link/include/tpp/link_hub.h) and the library link/hub/hub.c (Bazel target //link/hub). It lets several generated services share one `tpp_link`: the generated service API of C (`api=service`, generator.md 12.7 and 12.13.3) calls it, and an application that uses that API only holds the hub and fills the config with it. The core is not changed and does not know the hub; the hub is the `user` and the callbacks of the config. No heap, no capacity constant: the hub is caller storage (40 bytes on a 64-bit machine, 24 on a 32-bit one, all zero is the start state), and each service object holds a `tpp_link_hub_node` of two pointers as its first member.
+
+~~~c
+/* The numbers of one table; the table unit writes it, the hub compares it by value. Write struct_size first. */
+typedef struct tpp_link_table {
+    uint32_t struct_size;                /* sizeof(tpp_link_table) */
+    uint32_t names_count, names_digest, schema_digest;
+    uint32_t channels_needed, stream_window_needed;
+    const uint32_t *prefix_digests;      /* names_count + 1 entries */
+    const uint8_t *codecs;               /* the codec ids, most preferred first */
+    uint32_t codecs_len;                 /* 1..8 */
+    uint32_t reserved;                   /* zero */
+} tpp_link_table;
+int32_t tpp_link_hub_attach(tpp_link_hub *hub, tpp_link_hub_node *node, const tpp_link_table *table,
+                            const tpp_link_hub_ops *ops, uint32_t stream_window_needed);   /* called by the generated X_attach */
+int32_t tpp_link_hub_on_event(tpp_link_hub *hub, void (*fn)(void *user, const tpp_link_event *e), void *user);
+int32_t tpp_link_hub_fill(tpp_link_hub *hub, tpp_link_config *cfg);
+int32_t tpp_link_hub_poll(tpp_link_hub *hub, uint64_t now_ms);
+~~~
+
+The order of the steps of the application: `X_attach(&hub, &service)` for each service, `tpp_link_hub_on_event` when it wants its events, `tpp_link_hub_fill(&hub, &cfg)`, `tpp_link_connect` (or a driver's connect), `X_use(&service, link, &codecs)` for each service, and then, in the loop, `tpp_link_conn_step` followed by `tpp_link_hub_poll` while that returns 1.
+- `attach` puts the service in the list; the order does not matter, because an id belongs to one service. The first service fixes the table, and the others must have the same: equal `names_count`, `names_digest` and `schema_digest`, else INVALID_ARGUMENT. It also refuses a NULL, a service that is attached already, a frozen hub (after `fill`) and a table whose `struct_size` is too short. The hub keeps the address of the table, so the table must outlive the link.
+- `fill` writes the names (count, digest and prefix digests), the schema digest, the codec list, the five callbacks (`on_message`, `on_request`, `on_item`, `on_ritem`, `on_event`) and `user = hub`, raises `stream_window` to what the services need (never lowers it) and freezes the hub. Every other field stays the caller's. It refuses with INVALID_ARGUMENT, and leaves the config untouched, for a NULL, a hub with no service, and a config that has one of those callbacks or `user` already; it answers ABI_MISMATCH, also untouched, for a config of another major version or a `struct_size` too short for the fields it writes. It may run again (for another config), and writes the same. In a build with `--//link:streaming=false` it leaves the item callbacks and the window alone.
+- Routing: a message or a request goes to the service that owns the id; an id that no attached service owns, and a removed id, is answered UNKNOWN_ID. An item goes to the service whose slot holds the call (by the side and the call id); an item that no service holds is answered NO_HANDLER. A session event goes to every service, a call event to the service that owns the call.
+- `tpp_link_hub_on_event` keeps the application's own hook, because the config's `on_event` is the hub's: the hub calls it last, once for every event. Call it before `fill`.
+- `poll` runs the poll of every service, in the order of attach, and returns 1 when any consumed or retried something (step the link again), else 0.
+
+Cost: a message costs at most one dispatch call for each service, with nothing decoded until the owner is reached; no allocation, no lock. The tests are runtime-cpp link/tests/hub (attach, fill, route, events and an end-to-end run over a wire in memory).
+
 ## 3. Stable ABI
 The rules, exactly:
 
@@ -1123,6 +1153,9 @@ int main() {
 }
 ~~~
 
+#### Generated services in C++
+With `api=service` the generator writes, for each service, a header `NAME.service.hpp` whose class holds the members of the service: one port for each topic and method (`TopicPublisher<T>`, `TopicSubscriber<T>`, `UnaryCaller<Req, Rep>`, `ServerStreamCallee<Req, Item>`, and the others of tpp/link/cpp/ports.hpp), the codecs, and the static members `kMaxMessage`, `kStreamWindowNeeded`, `kHandlersNeeded` and `Fits(limits)`. A program makes it with `Use`, on a `LinkBase&` (a `Link<Limits>`, or `*connection`) or on a handle that has `operator->` (a `Connection`; the concept `LinkHandle` of tpp/link/cpp/service.hpp). `Use` checks that the link was made with the table of the service (the count, the names digest and the schema digest, from `LinkBase::names_count()`, `names_digest()` and `schema_digest()`), then reserves the handlers of the service with `LinkBase::reserve(ids, retired)`; the result is in `status()`: Ok, InvalidArgument (another table, a second `Use` of the service, an id claimed already), BufferTooSmall (`Limits::handlers` too small) or BadState (a closed Connection). Any number of services can use one link. A second `Serve` of an id that has a handler is InvalidArgument and keeps the first; a second `Subscribe` of a topic replaces the first. The numbers of the whole link are in the table unit `NAME.table.hpp` (`kNames`, `kSchemaDigest`, `kHandlersNeeded`, `Fits`). A call that answers `WouldBlock` is asked again at the next turn; generator.md 12.8 has the two rules that tests found for calls in one turn and for replies inside a handler (twoway_test.cc). The files, the members and a complete device and host program are in generator.md 12.4, 12.6, 12.11 and 12.13; the programs run in runtime-cpp link/tests/service.
+
 ### 5.2 Kotlin (pure second implementation, no NDK)
 Kotlin is written from spec.md and tested with the same vectors. It does not wrap the C core: no JNI, no .so per ABI,
 no native crash, no native packaging. Two layers:
@@ -1291,6 +1324,9 @@ research notes.
   to 36 connectGatt(context, false, callback, TRANSPORT_LE). In the SDK of API 37 every form that takes a Context is
   deprecated, but below API 37 it is the only one: it is the one deprecated call of the package (one function, with a
   suppression and a comment). Every other call is the API 33 form and not deprecated.
+
+#### Generated services in Kotlin
+With `api=service` the generator writes, for each service, an object (for example `ThermometerLink`) whose `use(link, codecs)` gives a class with one port for each topic and method: `TopicPublisher`, `TopicSubscriber`, `TopicPort`, and `UnaryCaller`, `UnaryCallee`, `ClientStreamCaller`, `ServerStreamCaller`, `BidiStreamCaller` and the matching callees and ports of the package `dev.tpp.link.ports`. A port is a small class over a `Link` and a descriptor (`UnaryCaller(link, method, deadline)`, `TopicPublisher(link, topic, acknowledged)`); a caller or a publisher is called as the member itself (`thermometer.configureReporting(request)`), a callee is installed with `serve { ... }`, a subscriber gives a `Flow` with `subscribe()`. The constants of the service (ids, channels, deadlines, sizes, `STREAM_WINDOW_NEEDED`) are in its object; the numbers of the whole link are in the table object (`LinkTable`, or `AcmeTable` for `table: {name: acme}`), whose `config(base)` gives the `LinkConfig` for `Udp.connect` or another `connect`, and whose `check(link)` throws IllegalArgumentException when `Link.config` is of another table. `Link.config` is a public `val config: LinkConfig`. `use` may be called any number of times on one link, for any number of services, and each checks the table; a second `serve` of an id on one link throws IllegalArgumentException. The program must wait for the link to open before its first publish (`link.state.first { it is LinkState.Open }`); a publish before that is rejected with NotOpen. A call suspends when the link has no room instead of returning WouldBlock. The files, the members and complete device and host programs are in generator.md 12.5, 12.11 and 12.13; the programs run in runtime-kotlin link/tests/services.
 
 ## 6. Errors and what the user sees
 ### 6.1 Result codes and statuses
