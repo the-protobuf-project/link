@@ -1563,74 +1563,82 @@ void     tpp_os_signal_wake_from_isr(tpp_os_signal *s); /* an interrupt only; wh
 - freertos (os/freertos/os.c): the state of a signal is one pointer, the task that called init, and its task
   notification (index TPP_OS_NOTIFY_INDEX, 0 unless the build says otherwise) is the wake; only that task can wait
   (BAD_STATE for another), and init answers IO in an interrupt or before the scheduler runs. The clock is
-  esp_timer_get_time() / 1000 on ESP-IDF, and elsewhere the tick count widened to 64 bits by one atomic word (static,
-  the only state outside caller storage; it needs a call once per 2^31 ticks, which every wait makes). A long wait is
-  cut into blocks of 2^30 ticks. What ESP-IDF does differently (the include paths, the test for "in an interrupt", the
-  yield at the end of one, the clock) is in one header, os/freertos/flavour.h: the build defines TPP_OS_FREERTOS_IDF for
-  ESP-IDF and nothing for plain FreeRTOS, which needs FreeRTOSConfig.h and the port's directory on the include path.
+  esp_timer_get_time() / 1000 on ESP-IDF, time_us_64() / 1000 on the Pico, and elsewhere the tick count widened to 64 bits by
+  one atomic word (os/freertos/ticks.h; static in os.c, the only state outside caller storage; it needs a call once per 2^31
+  ticks, which every wait makes). A long wait is cut into blocks of 2^30 ticks. What the flavours do differently (the include
+  paths, the test for "in an interrupt", the yield at the end of one, the clock) is in one header, os/freertos/flavour.h: the
+  build defines TPP_OS_FREERTOS_IDF for ESP-IDF, TPP_OS_FREERTOS_PICO for the Pico SDK (boards/pico2w/tpp_link.cmake does)
+  and nothing for plain FreeRTOS, which needs FreeRTOSConfig.h and the port's directory on the include path.
   os/freertos/idf.cmake is the fragment that does it for ESP-IDF.
 - zephyr (os/zephyr/os.c): k_uptime_get and a k_sem with a limit of one in the caller's storage, with a mark word so that a
   zeroed signal is told from a made one. A long wait is cut into blocks of 2^30 ticks.
 - A link belongs to the task that makes the signal: on FreeRTOS the signal of the Bluetooth binding, and the wait of the Pico
   UART, are the notification of the task that called Connect or Use. Make the link and run its loop in one task.
 
-#### The clock through sleep (designed 2026-12-27, not built)
-Design only: no flavour reads anything other than what it reads today, and no test runs with tickless idle or light sleep on. Every
-timer of Link and every alarm of an application counts in tpp_os_now_ms, so the clock has a contract:
+#### The clock through sleep (built 2026-12-27; what is measured is said per line)
+Every timer of Link and every alarm of an application counts in tpp_os_now_ms, so the clock has a contract:
 
 | The clock must | Because |
 |---|---|
 | never go back, and count milliseconds from one start | the core takes a smaller time as the last one (spec.md section 1), so a step back stops every timer for its size |
 | count through every sleep that keeps RAM: FreeRTOS tickless idle, ESP-IDF light sleep, the sleep of a tickless Zephyr kernel | a clock that stops asleep makes every deadline and every retry late by the sleep, and the peer's clock did not stop |
 | not fall behind when interrupts are masked (a flash erase or write on the Pico) | the lateness would add up at every write |
-| be readable in any task and in an interrupt, and never block | as today |
+| be readable in any task and in an interrupt, and never block | as before |
 | not count a sleep that loses RAM | deep sleep starts the clock again, and that is a restart: a new session, a new nonce, nothing carried over (spec.md section 7.6, item 5). An application that needs wall time across it keeps its own offset |
 
-| Flavour | Reads today | Will read | What the files on disk show, and what is not verified |
-|---|---|---|---|
-| posix | CLOCK_MONOTONIC | the same | outside this entry |
-| zephyr | k_uptime_get | the same | the kernel option TICKLESS_KERNEL stops the periodic clock interrupt (kernel/Kconfig of the Zephyr tree). Not verified: whether the QEMU test runs tickless, and whether the uptime counts through a power-management sleep |
-| freertos on ESP-IDF | esp_timer_get_time() / 1000 (flavour.h) | the same | it is not the tick count, so tickless idle does not change it. In ESP-IDF 6.1.0 esp_timer_private.h says the light-sleep code sets esp_timer from the RTC, and sleep_modes.c does it after the sleep (esp_timer_private_set with the RTC difference). esp_timer.h defines the value as the time since the initialisation of esp_timer and says nothing of sleep. FREERTOS_USE_TICKLESS_IDLE (automatic light sleep) needs PM_ENABLE and is off by default. This flavour compiles only: no test ran |
-| freertos, plain (the QEMU tests, the Pico) | the tick count, widened to 64 bits (os.c ticks64) | the same, with the count that the port gives back after a suppressed sleep | the QEMU config and the Pico examples both set configUSE_TICKLESS_IDLE 0 (qemu/FreeRTOSConfig.h line 40, boards/pico2w/examples/config/FreeRTOSConfig.h line 22), so the count after a sleep was never tested. The RP2040 port of the kernel on disk (V11.3.3, portable/ThirdParty/GCC/RP2040/port.c; not the port that the pico2w board uses) calls its correction for the SysTick counts missed while the timer is stopped an estimate (its comment on portMISSED_COUNTS_FACTOR); the RP2350_ARM_NTZ port that the board uses has its own suppress code (non_secure/port.c) that was not read to the end. Not verified: that the count is exact after a long suppressed sleep |
-| freertos on the Pico (pico2w) | the tick count, from SysTick (vPortSetupTimerInterrupt of the port) | time_us_64() / 1000 through TPP_OS_FLAVOUR_NOW_MS, in a third flavour define of flavour.h | see the next paragraph |
+What each flavour reads, and what shows that it counts through a sleep. "Proven by TEST" names a test that ran and passed; "expected, not measured" says what would measure it.
+
+| Flavour | tpp_os_now_ms reads | Through sleep |
+|---|---|---|
+| posix | clock_gettime(CLOCK_MONOTONIC) | Expected, not measured, and not a case of this section: clock_gettime(3) on macOS says that CLOCK_MONOTONIC "will continue to increment while the system is asleep"; for Linux the manual page was not read here. A suspend of a computer would be measured by a program that prints the clock and the wall clock around a suspend of 10 s |
+| zephyr | k_uptime_get | Expected, not measured: the kernel option TICKLESS_KERNEL stops the periodic clock interrupt (kernel/Kconfig of the Zephyr tree on disk); whether the QEMU test runs tickless, and whether the uptime counts through a power-management sleep, was not verified. An nRF52840 DK in System ON idle, with its clock read before and after against an external timer, would measure it |
+| freertos, plain (QEMU, any port) | the tick count widened to 64 bits (os/freertos/ticks.h, tpp_os_ticks_widen) | The widening: proven by TEST (//link/platforms/os/freertos:ticks_test, over a fake tick source: exact across the wrap of the 32 bits and both half turns, with calls 2^31 - 1 ticks apart, and with a caller that is overtaken by another; it fails when the widening is wrong). Through tickless idle: expected, not measured: it is exact only as far as the port's count after a suppressed sleep is. The RP2040 port on disk (V11.3.3, portable/ThirdParty/GCC/RP2040/port.c) calls its correction for SysTick counts missed while the timer is stopped an estimate (its comment on portMISSED_COUNTS_FACTOR). A QEMU run is written, not run: os/freertos/qemu/run.sh has a second configuration (configUSE_TICKLESS_IDLE 1, two more runs) and test_tickless.c, which compares the clock over five waits of 200 ms and an interrupt that ends a wait with a free-running counter of the board (timer 1, 25 MHz), and counts the sleeps with the tick stopped and the clock interrupts that the kernel took. It runs in the group "qemu freertos" of .scratch/verify-boards.sh |
+| freertos on ESP-IDF | esp_timer_get_time() / 1000 (flavour.h) | Expected, not measured, on the files: it is not the tick count, so tickless idle does not change it. In ESP-IDF 6.1.0 esp_timer_private.h says the light-sleep code sets esp_timer from the RTC, and sleep_modes.c does it after the sleep (esp_timer_private_set with the RTC difference). esp_timer.h defines the value as the time since the initialisation of esp_timer and says nothing of sleep. FREERTOS_USE_TICKLESS_IDLE (automatic light sleep) needs PM_ENABLE and is off by default. An ESP32-S3 with PM_ENABLE and automatic light sleep, the clock read before and after a sleep of 10 s against a pin edge seen by a logic analyser, would measure it. This flavour compiles only |
+| freertos on the Pico (pico2w) | time_us_64() / 1000 (TPP_OS_FREERTOS_PICO in flavour.h, set for os.c by boards/pico2w/tpp_link.cmake) | Expected, not measured. hardware/timer.h of Pico SDK 2.3.1 says time_us_64 returns "the full 64 bits of the hardware timer" and that it "monotonically increases from power up" and "never wraps"; timer.c reads TIMERAWH and TIMERAWL and uses no interrupt. No text of the SDK on disk says what the timer does during a flash erase or write (flash.h says only that the functions are unsafe with interrupt handlers in flash, so one must "disable interrupts before calling in this case"): that it keeps counting is expected, not measured. A Pico 2 W that erases and programs a sector between two reads of tpp_os_now_ms and of time_us_64, once with the old flavour and once with this one, would measure it. The flavour compiles to a syntax check only (the SDK's header is stubbed); the board build is the lead's |
 
 Why the Pico's tick falls behind, and what the hardware clock fixes. xPortSysTickHandler adds one tick for each SysTick exception it
-takes (port.c). The Pico SDK's flash.h says that its flash functions are unsafe with interrupt handlers in flash and that one must
-"disable interrupts before calling in this case"; the firmware design says an erase or write takes up to about 0.5 s with interrupts
-masked (an estimate of that design, not in a file here). What is not verified from the files: that a SysTick exception that came
-while masked is then taken once and not many times (the Arm architecture text is not on disk). If so, each write loses about as many
-ticks as it lasted, for good. time_us_64 is the 64-bit counter of the timer peripheral: hardware/timer.h of SDK 2.3.1 says it
-increments once per microsecond, monotonically from power up, and never wraps (on RP2350 the microsecond reference comes from the tick
-block), and timer.c reads its two registers (TIMERAWH, TIMERAWL) and uses no interrupt. No text of the SDK on disk says what the timer does during a flash erase or
-write: that it keeps counting is unverified; it follows only from the counter being a peripheral. What it does not fix: a task whose
-delay ends during the stall still runs late by the stall, because the kernel wakes tasks on its tick. The lateness is then one stall
-and no longer adds up.
+takes (port.c). The firmware design says an erase or write takes up to about 0.5 s with interrupts masked (an estimate of that design,
+not in a file here). What is not verified from the files: that a SysTick exception that came while masked is then taken once and not many
+times (the Arm architecture text is not on disk). If so, each write loses about as many ticks as it lasted, for good. What the hardware
+clock does not fix: a task whose delay ends during the stall still runs late by the stall, because the kernel wakes tasks on its tick. The
+lateness is then one stall and no longer adds up.
 
-What Link's timers do when the clock jumps forward by J after a sleep (read in link/src/tpp/link/core: timers.c, chan_tx_ack.c,
-hello_rx.c, layout.h). At the next entry point every timer whose deadline has passed runs, in order of deadline, at most 256 runs for
-one entry:
+What Link's timers do when the clock jumps forward by J after a sleep (read in link/src/tpp/link/core: timers.c, chan_tx_ack.c, hello_rx.c,
+layout.h; tested in link/tests/session: forward_jump_test.cc and forward_jump_calls_test.cc). A sleep is one step of the clock; the core cannot tell it
+from a long time with no call. It needs no rule beyond spec.md section 1 (an entry point first runs every timer that is due, in order of deadline) and
+sections 6.4, 6.5, 7.4 and 8.7: at the next entry point every timer whose deadline has passed runs, once, and a timer that re-arms does so from the
+time of the next packet or event, not from its old deadline, so no burst. Each owner of timers runs all its due timers in one pass (timers.c keeps a
+guard of 256 passes for one entry point that no count of timers reaches: there are at most five owners). The cases were run with both sides asleep
+together and with one side asleep while the other kept its own clock (the wire is cut, the awake side's timers run, what it sends is lost; with a
+radio that keeps what it sends, the sleeper takes those units first when it wakes), for J of 100 ms, 5 s, 60 s and 1 h, and for both together up to
+2^31 - 1 ms, 2^31 ms, 2^32 ms, 2^32 ms + 5 s and 2^40 ms:
 
-| Timer (spec.md section 6.5) | After a jump | Acceptable |
+| State at the sleep | After the jump (all tested; "peer" is the side that was awake) | Acceptable |
 |---|---|---|
-| ack_timeout of a message in flight | one retransmission for each channel, one retry used, the timeout doubled; the timer is armed again from the time the retransmission is taken, so there is no burst | yes: a jump uses one retry of a message, not the budget |
-| BUSY resend | one resend | yes |
-| Reassembly, 3000 ms for each slot | the slot is freed silently (6.2); the next fragment is answered BUSY and the sender sends the message again (6.6) | yes |
-| HELLO in state HELLO | one HELLO | yes |
-| setup_timeout, 10000 ms | the session is lost with SETUP_TIMEOUT and starts again | yes: the handshake did not finish |
-| Call deadline, caller and callee | DEADLINE_EXCEEDED to the caller, CALL_EXPIRED to the callee | yes: the time passed, and the peer counted it |
-| Keep-alive | none in v1 (spec.md 6.5): an idle OPEN session stays open | yes |
-| J of 2^31 ms (about 24.8 days) or more | every running timer counts as due and the stored times are moved to 2^31 ms before now (layout.h, tpp_link_time_set) | yes: defined, and a sleep that long with a session open is not a case |
+| Idle, session OPEN | nothing runs, no event, no loss; a PING afterwards completes OK, for every J. There is no keep-alive in v1 (spec.md 6.5) | yes |
+| An acknowledged message in flight (its packet lost), sender asleep | under 2000 ms nothing; from 2000 ms exactly one retransmission (the packets of the message once, one retry used, the timeout doubled), whatever J; the message is delivered once and completes OK | yes: a jump uses one retry of a message, not the budget |
+| A message of the peer in flight, both asleep | as above: one retry, delivered once, OK | yes |
+| The same, only the sleeper's clock jumped, peer awake | the peer's own timers run: retransmissions at 2000 ms and 6000 ms and the loss of the session at 14000 ms (RETRIES, 6.4); for J of 14000 ms or more the peer completes the message with UNAVAILABLE and starts again with HELLO, the sleeper is OPEN until it takes that HELLO (PEER_RESTART) and a new session opens; nothing is carried over (spec.md 7.6 item 6). With a radio that kept the peer's packets the sleeper delivers the message once, though the peer was told UNAVAILABLE | yes: the peer's clock did not stop, and 14000 ms is its budget |
+| A call waiting for its reply (deadline 10 s) | under 10 s: pending, the time left is the deadline minus J, a reply completes it; from 10 s: DEADLINE_EXCEEDED at the caller and CALL_EXPIRED at the callee, each once, at the first entry point; a reply after that is refused (NOT_FOUND); the session stays open. Three calls on three channels all end at the first entry point | yes: the time passed, and the peer counted it |
+| A stream with its credit used (window 2, deadline 33 minutes) | the credit is a counter, not a timer: under the deadline nothing changes, no retransmission, the consume of the receiver sends the grant and the sender goes on; from the deadline the call ends as above and consume and send answer NOT_FOUND | yes |
+| A HELLO that waits for the peer | one repeat at the first entry point (from 500 ms), not one for each that was missed; the state stays HELLO; the handshake completes when the peer comes up | yes |
+| A message half received (3000 ms per slot, 6.2) | from 3000 ms the slot is freed silently; the sender's one retry sends the message again from its start and it is delivered once | yes |
+| The handshake half done (setup_timeout, 10000 ms) | from 10000 ms the session is lost with SETUP_TIMEOUT at the first entry point and the next handshake opens one; under that, one retry | yes: the handshake did not finish |
+| J of 2^31 ms (about 24.8 days) or more | every running timer counts as due and the stored times are moved to 2^31 ms before now (layout.h, tpp_link_time_set); the results are those of 1 h in every row above, at 2^31 - 1, 2^31, 2^32, 2^32 + 5 s and 2^40 ms | yes: defined |
+
+No rule of spec.md was added or changed for this: every row follows from the rules it already has (section 1, 6.4, 6.5, 7.4, 8.7), and the tests assert them.
 
 A step back is the other case: the time is clamped to the last one, so nothing runs again and every timer is late by the size of the step.
-Tests that exist: a smaller time taken as the last one (tests/session/time_back_test.cc). No test of a forward jump of the sizes above was found.
+Tests that exist: a smaller time taken as the last one (tests/session/time_back_test.cc).
 
-Tests that will show it:
+Tests that show the clock:
 
-| Test | Where | Shows |
-|---|---|---|
-| QEMU FreeRTOS with configUSE_TICKLESS_IDLE 1 and the port's suppress hook (a second config beside the first) | link/platforms/os/freertos/qemu | the idle task sleeps through waits of 200 ms; the clock rises by the wait within 2 ms, never goes back and never jumps (as test_clock.c), against a free-running counter of the board that does not depend on the kernel tick |
-| A host test that jumps the clock | link/tests (a link pair over the memory wire, time given by the test) | a jump of 60 s, 1 h, 2^31 ms and 2^32 ms or more, with a message in flight, a call pending, a half message and a handshake: the table above, and no hang |
-| A board test on the Pico | none can run here | an erase and write of a flash page: tpp_os_now_ms before and after against time_us_64, with the old flavour and the new one |
+| Test | Where | Shows | State |
+|---|---|---|---|
+| The widening of the tick count over a fake tick source | link/platforms/os/freertos/ticks_test.cc (bazelisk test //link/platforms/os/freertos:ticks_test) | exact across the wrap of 32 bits, calls 2^31 - 1 ticks apart, an overtaken caller, the milliseconds at 100, 1000 and 32768 Hz | tests ran |
+| A host test that jumps the clock | link/tests/session: forward_jump_test.cc, forward_jump_calls_test.cc (a link pair over the memory wire, time given by the test) | the table above, one line printed for each case (--test_output=all) | tests ran |
+| QEMU FreeRTOS with configUSE_TICKLESS_IDLE 1 (a second configuration beside the first) | link/platforms/os/freertos/qemu: run.sh, test_tickless.c | the idle task sleeps through waits of 200 ms; the clock agrees with a free-running counter of the board within 2 ms, an interrupt that ends a wait is seen at its time, and the kernel took far fewer clock interrupts than milliseconds | written, not run |
+| A board test on the Pico | none can run here | an erase and write of a flash page: tpp_os_now_ms before and after against time_us_64, with the old flavour and the new one | needs a board |
 
 Hand-over from another task or an interrupt is not an OS function: it is a bounded multi-producer single-consumer queue in
 caller memory (link/drivers/shared/handover.h; C11 atomics, or a critical section of the platform on a CPU without them) and a wake.
@@ -1937,7 +1945,7 @@ TPP_XTENSA_BIN (and, optional, TPP_ESPTOOL_DIR and TPP_ESP_ROM_ELFS), pico2w TPP
 TPP_ARM_GCC_BIN, nrf52840dk TPP_ZEPHYR_BASE, TPP_ZEPHYR_SDK and TPP_ZEPHYR_MODULES (a ;-separated list), and all of them
 TPP_CMAKE, TPP_NINJA and a python (TPP_IDF_PYTHON or TPP_PYTHON) and, for nrf52840dk, TPP_DTC, each of which is taken from PATH when
 unset. A script compiles and links; the support table below still says "compiles only". The QEMU tests are os/freertos/qemu/run.sh (the upstream
-FreeRTOS kernel for a Cortex-M3, machine mps2-an385, with the tick counter started just below 2^32 and below 2^31) and
+FreeRTOS kernel for a Cortex-M3, machine mps2-an385, with the tick counter started just below 2^32 and below 2^31, each with the tick on and with configUSE_TICKLESS_IDLE 1: written, not run) and
 os/zephyr/qemu/run.sh (qemu_cortex_m3, at 1000 Hz and 32768 Hz ticks); both test the clock, the signal and the hand-over queue,
 need the kernel or the Zephyr tree, the toolchain and qemu-system-arm named in their environment, and download nothing.
 
