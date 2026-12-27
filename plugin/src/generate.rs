@@ -94,6 +94,9 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                     }
                 }
                 "cpp" => files.push((format!("{stem}.link.hpp"), cpp::header(&ctx))),
+                "kotlin" if o.api == opts::Api::Service => {
+                    files.push((crate::model::kotlin::path(s), crate::emit::kotlin_service::file(&ctx)));
+                }
                 "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),
                 "contract" if n == 0 => {
                     let name = if single { stem.clone() } else { "link".into() };

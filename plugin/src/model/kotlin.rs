@@ -3,7 +3,7 @@
 
 use super::{Model, Service};
 use crate::config::Config;
-use crate::emit::codec_msgs;
+use crate::emit::{codec_msgs, size_msgs};
 use crate::model::Item;
 use crate::names::{is_kt_keyword, lower_camel, short};
 use crate::opts::{Api, Opts};
@@ -68,14 +68,18 @@ pub fn finish(m: &mut Model, cfg: &Config, opts: &Opts) -> Result<(), Vec<String
         }
     }
     for s in &m.services {
-        let msgs = codec_msgs(s);
+        // The service API has a member for a stream too, so its payloads count: the flat layer has no codec for them.
+        let (msgs, members): (_, Vec<&Item>) = match opts.api {
+            Api::Service => (size_msgs(s), s.items.iter().collect()),
+            Api::Flat => (codec_msgs(s), s.items.iter().filter(|i| !i.streams()).collect()),
+        };
         for (n, a) in msgs.iter().enumerate() {
             if msgs[..n].iter().any(|b| short(&b.full_name, &b.package) == short(&a.full_name, &a.package)) {
                 errs.push(format!("{}: kotlin: two payload types are both called {}", s.full_name, short(&a.full_name, &a.package)));
             }
         }
         let params: Vec<String> = msgs.iter().map(|c| codec_param(&c.full_name, &c.package)).collect();
-        for i in s.items.iter().filter(|i| !i.streams()) {
+        for i in members {
             let name = member(i);
             if params.contains(&name) {
                 errs.push(format!("{}: kotlin: the member {name} of the codecs class has the name of a codec parameter", i.full_name));
