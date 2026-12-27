@@ -6,13 +6,10 @@ linkvec 1
 # one by hand. A byte string is hex as everywhere (- is empty); a frame is its data bytes.
 # Functions (docs/vectors.md, "Function cases of the CAN binding"): can_fd_len, can_split, can_shape, can_rx, can_fc,
 # can_fc_parse, can_id_fixed, can_id_pair, can_id_accept, can_id_explicit, can_max_packet, can_unit_size, can_fc_seq.
-# The units of
-# the cases are the
-# bytes 01 02 03 ... (byte i is i + 1). Link never gives the engine a unit below 24 bytes (a packet is at least 20 and
-# the trailer 4): the short units are cases of the engine at that length, as 4.8 itself lists them (an SF of 1 and of 7
-# bytes).
-# What is not here, and why, is in vectors/pending/README.md: where 4.8 is silent a case is left out, or its counters
-# are not written (no ctr=).
+# The units of the cases are the bytes 01 02 03 ... (byte i is i + 1). Link never gives the engine a unit below 24
+# bytes (a packet is at least 20 and the trailer 4): the short units are cases of the engine at that length, as 4.8
+# itself lists them (an SF of 1 and of 7 bytes). The eleven points that 4.8 first left open are decided in 4.8 and
+# have their cases here; what is still open is in vectors/pending/README.md.
 
 # can_fd_len: the smallest frame data length F of CAN FD that holds n bytes: 0 to 8, 12, 16, 20, 24, 32, 48, 64 (4.8
 # Frames)

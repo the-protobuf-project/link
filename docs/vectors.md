@@ -297,7 +297,7 @@ than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
   of no data byte); `max_packet` is its own, `bs` and `stmin` the values it announces, `room` 0 when the hand-over has no room for a unit (4.8 Receiver). The items, in order:
   `fc:BYTES` an FC it sends (3 bytes; an FC OVFLW is `320000`, 4.8 Frames), `unit:BYTES` a unit it hands over, and as the last
   item `ctr=NAME,NAME` the counters that go up, each name as often as it goes up, compared as a multiset, in any order (`ctr=-` for none). A line with no `ctr=` does not check the counters
-  (4.8 does not say them for that case; `pending/README.md` lists them). `-` alone: no FC, no unit, no `ctr=` check. The counters are CAN_BAD_FRAME, CAN_UNEXPECTED, CAN_SEQ and CAN_RX_FULL.
+  (the format allows it; every `can_rx` line of the file has one). `-` alone: no FC, no unit, no `ctr=` check. The counters are CAN_BAD_FRAME, CAN_UNEXPECTED, CAN_SEQ and CAN_RX_FULL.
   The timeouts are not part of it: no time passes between two frames.
 - `can_fc bs=N stmin=N -> BYTES`: the FC CTS that a receiver announces: `30`, BS, STmin (STmin 0 to 127, whole milliseconds).
 - `can_fc_parse frame=BYTES -> cts bs=N stmin=MS`, `-> wait`, `-> ovflw`, `-> abort` or `-> bad_frame`: what a sender that waits for an FC takes from one: the flow status 0 CTS with BS and the
