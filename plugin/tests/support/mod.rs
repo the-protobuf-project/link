@@ -4,6 +4,7 @@
 pub mod compilers;
 pub mod cpp;
 pub mod service;
+pub mod two;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

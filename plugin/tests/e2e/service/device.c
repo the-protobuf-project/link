@@ -1,5 +1,6 @@
 /* The device program of generator.md 12.11 (role=device, two services, one hub, one link), as functions of one process over the memory wire. */
 #include <string.h>
+#include "tpp/link/core/options.h"   /* TPP_LINK_STREAMING: the window is 0 in a build without streaming */
 #include "link.table.h"
 #include "acme/thermo/v1/Device.service.h"
 #include "acme/thermo/v1/Thermometer.service.h"
@@ -75,7 +76,7 @@ static void turn(uint64_t now) {
 
 int device_start(wire *w, uint64_t now) {
     tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .transport_flags = TPP_LINK_T_BOUNDARIES | TPP_LINK_T_INTEGRITY | TPP_LINK_T_ORDERED | TPP_LINK_T_RELIABLE,
-        .max_packet = 244, .mtu = 244, .channels = LINK_TABLE_CHANNELS_NEEDED, .max_message = 256, .rx_slots = 2, .tx_slots = 2, .max_calls = 4, .stream_window = 2 };
+        .max_packet = 244, .mtu = 244, .channels = LINK_TABLE_CHANNELS_NEEDED, .max_message = 256, .rx_slots = 2, .tx_slots = 2, .max_calls = 4, .stream_window = TPP_LINK_STREAMING ? 2 : 0 };
     uint32_t i;
     for (i = 0; i < 8; i++) g_store[i].centi_celsius = 1000 + (int32_t)i;
     g_stored = 8;

@@ -1,6 +1,7 @@
 /* The host program of generator.md 12.11 (role=host, two services, one hub, one link) over the memory wire. Its generated names carry the prefix h_
    (link.yaml of the host run: c_prefix h_thermo_link and h_device_link, table htab), because device and host are linked into one process here. */
 #include <string.h>
+#include "tpp/link/core/options.h"   /* TPP_LINK_STREAMING: the window is 0 in a build without streaming */
 #include "htab.table.h"
 #include "acme/thermo/v1/Device.service.h"
 #include "acme/thermo/v1/Thermometer.service.h"
@@ -69,7 +70,7 @@ static void turn(uint64_t now) {
 
 int host_start(wire *w, uint64_t now) {
     tpp_link_config cfg = { TPP_LINK_HEAD(tpp_link_config), .transport_flags = TPP_LINK_T_BOUNDARIES | TPP_LINK_T_INTEGRITY | TPP_LINK_T_ORDERED | TPP_LINK_T_RELIABLE,
-        .max_packet = 244, .mtu = 244, .channels = H_TABLE_CHANNELS_NEEDED, .max_message = 256, .rx_slots = 2, .tx_slots = 2, .max_calls = 4, .stream_window = 2 };
+        .max_packet = 244, .mtu = 244, .channels = H_TABLE_CHANNELS_NEEDED, .max_message = 256, .rx_slots = 2, .tx_slots = 2, .max_calls = 4, .stream_window = TPP_LINK_STREAMING ? 2 : 0 };
     if (tpp_link_hub_on_event(&g_hub, on_event, NULL) != TPP_LINK_OK) return -1;
     if (h_thermo_link_attach(&g_hub, &g_thermometer) != TPP_LINK_OK || h_device_link_attach(&g_hub, &g_device) != TPP_LINK_OK) return -2;
     if (tpp_link_hub_fill(&g_hub, &cfg) != TPP_LINK_OK) return -3;
