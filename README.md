@@ -70,8 +70,13 @@ has every option and the kiln command.
 - **Best-effort messages** arrive once or not at all.
 - **Calls** have a deadline, one reply and a status code, and can be cancelled.
 - **Streaming calls** (spec 7.7) work in the C core, the C++ layer and the Kotlin runtime, tested
-  with the shared vectors and against each other (docs/interop.md section 8). The generator does
-  not generate streaming methods yet.
+  with the shared vectors and against each other (docs/interop.md section 8). The generator
+  accepts streaming methods and writes them in the service API below.
+- **Generated services** (`api=service`, docs/generator.md section 12): each service of a `.proto`
+  becomes a typed service object in C, C++ and Kotlin, and several services (a general device
+  service, your own, later an updates service) share one link, with one table written once for the
+  run. `api=flat` writes only the lower layer under them. The code runs end to end in the tests of
+  the plugin and of both runtimes; nothing has run on a board yet.
 - **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
   optional protected session (pre-shared key, Noise NNpsk0, section 10); no runtime has it, and
   the design needs an independent review before a product relies on it. Without it, use a
