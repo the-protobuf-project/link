@@ -129,8 +129,6 @@ The golden cases are the cases of the table unit (starter, two_services_one_pack
 
 Several services in one program (tests/cpp_services.rs): two_services_one_package (both services in ONE C++ namespace, so `kMaxMessage` and `kStreamWindowNeeded` must be class members) and two_services_two_packages, each for role=device and role=host (the host with other namespaces and file names, `cpp_namespace` and `file_stem` of link.yaml), included in one program and run over the memory wire of runtime-cpp: every member of every service in both roles, tables equal (`static_assert`), the session open on all names, and a host of another table (the starter alone, the package b alone) with "names differ" and `UnknownId` for its calls. The programs are in tests/e2e/cpp_services.
 
-Where the code differs from the document: the table unit has no doc comments (its golden files existed before the service header).
-
 ## Streaming methods
 
 A client-streaming, server-streaming or bidirectional method is a model item (`Item.shape`: unary, client_stream, server_stream, bidi_stream). Its lock entry has the kind word `client_stream`, `server_stream` or `bidi_stream`, so the shape is part of the entry hash and a method that changes shape gets a new id (a warning says so). It is an acknowledged call: `kind: topic` on it is the error "a streaming method cannot be a topic", `delivery: best_effort` the error of any call, `deadline_ms` is the deadline of the whole call. `input` and `output` are the types of the request and of the reply, or of each item; both are checked against `max_message`. A stream that shares its channel with another live method gets a warning (a stream holds the in-flight position of its channel, spec.md 7.7).
