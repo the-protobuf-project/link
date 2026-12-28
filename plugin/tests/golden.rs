@@ -137,4 +137,15 @@ cases!(
     rust_paths
 );
 cases!(rust_names_clash, rust_package_clash, rust_bad_paths, rust_payload_clash);
+cases!(
+    swift_stream,
+    swift_starter_host,
+    swift_starter_device,
+    swift_topics,
+    swift_two_services,
+    swift_starter_updates_host,
+    swift_keyword,
+    swift_bench_host,
+    swift_names_clash
+);
 cases!(cpp_acme, cpp_acme_device, cpp_acme_host, cpp_stream, cpp_stream_device, cpp_stream_host, cpp_member_clash);

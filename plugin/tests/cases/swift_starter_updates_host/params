@@ -1,0 +1,1 @@
+target=swift,config=link.yaml,api=service,role=host

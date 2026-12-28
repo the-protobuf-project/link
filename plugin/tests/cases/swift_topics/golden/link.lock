@@ -1,0 +1,17 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: topic
+    name: acme.topics.v1.Sensor.PublishAlarm
+    input: acme.topics.v1.PublishAlarmRequest
+    output: acme.topics.v1.PublishAlarmResponse
+    hash: 09b3666d
+    digest: 99588bc5
+  - id: 33
+    kind: topic
+    name: acme.topics.v1.Sensor.PublishReading
+    input: acme.topics.v1.PublishReadingRequest
+    output: acme.topics.v1.PublishReadingResponse
+    hash: 3edc9933
+    digest: 844e4fe8

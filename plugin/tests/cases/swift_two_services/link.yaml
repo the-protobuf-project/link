@@ -1,0 +1,21 @@
+# Link rules for the Thermometer service. See docs/generator.md section 2.4 for every key.
+version: v1
+max_message: 256
+services:
+  - match: "acme.thermo.v1.Thermometer"
+    c_prefix: thermo_link
+methods:
+  # A topic: the device publishes a reading and nobody answers it.
+  - match: "acme.thermo.v1.Thermometer.PublishReading"
+    kind: topic
+    direction: device_to_host
+  # A call from the host; the device must answer within 2 s.
+  - match: "acme.thermo.v1.Thermometer.ConfigureReporting"
+    kind: call
+    deadline_ms: 2000
+  # A server stream: a channel of its own, and one deadline for the whole replay (docs/generator.md 12.2).
+  - match: "acme.thermo.v1.Thermometer.ReplayReadings"
+    channel: 3
+    deadline_ms: 10000
+  - match: "acme.thermo.v1.Device.ReportUptime"
+    channel: 4
