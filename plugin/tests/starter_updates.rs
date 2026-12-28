@@ -83,11 +83,8 @@ fn the_link_yaml_is_the_starter_rules_then_the_updates_rules_on_channels_4_5_6()
         .collect::<Vec<_>>()
         .join("\n");
     let want_methods = format!("{}\n{moved}", methods(&starter).trim_end());
-    let pinned = services(&updates).replace(
-        "    c_prefix: updates_link\n",
-        "    c_prefix: updates_link\n    # The files keep the names of the updates-only run (tpp/updates/v1/updates.service.h): the library includes them by that name, and with\n    # two services in the run the default would be Updates.service.h (docs/generator.md 2.4, file_stem).\n    file_stem: tpp/updates/v1/updates\n",
-    );
-    let want_services = format!("{}{}", services(&starter), pinned);
+    // updates/link.yaml pins file_stem itself, so its services are taken as they are.
+    let want_services = format!("{}{}", services(&starter), services(&updates));
     let mut first: Option<String> = None;
     for case in COPIES.iter().chain(GO_COPIES) {
         let have = fs::read_to_string(manifest.join("tests/cases").join(case).join("link.yaml")).unwrap();

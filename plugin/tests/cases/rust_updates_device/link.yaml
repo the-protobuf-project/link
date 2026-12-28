@@ -5,6 +5,9 @@ max_message: 256
 services:
   - match: "tpp.updates.v1.Updates"
     c_prefix: updates_link
+    # The files keep the names of the updates-only run (tpp/updates/v1/updates.service.h): the library includes them by that name, and with
+    # two services in the run the default would be Updates.service.h (docs/generator.md 2.4, file_stem).
+    file_stem: tpp/updates/v1/updates
 methods:
   # The calls of the control channel. Deadlines are those of docs/updates/service.md section 1.
   - match: "tpp.updates.v1.Updates.InspectUpdateStatus"
