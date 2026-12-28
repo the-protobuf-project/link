@@ -57,6 +57,8 @@ enum { TPP_UPDATES_SIG_ED25519 = 1, TPP_UPDATES_SIG_ECDSA_P256 = 2, TPP_UPDATES_
 typedef struct tpp_updates_crypto_ops {
     uint32_t struct_size, abi_version;  /**< the caller's sizeof and TPP_UPDATES_ABI_VERSION */
     void *user;                         /**< passed to every function */
+    uint32_t sig_algs;                  /**< bit n set: signature algorithm n (TPP_UPDATES_SIG_*) is available here; the core refuses a manifest of another with UNSUPPORTED_ALG (manifest.md section 3, step 3) before it asks verify, and builds bits 3 and 4 of DeviceInfo.capabilities from it */
+    uint32_t reserved;                  /**< zero */
     /** Bytes of the context of the incremental SHA-256 (at most 256); the core keeps one in its own memory. */
     uint32_t (*sha256_ctx_size)(void *user);
     /** Starts a hash in ctx. */
