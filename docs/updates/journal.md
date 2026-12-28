@@ -59,7 +59,7 @@ An end state does not erase the slot: an erase can take seconds, and the content
 
 ## 5. Verification at apply
 
-Apply is the last step that can still be refused, so it verifies again, in the same boot, before it touches the boot interface: (1) read the manifest from the store and check that its attempt_id and body are those of the journal; (2) verify the signature over the body again with the application's key; (3) read the slot back from 0 to size, hash it, compare with the manifest. Only then the SWITCHING record and the boot call follow. Why again, when VERIFYING did it: READY can last a long time and span restarts, and a record in a store is only protected against accidents (section 2). The cost is one more pass over the flash and one signature check; the verification of VERIFYING stays, for an early FAILED.
+Apply is the last step that can still be refused, so it verifies again, in the same boot, before it touches the boot interface: (1) read the manifest from the store and check that its attempt_id and body are those of the journal; (2) verify the signature over the body again with the application's key; (3) read the slot back from 0 to size, hash it, compare with the manifest. Steps (1) and (2) run in the call of ApplyUpdate; step (3) runs in the polls that follow, one block each, so that no call holds the loop for a pass over the image (states.md section 2, What may block). Only then the SWITCHING record and the boot call follow. Why again, when VERIFYING did it: READY can last a long time and span restarts, and a record in a store is only protected against accidents (section 2). The cost is one more pass over the flash and one signature check; the verification of VERIFYING stays, for an early FAILED.
 
 ## 6. The security floor
 

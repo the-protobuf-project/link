@@ -49,6 +49,7 @@ Always the same two reads, in this order, whatever the updater believes: Inspect
 | An open attempt, DOWNLOADING or READY | An end state of the same attempt (FAILED, CANCELLED, ROLLED_BACK) | Closes the record with that outcome and reason. |
 | An open attempt | IDLE and no such attempt in the history | The history lost it (more than 8 attempts later, or a wiped store): records outcome unknown. |
 | SWITCHING, waiting | TRIAL, with the version offered | Calls ConfirmUpdate (when its mode needs the host). |
+| SWITCHING, waiting | READY | The read-back runs, or a power cut ended it before the switch: calls ApplyUpdate again (a repeat is answered ALREADY_ACCEPTED while it runs, service.md section 5). |
 | SWITCHING, waiting | ROLLED_BACK with NOT_SWITCHED or TRIAL_RESET | Records the rollback and the reason; the policy decides whether to offer again (rollout.md). |
 | SWITCHING, waiting | The old version, nothing recorded for the attempt | Not possible in a correct device; recorded as outcome unknown and counted. |
 | TRIAL | CONFIRMED | Closes the record: confirmed. |

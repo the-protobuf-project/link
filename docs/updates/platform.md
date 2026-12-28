@@ -43,6 +43,8 @@ Status: design, a sketch of C declarations, not a header. The style is Link's po
 | store | log_append, blob_write | yes | a program, and an erase when a ring unit is reused |
 | crypto, clock, hooks | see platform-app.md | | |
 
+No call of the service reads the whole slot: the read-back of VERIFYING and of apply goes in blocks, one block for each poll, so the longest wait of an entry point is one platform call of this table plus one signature check (states.md section 2, What may block, has the numbers and the reason).
+
 ## 3. boot: which image runs, how to try one, how to keep it
 
 ```c

@@ -38,7 +38,7 @@ Working name `tpp.updates.v1.Updates`; the updater is the caller unless it says 
 | InspectUpdateStatus | updater to device | The device's facts (product, hardware, running version, floor, chunk limit, slot size) and the state of an attempt. First call of every session. |
 | OfferUpdate | updater to device | Hand over a signed manifest; the device checks it and answers accepted, already accepted, or refused with a reason, and the offset to continue at. |
 | UploadImage (client stream) | updater to device | Chunks of the image, each with its offset; one call is one segment; credit follows the flash write. |
-| ApplyUpdate | updater to device | Verify again, mark the slot for one trial boot, reply, restart. |
+| ApplyUpdate | updater to device | Check the manifest and its signature again and answer; then, in the polls, read the slot back, mark it for one trial boot and restart. |
 | ConfirmUpdate | updater to device | The updater's part of the confirm of a trial boot. |
 | RevertUpdate | updater to device | Give up a trial boot and restart on the old image. |
 | CancelUpdate | updater to device | End an attempt before the switch. |

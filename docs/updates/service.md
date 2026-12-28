@@ -9,7 +9,7 @@ Status: design. The field tables are in [messages.md](messages.md); this file sa
 | InspectUpdateStatus | unary call | updater to device | control | 2 s | Read what the device is, what it runs and the state of an attempt. The first call of every session. |
 | OfferUpdate | unary call | updater to device | control | 5 s | Hand over a signed manifest. The device checks it and answers ACCEPTED, ALREADY_ACCEPTED or REFUSED with the offset to continue at. |
 | UploadImage | client stream: ITEMs then END, one REPLY | updater to device | transfer | 600 s, up to 2097 s | Send chunks, each with its offset. One call is one segment of the transfer. |
-| ApplyUpdate | unary call | updater to device | control | 60 s | Verify again, mark the slot for one trial boot, reply, restart. |
+| ApplyUpdate | unary call | updater to device | control | 60 s | Check the state, the precheck, the stored manifest and its signature again; answer ACCEPTED with state READY. The read-back of the slot, the SWITCHING record, the trial mark and the restart follow in the device's polls (states.md section 2). The deadline is never the limit, because the call returns after one signature check; the limit that mattered was the retry budget of the REQUEST, 12.4 s (spec.md 6.5), which a read-back inside the call could pass. |
 | ConfirmUpdate | unary call | updater to device | control | 5 s | The updater's part of the confirm of a trial boot. |
 | RevertUpdate | unary call | updater to device | control | 5 s | Give up a trial boot: roll back and restart. |
 | CancelUpdate | unary call | updater to device | control | 5 s | End an attempt before the switch. |
@@ -28,7 +28,7 @@ The link.yaml of the proto is updates/link.yaml (max_message 256, C prefix updat
 2. The rollout policy says offer (rollout.md). The updater picks an attempt_id and calls OfferUpdate. The device checks the manifest (manifest.md section 3) and answers ACCEPTED with offset 0 and a chunk_size.
 3. The updater opens UploadImage and sends ITEMs from the offset. The device stages each chunk, writes it, consumes it, and the next grant arrives. Progress topics come about once a second.
 4. After the last byte the updater sends END. The device answers the REPLY with the stored offset, then verifies the digest by reading the slot back (state VERIFYING), and publishes the event READY.
-5. The updater calls ApplyUpdate. The device verifies again, writes the journal, marks the slot for one trial boot, answers, waits reboot_delay and restarts.
+5. The updater calls ApplyUpdate. The device checks the stored manifest and its signature again and answers ACCEPTED, still in state READY. Then, in its polls, it reads the slot back, writes the journal, marks the slot for one trial boot, waits reboot_delay and restarts; a failed read-back ends the attempt FAILED, which the updater learns from the event or the status. ACCEPTED does not mean switched.
 6. The session is lost (PEER_RESTART). The updater reconnects and calls InspectUpdateStatus: state TRIAL and the new version.
 7. The updater calls ConfirmUpdate. The device confirms when its health hook says yes, now or after its healthy time (states.md section 5). Event CONFIRMED.
 8. Any restart before the confirm rolls back by the platform's own rule; the device reports ROLLED_BACK with the reason on its next boot.
@@ -46,7 +46,7 @@ Statuses are those of google.rpc.Code as spec.md 7.5 lists them. The ones a devi
 | FAILED_PRECONDITION | The state does not allow the call (apply when not READY, confirm when not in a trial), or an upload call is already open. |
 | OUT_OF_RANGE | A chunk starts beyond the stored offset: a gap. The call ends; the updater reads the status. The glue answers it, not the core (below). |
 | ABORTED | The attempt ended while the call ran (CancelUpdate during an upload). |
-| DATA_LOSS | The slot or the journal failed during this call, or the digest check at apply failed. The attempt is FAILED with the matching reason. |
+| DATA_LOSS | The slot or the journal failed during this call. The attempt is FAILED with the matching reason. (A failed read-back at apply happens after the reply and is not a status: the attempt is FAILED with DIGEST_MISMATCH or SLOT_ERROR.) |
 | UNAVAILABLE | An UploadImage call arrives while chunks of an earlier call are still being written: a pause; the updater reads the status until the offset stops rising and tries again (transfer.md section 3). |
 | UNIMPLEMENTED | Not sent by the handler: Link answers it for an id the device does not have (spec.md 7.5). |
 | INTERNAL | The core met a state that cannot happen. The attempt is FAILED with STORE_ERROR and the device logs a counter. |
@@ -67,7 +67,7 @@ The device doing its job can say no: a version that is too old, a battery that i
 | OfferUpdate | attempt_id and the body of the manifest | ALREADY_ACCEPTED with the live offset and state. The same id after the attempt ended: ALREADY_ACCEPTED with the ended state. | A fresh offer. |
 | UploadImage item | attempt_id and offset | offset equal to the stored offset: written. offset plus length at most the stored offset: dropped, counted, OK. offset below the stored offset and the end beyond it: only the part from the stored offset on is written. Beyond the stored offset: OUT_OF_RANGE. | The same chunk is sent again. |
 | UploadImage call | attempt_id | After UNAVAILABLE the updater reads the status and starts a new call at the stored offset. A call that starts while staged chunks remain gets UNAVAILABLE at once. | Same. |
-| ApplyUpdate | attempt_id | SWITCHING, TRIAL or CONFIRMED of that attempt: ALREADY_ACCEPTED with the state. | READY: applied. |
+| ApplyUpdate | attempt_id | READY with the read-back running, SWITCHING, TRIAL or CONFIRMED of that attempt: ALREADY_ACCEPTED with the state. | READY: the checks run, ACCEPTED, the read-back starts. |
 | ConfirmUpdate | attempt_id | CONFIRMED: OK with CONFIRMED. ROLLED_BACK or FAILED: FAILED_PRECONDITION. | In a trial: the host's confirm is recorded. |
 | RevertUpdate | attempt_id | ROLLED_BACK: OK with that state. CONFIRMED: FAILED_PRECONDITION (a rollback after a confirm is a new offer of an older image, which the rules of manifest.md section 3 judge). | In a trial: rolled back. |
 | CancelUpdate | attempt_id | Ended attempts: OK with the state they have. | OFFERED to READY: FAILED with CANCELLED. SWITCHING and TRIAL: FAILED_PRECONDITION. |
