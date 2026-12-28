@@ -52,6 +52,18 @@ jobs:
       - name: Syntax of the .linkvec files
         run: tools/check_vectors.sh
 
+  bench-tables:
+    name: benchmark tables are what the JSON says
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The table script against its sample files
+        run: tools/test_bench_tables.sh
+      - name: The README tables match the result files
+        run: |
+          shopt -s nullglob
+          python3 -I -B tools/bench_tables --check README.md bench/results/*.json
+
   plugin:
     name: protoc-gen-link (Rust 1.100.1)
     runs-on: ubuntu-latest

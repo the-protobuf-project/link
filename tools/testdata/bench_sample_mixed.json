@@ -1,0 +1,346 @@
+{
+ "format": "tpp-link-bench/1",
+ "run": {
+  "run_id": "sample-2-mixed",
+  "started_utc": "2026-12-29T10:00:00Z",
+  "finished_utc": "2026-12-29T10:07:41Z",
+  "host_label": "sample",
+  "command": "sample",
+  "role": "both"
+ },
+ "machine": {
+  "model": "Mac00,0",
+  "chip": "Apple M0",
+  "os": "macOS 27.2 (00A000)",
+  "power": "ac"
+ },
+ "software": {
+  "link_commit": "c67f6f6",
+  "runtime": {
+   "name": "runtime-go",
+   "commit": "3724592",
+   "dirty": false
+  },
+  "toolchain": {
+   "name": "go",
+   "version": "go1.26.8"
+  },
+  "baseline": []
+ },
+ "config": {
+  "max_packet": 1400,
+  "max_message": 1536
+ },
+ "results": [
+  {
+   "case": "echo.12",
+   "layer": "gen",
+   "transport": "udp",
+   "transport_label": "host",
+   "fake": false,
+   "unit_bytes": 1400,
+   "role": "device",
+   "pair_id": "p-0001",
+   "host_runtime": "go",
+   "device_runtime": "cpp",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": true,
+   "invalid_reason": null,
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": 14000000,
+   "rtt_p50_us": null,
+   "rtt_p90_us": null,
+   "rtt_p99_us": null,
+   "rtt_max_us": null,
+   "rtt_worst_us": null,
+   "calls_per_s": null,
+   "payload_bytes_per_s": null,
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  },
+  {
+   "case": "echo.12",
+   "layer": "gen",
+   "transport": "can_udp",
+   "transport_label": "simulated",
+   "fake": false,
+   "unit_bytes": 244,
+   "role": "host",
+   "pair_id": "p-0003",
+   "host_runtime": "c",
+   "device_runtime": "c",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": true,
+   "invalid_reason": null,
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": null,
+   "rtt_p50_us": {
+    "median": 400,
+    "min": 400,
+    "max": 400
+   },
+   "rtt_p90_us": {
+    "median": 120,
+    "min": 120,
+    "max": 120
+   },
+   "rtt_p99_us": {
+    "median": 900,
+    "min": 900,
+    "max": 900
+   },
+   "rtt_max_us": {
+    "median": 2000,
+    "min": 2000,
+    "max": 2000
+   },
+   "rtt_worst_us": 3000,
+   "calls_per_s": {
+    "median": 9800,
+    "min": 9800,
+    "max": 9800
+   },
+   "payload_bytes_per_s": {
+    "median": 500000,
+    "min": 500000,
+    "max": 500000
+   },
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  },
+  {
+   "case": "echo.12",
+   "layer": "gen",
+   "transport": "bluetooth_fake",
+   "transport_label": "fake radio",
+   "fake": true,
+   "unit_bytes": 20,
+   "role": "host",
+   "pair_id": "p-0004",
+   "host_runtime": "swift",
+   "device_runtime": "swift",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": true,
+   "invalid_reason": null,
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": null,
+   "rtt_p50_us": {
+    "median": 30,
+    "min": 30,
+    "max": 30
+   },
+   "rtt_p90_us": {
+    "median": 120,
+    "min": 120,
+    "max": 120
+   },
+   "rtt_p99_us": {
+    "median": 60,
+    "min": 60,
+    "max": 60
+   },
+   "rtt_max_us": {
+    "median": 150,
+    "min": 150,
+    "max": 150
+   },
+   "rtt_worst_us": 3000,
+   "calls_per_s": {
+    "median": 9800,
+    "min": 9800,
+    "max": 9800
+   },
+   "payload_bytes_per_s": {
+    "median": 500000,
+    "min": 500000,
+    "max": 500000
+   },
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  },
+  {
+   "case": "echo.12",
+   "layer": "gen",
+   "transport": "mqtt",
+   "transport_label": "host",
+   "fake": false,
+   "unit_bytes": 1100,
+   "role": "host",
+   "pair_id": "p-0005",
+   "host_runtime": "go",
+   "device_runtime": "cpp",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": true,
+   "invalid_reason": null,
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": null,
+   "rtt_p50_us": {
+    "median": 800,
+    "min": 800,
+    "max": 800
+   },
+   "rtt_p90_us": {
+    "median": 120,
+    "min": 120,
+    "max": 120
+   },
+   "rtt_p99_us": {
+    "median": 300000,
+    "min": 300000,
+    "max": 300000
+   },
+   "rtt_max_us": {
+    "median": 400000,
+    "min": 400000,
+    "max": 400000
+   },
+   "rtt_worst_us": 3000,
+   "calls_per_s": {
+    "median": 9800,
+    "min": 9800,
+    "max": 9800
+   },
+   "payload_bytes_per_s": {
+    "median": 500000,
+    "min": 500000,
+    "max": 500000
+   },
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  },
+  {
+   "case": "feed.200",
+   "layer": "gen",
+   "transport": "udp",
+   "transport_label": "host",
+   "fake": false,
+   "unit_bytes": 1400,
+   "role": "host",
+   "pair_id": "p-0006",
+   "host_runtime": "go",
+   "device_runtime": "cpp",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": false,
+   "invalid_reason": "a call failed in run 3",
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": null,
+   "rtt_p50_us": null,
+   "rtt_p90_us": null,
+   "rtt_p99_us": null,
+   "rtt_max_us": null,
+   "rtt_worst_us": null,
+   "calls_per_s": {
+    "median": 9800,
+    "min": 9800,
+    "max": 9800
+   },
+   "payload_bytes_per_s": {
+    "median": 500000,
+    "min": 500000,
+    "max": 500000
+   },
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  },
+  {
+   "case": "feed.200",
+   "layer": "gen",
+   "transport": "udp",
+   "transport_label": "host",
+   "fake": false,
+   "unit_bytes": 1400,
+   "role": "host",
+   "pair_id": "p-0007",
+   "host_runtime": "go",
+   "device_runtime": "cpp",
+   "data_len_bytes": 12,
+   "request_bytes": 14,
+   "reply_bytes": 14,
+   "in_flight": 1,
+   "reading_period_ms": 0,
+   "variant": "plain",
+   "valid": true,
+   "invalid_reason": null,
+   "warm": true,
+   "noisy": false,
+   "runs": 7,
+   "calls_per_run": 10000,
+   "calls_total": 70000,
+   "tx_bytes_total": null,
+   "rtt_p50_us": null,
+   "rtt_p90_us": null,
+   "rtt_p99_us": null,
+   "rtt_max_us": null,
+   "rtt_worst_us": null,
+   "calls_per_s": null,
+   "payload_bytes_per_s": {
+    "median": 6250000,
+    "min": 6250000,
+    "max": 6250000
+   },
+   "encode_ns": null,
+   "decode_ns": null,
+   "code_size": null,
+   "notes": []
+  }
+ ],
+ "notes": [
+  "Sample numbers invented for the test of tools/bench_tables: not a result.",
+  "A second note, printed once."
+ ]
+}
