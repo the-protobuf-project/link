@@ -6,6 +6,7 @@ pub mod cpp;
 pub mod go;
 pub mod rust;
 pub mod service;
+pub mod swift;
 pub mod two;
 
 use std::path::{Path, PathBuf};
