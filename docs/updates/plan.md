@@ -39,6 +39,10 @@ Each package ends with the checks of the repositories it touches (line limit of 
 | 10 | The Go and Rust hosts, the docs of each folder, an example next to the starter. | The vectors pass in both; the example builds. |
 | Later | Board test of one device by the owner (no fuses, no partition change, the ESP option of Q14 on); the pull model; a fleet service; the Android Intents idea. | The owner's call. |
 
+Working defaults taken on 2026-12-28 so that code can start; each stays changeable: Q3, Q7, Q11, Q12, Q13 as recommended; Q10: OpenSSL 3 of the machine as the test provider of Ed25519 and SHA-256, found through a setting, outside the repository; Q14: the ESP adaptor reports no trial boot until the owner decides; nothing is flashed.
+
+Three points that the author of the proto raised while writing it (messages.md section 4 has each with its rule): three channels, control 1, transfer 2 and history 3, so that a replay of the history does not make a status read answer WOULD_BLOCK; a chunk of at most 240 bytes at max_message 256 (254 bytes encoded in UploadImageRequest, default 192), and a larger chunk needs a larger max_message, which is the owner's decision; and the names InspectUpdateStatus, ReplayUpdateAttempts and RevertUpdate in place of Get, List and Rollback, forced by the lint rules of AIP-131, AIP-132 and AIP-162 (kiln with warnings as errors, no rule turned off). A product that wants the first draft's names or sizes must change a rule or the contract, not these tables.
+
 ## 3. What was checked on this machine, and what was not
 
 Read here, and relied on: spec.md sections 1, 2, 7, 8.7, 9, 10 and 13; generator.md sections 2.4, 4, 6 and 12; api.md section 7; the starter; the firmware repository's needs list and its design of updates (docs/design/updates-and-security.md); the headers esp_ota_ops.h, esp_partition.h, esp_flash_partitions.h, esp_app_desc.h and the sources esp_ota_ops.c, bootloader_utility.c, esp_image_format.c and Kconfig.app_rollback of ESP-IDF 6.1.0; mcuboot.h, flash_img.h, flash_map.h and img_mgmt.h of Zephyr 4.5.1.
