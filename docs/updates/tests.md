@@ -1,6 +1,6 @@
 # Updates: the test plan
 
-Status: design. Nothing here has run. The tests are for the code of plan.md; the first code is tested on a computer with fakes, and what only a board can show is listed in section 9. Sizes and counts are estimates until a run gives numbers.
+Status: design, and the suites of sections 2 to 4 are built in C and ran on the host with fakes; nothing ran on a board. The tests are for the code of plan.md; what only a board can show is listed in section 9. Sizes and counts below are estimates; plan.md has the counts that a run gave.
 
 ## 1. The setup
 
@@ -26,7 +26,7 @@ The fake flash is strict, because the design's safety rests on it: an erase unit
 | I7 | The security floor never falls, also after the loss of the journal or of the history, and after a torn record. |
 | I8 | The device answers every call with a status of service.md section 3 and never with a crash, a hang, or a state that is not in section 1 of states.md. |
 | I9 | A repeat of any step (service.md section 5) leaves the state and the stored bytes as the first one did. |
-| I10 | No restart loops: after SWITCHING the device restarts at most once on its own before it ends the attempt (states.md section 4, row 2). |
+| I10 | No restart loops: after SWITCHING the device restarts at most once on its own before it ends the attempt (states.md section 4, row 2). Every run is bounded, by 20,000 steps of the host and by 8 restarts that the core asks for apart from the cuts; a run that reaches either bound is stuck and counts as an invariant failure, never as a wait, because a suite that can hang hides a device that restarts for ever. After 100 such failures the suite stops: a broken core fails every run. |
 
 ## 3. A power cut at every step, exhaustively
 
@@ -40,7 +40,7 @@ Every durable operation of the fakes is numbered while a scenario runs without a
 
 After the cut the test throws away every byte of RAM (a new core over the same fake flash), runs tpp_updates_start, reconnects the host, lets the host do what tracking.md section 4 says (read status, resume from the device's offset, apply, confirm), and runs the scenario to its end. It checks the invariants after the restart and at the end, and that the end is CONFIRMED with the right bytes in the slot and the right version running, or an end state that the cut explains (for a cut in the switch, NOT_SWITCHED is allowed and the host then offers again and ends in CONFIRMED).
 
-The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one of exactly the erase unit; (4) one that ends inside a 16-byte unit; (5) one that is not a multiple of the chunk; (6) a resume after a session lost at each fifth chunk; (7) a rollback by health failure; (8) a rollback by timeout; (9) a rollback by a reset in the trial; (10) a cancel at each state; (11) a digest mismatch; (12) a platform that cannot resume (restart at 0). With an erase unit of 1 KiB, a chunk of 192 and 16 KiB, N is about 135, so one scenario is about 400 runs and the twelve about 5000; at some milliseconds each, seconds in all (an estimate). A second cut during the recovery of a first, over the transitions only (about 25 operations), adds about 5600 runs. A third family repeats scenario 1 with an erase unit of 256 bytes and of 128 KiB.
+The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one of exactly the erase unit; (4) one that ends inside a 16-byte unit; (5) one that is not a multiple of the chunk; (6) a resume after a session lost at each fifth chunk; (7) a rollback by health failure; (8) a rollback by timeout; (9) a rollback by a reset in the trial; (10) a cancel at each state; (11) a digest mismatch; (12) a platform that cannot resume (restart at 0): it exists through the capability bit, the fake slot clears TPP_UPDATES_SLOT_CAP_RESUME (platform.md section 4) and refuses a begin at any offset but 0, so a core that resumed would fail. With an erase unit of 1 KiB, a chunk of 192 and 16 KiB, N is about 135, so one scenario is about 400 runs and the twelve about 5000; at some milliseconds each, seconds in all (an estimate). A second cut during the recovery of a first, over the transitions only (about 25 operations), adds about 5600 runs. A third family repeats scenario 1 with an erase unit of 256 bytes and of 128 KiB.
 
 ## 4. A lost reply, a lost request, a session lost at every message
 
