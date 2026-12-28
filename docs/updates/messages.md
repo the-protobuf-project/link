@@ -32,7 +32,7 @@ Status: design, and the proto of plan.md WP1 is written from it (updates/proto/t
 | | security_version | int64 | 0..4294967295 | From the manifest. |
 | | reset_reason | int32 | 0..7 | For ROLLED_BACK: why the boot that found the rollback happened (platform.md, tpp_updates_reset); else 0. |
 
-An attempt_id is a nonzero 32-bit number that the updater picks at random for each decision to offer a release to a device (never derived from the device or the release, so that a retry of a failed release is a new attempt). A collision is a chance of 8 in 2^32 against the history of 8; it is detected, not trusted: an offer whose attempt_id exists with another manifest body is refused (compared byte for byte) (service.md section 5).
+An attempt_id is a nonzero 32-bit number that the updater picks at random for each decision to offer a release to a device (never derived from the device or the release, so that a retry of a failed release is a new attempt). A collision is a chance of 8 in 2^32 against the history of 8; it is detected, not trusted: an offer whose attempt_id exists with another manifest is answered with the status ALREADY_EXISTS (service.md section 5). The same attempt_id with the same manifest is a repeat of the offer, also after the attempt ended; to offer an image again the updater picks a new attempt_id.
 
 ## 2. Enumerations
 
@@ -90,7 +90,7 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | --- | --- | --- |
 | UNSPECIFIED | 0 | Never sent. |
 | ACCEPTED | 1 | The offer or apply was taken now. |
-| ALREADY_ACCEPTED | 2 | The same attempt_id and manifest were taken before; the answer is the same as then plus the live state. |
+| ALREADY_ACCEPTED | 2 | The same attempt_id and manifest were taken before, and the attempt may have ended since; nothing starts, and the answer carries the state the attempt has now (service.md section 5). |
 | REFUSED | 3 | A policy refusal; reason says which. The status of the reply is still OK (service.md section 4). |
 
 ## 3. Requests and responses
@@ -106,8 +106,8 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | OfferUpdateResponse | decision | Decision | | |
 | | reason | UpdateReason | | UNSPECIFIED unless REFUSED. |
 | | state | UpdateState | | State after the call. |
-| | offset | int64 | 0..4294967295 | Where the updater continues. 0 for a fresh attempt. |
-| | chunk_size | int32 | 16..max_chunk, multiple of 16; 0 when refused | The chunk size the updater uses until this attempt ends. |
+| | offset | int64 | 0..4294967295 | Where the updater continues. 0 for a fresh attempt. For an ended attempt, its last durable offset: nothing is to be sent. |
+| | chunk_size | int32 | 16..max_chunk, multiple of 16; 0 when refused or when the attempt has ended | The chunk size the updater uses until this attempt ends. |
 | | current_attempt_id | sfixed32 | | The attempt that blocks the offer, when reason is ATTEMPT_ACTIVE. |
 | | retry_delay | Duration | 0..86400 s | A hint for BUSY and BATTERY_LOW; 0 means unknown. It was retry_after_s: AIP-142 asks for a Duration and AIP-140 refuses "after". |
 | UploadImageRequest (one item) | attempt_id | sfixed32 | nonzero | The attempt this chunk belongs to. |

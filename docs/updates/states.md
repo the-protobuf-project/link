@@ -25,7 +25,7 @@ IDLE is derived, not stored. An end state stays readable in InspectUpdateStatus 
 
 | # | From | Event and guard | Durable steps, in order | To |
 | --- | --- | --- | --- | --- |
-| 1 | IDLE, or an end state | OfferUpdate passes the checks of manifest.md section 3 | store the manifest; journal OFFERED (offset 0) | OFFERED |
+| 1 | IDLE, or an end state | OfferUpdate with a new attempt_id (not the latest attempt's and not in the history: those are repeats, service.md section 5) passes the checks of manifest.md section 3 | store the manifest; journal OFFERED (offset 0) | OFFERED |
 | 2 | OFFERED | The first item arrives (offset 0); the precheck hook says OK | journal DOWNLOADING (offset 0); slot begin (erases) | DOWNLOADING |
 | 3 | DOWNLOADING | A write crosses a multiple of erase_size | slot sync; journal DOWNLOADING (offset = the boundary) | DOWNLOADING |
 | 4 | DOWNLOADING | The offset reaches size | slot sync; slot finish; journal VERIFYING (offset = size) | VERIFYING |

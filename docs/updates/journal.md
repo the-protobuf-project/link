@@ -10,7 +10,7 @@ The core needs three durable things. The platform decides where they live (an NV
 | --- | --- | --- |
 | Journal | Records of 96 bytes of the attempt that is active, or the last one. A ring: new records go after old ones; the oldest are overwritten. | An append either shows up whole or not at all to a reader, also after a power cut inside it or inside the erase it needed. The newest complete record survives every cut. The ring spans at least two erase units, and the unit that is erased is erased only after the newest record sits safely in the other one. |
 | History | Records of 96 bytes, one per attempt that ended, newest kept. At least 8, at most 32. | The same rule. |
-| Manifest | The 176 bytes of the signed manifest of the active attempt, with its attempt_id and a CRC. One copy is enough: it is written before the OFFERED record that names it. | A read returns the whole blob that was last written whole, or "none". |
+| Manifest | The 176 bytes of the signed manifest of the latest attempt, active or ended, with its attempt_id and a CRC. It is kept until the next accepted offer overwrites it, and a repeat of an offer (service.md section 5) is compared with it. One copy is enough: it is written before the OFFERED record that names it. | A read returns the whole blob that was last written whole, or "none". |
 
 A store that cannot keep the rule (a raw flash with no care) is not a store; the fake store of the tests keeps it by construction and the adaptors must show how they do (platform-map.md section 3).
 
