@@ -162,3 +162,32 @@ has the sizes, the commands to generate the C files again, and what to change fo
 
 The devices need the folder of a nanopb checkout (`TPP_NANOPB_DIR`: `common --repo_env=TPP_NANOPB_DIR=...` in the ignored `user.bazelrc` of runtime-cpp, or the variable for the board's script); without it Bazel skips them and says so. [`docs/nanopb.md`](../../docs/nanopb.md)
 has every command from this proto to the nanopb files and the sizes, and the licence (zlib, nanopb 0.4.9.3 tested).
+
+## The starter over MQTT
+
+Status: Go built (`TestStarterOverMQTT` in runtime-go runs all 8 phases through the test broker, link#8); C and Kotlin not built. The Go
+commands are in the README of the folder `link` of runtime-go; a program of another language that takes the same three switches
+(`-mqtt` the broker URL, `-device` the device_id, `-prefix` the topic prefix, default `tpp/link`, the same at both ends) and prints the same
+lines runs in the same script. The host lists its one device, so it subscribes to one topic and needs no wildcard (spec.md 4.7).
+
+```sh
+/tmp/broker -addr 127.0.0.1:1883            # the Go test broker of link/mqtt: loopback, no authentication, no TLS
+/tmp/starter_device -mqtt tcp://127.0.0.1:1883 -prefix tpp/link -device thermo-001 [-seconds N]
+/tmp/starter_host   -mqtt tcp://127.0.0.1:1883 -prefix tpp/link -device thermo-001
+```
+
+The device and the host may start in either order. A harness waits for these lines (a line begins with it):
+
+| Program | Line | Meaning |
+| --- | --- | --- |
+| broker | `LISTENING 127.0.0.1:PORT` | it accepts connections |
+| device | `device: listening` | connected and subscribed: start the host now |
+| device | `device: session open` | the host's HELLOs arrived |
+| device | `device: stopped` | after SIGINT, SIGTERM or `-seconds N`; exit code 0 |
+| host | `host: session open: names agreed 3, schemas equal true` | phase 0 done |
+| host | `host: all 8 phases passed` | every check held; exit code 0 |
+| host | `host: FAILED in phase N: ...` | a check failed; exit code 1 |
+
+The first line of each program names its language and the device ID. Exit codes: host 1 for a failed check, a failed link or a run
+over 60 s, 2 for usage; device 1 when it cannot start or another connection took its client identifier, 2 for usage. With no broker
+the host fails in phase 0 after 10 s and the device never prints `device: listening`.
