@@ -236,6 +236,15 @@ Added for `security.linkvec` and `security_streaming.linkvec`; nothing here chan
 - `ephemeral KEY` (64 hex digits): one more X25519 private key for the key-pair source of the crypto interface (10.4); the keys form a queue and each is
   used once, when the core asks for a key pair. A case fails when the queue is empty at the moment of the request. The step only sets, it enters nothing.
 - `send_counter HEX8`: the next SEALED packet this side builds takes this counter (3.7, the sender); legal only while the side is keyed. It only sets. The step needs a test-only hook in the runtime (a call that sets the send counter of the keyed side). A runtime compiles that hook out of its normal builds, so a product cannot set a counter; the test build that runs `security.linkvec` has the hook.
+- `crypto_fail CALL [N]` (**defined, no runner implements it yet**; no case of any file uses it): the N-th call of the function CALL of the crypto
+  interface (10.1) that the link under test makes after this step returns an error, once; the calls before it and after it work [N = 1, a decimal number from 1].
+  CALL is `keypair` (the key-pair source, 10.4), `dh` (X25519: an error result, not a rejected value and not an all-zero result, which are AUTH), `sha256`,
+  `hmac`, `seal` or `open` (an error result of the library, not a tag that does not verify, which is AUTH). The step only sets and enters nothing. A case that
+  uses it must have its N-th call made, and fails when the link under test never calls it. The result that a case then expects is the one of 10.3,
+  "Failure of the crypto interface": at the responder the status UNSUPPORTED in the final ACK of message 1 and `got event SECURITY_REFUSED arg=UNSUPPORTED`;
+  at the initiator that builds message 1 no SECURE message (`tx -`) and the same event; at the initiator on message 2 UNSUPPORTED; a failed `seal`
+  `got event SESSION_LOST arg=SECURITY`, the cause SECURITY of 8.7; a failed `open` the counter AUTH and nothing else (the counter is not marked). The runner
+  needs a test-only wrapper of the provider, like the hook of `send_counter`, compiled out of a normal build.
 - Events: `got event SECURITY_REFUSED arg=STATUS` (STATUS: UNSUPPORTED, UNKNOWN_ID, MALFORMED, AUTH, TOO_LARGE; once per session, reported at once and not stopping setup_timeout, 8.6, 10.3),
   `got event SECURITY_DIFFERS` (no argument, 8.2), and `got event SESSION_LOST arg=SECURITY` (the counter FFFFFFFF would be needed, 3.7, 8.7).
 - Counters: the four names PLAIN, NO_KEYS, REPLAY and AUTH (3.6) join the 35 above, 39 in all; a build with security off counts none of them.
@@ -457,6 +466,7 @@ Not covered by any vector:
 - An mtu above 65535 (4.2): INVALID_ARGUMENT in both APIs; no vector gives one (see `set_mtu`).
 - Streaming: no vector has a window above 15 (W is 4 bits).
 - A failure of the crypto interface at run time (10.3, "Failure of the crypto interface": UNSUPPORTED at the responder, a refusal at the initiator, the cause SECURITY
-  for a failed seal, AUTH for a failed open): the format has no step that makes the key-pair source or the library fail, so no case checks it.
+  for a failed seal, AUTH for a failed open): the step `crypto_fail` (see "Protected sessions") is defined, but no runner implements it and no case uses it, so no
+  shared case checks these rules. Each runtime tests them itself (runtime-go: a provider that fails call number N, run for every N over a whole session at each side).
 - Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the
   codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.

@@ -1151,6 +1151,8 @@ Every counter starts at 0 after Split (section 3.7). In a SECURE message the Noi
 
 In the first three cases the side sets secure_refused and the application is told SECURITY_REFUSED with UNSUPPORTED (section 8.6): unlike the answer UNSUPPORTED to a SECURE message that is not expected, this one is a refusal. Nothing is ever sent plain because of such a failure.
 
+These rules are tested by each runtime's own tests until the shared vectors cover them: vectors.md defines a step `crypto_fail` that makes a named call of the crypto interface fail, but no runner implements it yet and `security.linkvec` has no case that uses it.
+
 **Flow**, for a required side; it replaces "queue my SETUP" at ESTABLISHED (section 8.2 step 3). setup_timeout starts at ESTABLISHED as for any session and covers the handshake; a refusal does not stop it (section 8.6).
 
 1. Initiator: queue SECURE message 1, its first acknowledged message on channel 0 (seq 0).
