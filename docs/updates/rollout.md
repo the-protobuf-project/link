@@ -24,9 +24,11 @@ The function takes every input as an argument and returns a value: no clock (the
 | | stages | up to 8 of (open_at_s, percent_bp) | open_at_s strictly rising (UTC seconds), percent_bp 0..10000 and not falling. |
 | | paused | bool | The operator's pause. |
 | | max_attempts, retry_backoff_s | 1..10, 0..2592000 | Failed attempts allowed per device, and the wait after each. |
-| | pause_rule, stop_rule | (min_sample, max_failure_bp) each | See section 6. |
-| fleet | ended, failed | u32, u32 | For this release: attempts that ended, and how many of them FAILED or ROLLED_BACK. From the caller's records. |
+| | pause_rule, stop_rule | (min_sample, max_failure_bp) each; min_sample 1..4294967295, max_failure_bp 0..10000 | See section 6. 10000 is a rule that is never met. |
+| fleet | ended, failed | u32, u32; failed at most ended | For this release: attempts that ended, and how many of them FAILED or ROLLED_BACK. From the caller's records. |
 | now | now_s | u64 | UTC seconds. |
+
+Every limit of this table is tested, the device's and the release's as well as the policy's, and one that is broken is HOLD_INVALID_POLICY (section 4, row 1): the function cannot tell a wrong report from a wrong policy, and it must not offer on either (a shift of hw_mask by a hw_rev above 31 is not the same in every language, either). Lengths are counted in bytes. A policy may have no stage (0 stages): then only the test groups are ever offered, which is the safe reading of a policy that was left empty.
 
 ## 3. Output
 
@@ -35,14 +37,14 @@ The function takes every input as an argument and returns a value: no clock (the
 | offer | true or false. |
 | reason | One of the names of section 4. |
 | bucket | The device's bucket, 0..9999, always computed (it is useful in a log whatever the answer). |
-| next_eval_s | The time at which the answer can change by itself (a stage opens, a backoff ends), or 0. The caller may sleep until then. |
-| suggest_stop | true when the stop rule is met. The function cannot latch it; an operator or a tool sets withdrawn. |
+| next_eval_s | The time at which the answer can change by itself (a stage opens, a backoff ends), or 0. It is 0 in every row of section 4 except rows 9, 14 and 16: in any other row the answer changes only when an input changes. The caller may sleep until then. |
+| suggest_stop | true when the stop rule is met by fleet.ended and fleet.failed, whichever row of section 4 decided, because it is a fact about the fleet and not about this device; false when it is not met, and false when row 1 decided (a limit is broken, so the numbers are not trusted). The function cannot latch it; an operator or a tool sets withdrawn. |
 
 ## 4. The rules, in order; the first that matches decides
 
 | # | Rule | Answer |
 | --- | --- | --- |
-| 1 | A stage, a number or a group list is out of its limit, or stages do not rise | HOLD_INVALID_POLICY |
+| 1 | A stage, a number, a text or a group list of any input is out of its limit of section 2, or stages do not rise | HOLD_INVALID_POLICY |
 | 2 | release.withdrawn | HOLD_WITHDRAWN |
 | 3 | product_id differs, the bit hw_rev of hw_mask is clear, audience is not zero and not the device's, or security_floor is above the release's security_version | HOLD_NOT_APPLICABLE |
 | 4 | running_version is not below version | HOLD_ALREADY_CURRENT |
@@ -50,12 +52,12 @@ The function takes every input as an argument and returns a value: no clock (the
 | 6 | The device is in a deny group | HOLD_DENIED_GROUP |
 | 7 | only_groups is not empty and the device is in none of them | HOLD_NOT_IN_AUDIENCE |
 | 8 | failures is at least max_attempts | HOLD_ATTEMPTS_EXHAUSTED |
-| 9 | now is before last_failure_s plus retry_backoff_s | HOLD_BACKOFF, next_eval_s at the end of the wait |
+| 9 | failures is at least 1, and now is before last_failure_s plus retry_backoff_s (with failures 0, last_failure_s is not read) | HOLD_BACKOFF, next_eval_s at the end of the wait |
 | 10 | policy.paused | HOLD_PAUSED |
 | 11 | The stop rule is met (section 6) | HOLD_STOPPED_BY_FAILURE_RATE, suggest_stop |
 | 12 | The pause rule is met | HOLD_PAUSED_BY_FAILURE_RATE |
 | 13 | The device is in a test group | OFFER_TEST_GROUP |
-| 14 | No stage is open yet | HOLD_NOT_OPEN, next_eval_s at the first open_at_s |
+| 14 | No stage is open yet, or the policy has no stage | HOLD_NOT_OPEN, next_eval_s at the first open_at_s, or 0 with no stage |
 | 15 | The last open stage has percent_bp above the bucket | OFFER_IN_STAGE |
 | 16 | Otherwise | HOLD_NOT_IN_STAGE, next_eval_s at the next stage, or 0 |
 
@@ -91,7 +93,7 @@ No fleet service, no storage back end, no registry of devices or groups, no sche
 
 | Test | Checks |
 | --- | --- |
-| Vector file | One case per rule of section 4 and the five buckets above; one line for each case, as the function cases of the .linkvec files (vectors.md); each runtime must give the same answer. Written: `updates/vectors/rollout.vec`, 52 buckets and 94 decisions; no runtime has passed it yet. |
+| Vector file | One case per rule of section 4 and the five buckets above; one line for each case, as the function cases of the .linkvec files (vectors.md); each runtime must give the same answer. Written: `updates/vectors/rollout.vec`, 52 buckets and 142 decisions; no runtime has passed it yet. |
 | Determinism | The same input twice gives the same output. |
 | Monotone | For percent_bp p to q with q above p, the devices offered at p are offered at q (checked over 10000 generated ids). |
 | Edges | percent_bp 0 offers nobody and 10000 offers everybody; bucket 9999 is excluded at 9999 and included at 10000. |

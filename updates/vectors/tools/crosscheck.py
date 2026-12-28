@@ -121,8 +121,9 @@ def check_rollout(ossl):
                 fail(f"{nm}: expected hash8={h8} bucket={b}, the file has {res}")
         elif verb == "decide":
             c = {**base, **kv}
-            salt = c["rel_id"] if c["pol_salt"] == "-" else c["pol_salt"]
-            h8, b = bucket(ossl, salt.encode(), c["dev_id"].encode())
+            text = lambda s: "" if s == "-" else s  # - is the empty text
+            salt = text(c["rel_id"]) if c["pol_salt"] == "-" else c["pol_salt"]
+            h8, b = bucket(ossl, salt.encode(), text(c["dev_id"]).encode())
             nd += 1
             if f"bucket={b}" not in res:
                 fail(f"{nm}: bucket {b} expected, the file has {res}")

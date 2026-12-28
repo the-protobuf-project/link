@@ -77,7 +77,7 @@ func (g *rgen) pauseAndStop() {
 	g.c("pause_rule_before_test_group", "Rules 12 and 13: the pause rule is met and the device is in a test group: rule 12 decides.", p(func(x *policyIn) {
 		x.ended, x.failed, x.test, x.groups = 20, 2, []string{"office"}, []string{"office"}
 	}), PR)
-	g.c("paused_before_stop_rule", "Rules 10 and 11: paused by the operator and the stop rule is met: rule 10 decides (suggest_stop is not written: the document does not say).", p(func(x *policyIn) {
+	g.c("paused_before_stop_rule", "Rules 10 and 11: paused by the operator and the stop rule is met: rule 10 decides, and suggest_stop is 1 all the same (a fact about the fleet).", p(func(x *policyIn) {
 		x.ended, x.failed, x.paused = 20, 5, true
 	}), "HOLD_PAUSED")
 }

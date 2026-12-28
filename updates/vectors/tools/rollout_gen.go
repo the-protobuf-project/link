@@ -33,13 +33,13 @@ func (p policyIn) kvs() []kv {
 	for i, s := range p.stages {
 		st[i] = fmt.Sprintf("%d:%d", s.openAt, s.bp)
 	}
-	return []kv{{"dev_id", p.devID}, {"dev_groups", list(p.groups)}, {"dev_product", hexU(p.devProduct[:])}, {"dev_hw_rev", num(p.hwRev)},
+	return []kv{{"dev_id", word(p.devID)}, {"dev_groups", list(p.groups)}, {"dev_product", hexU(p.devProduct[:])}, {"dev_hw_rev", num(p.hwRev)},
 		{"dev_running", p.running.String()}, {"dev_floor", num(p.floor)}, {"dev_audience", hexU(p.devAudience[:])},
 		{"dev_failures", num(p.failures)}, {"dev_last_failure_s", num(p.lastFailure)},
-		{"rel_id", p.relID}, {"rel_version", p.ver.String()}, {"rel_security_version", num(p.secVer)}, {"rel_min_current", p.minCur.String()},
+		{"rel_id", word(p.relID)}, {"rel_version", p.ver.String()}, {"rel_security_version", num(p.secVer)}, {"rel_min_current", p.minCur.String()},
 		{"rel_hw_mask", num(p.hwMask)}, {"rel_product", hexU(p.relProduct[:])}, {"rel_audience", hexU(p.relAudience[:])},
 		{"rel_withdrawn", flag01(p.withdrawn)}, {"pol_salt", word(p.salt)}, {"pol_test_groups", list(p.test)},
-		{"pol_only_groups", list(p.only)}, {"pol_deny_groups", list(p.den)}, {"pol_stages", strings.Join(st, ",")},
+		{"pol_only_groups", list(p.only)}, {"pol_deny_groups", list(p.den)}, {"pol_stages", word(strings.Join(st, ","))},
 		{"pol_paused", flag01(p.paused)}, {"pol_max_attempts", num(p.maxAttempts)}, {"pol_retry_backoff_s", num(p.backoff)},
 		{"pol_pause_rule", fmt.Sprintf("%d:%d", p.pause.minSample, p.pause.maxBP)},
 		{"pol_stop_rule", fmt.Sprintf("%d:%d", p.stop.minSample, p.stop.maxBP)},
@@ -64,6 +64,8 @@ func genRollout() *vecfile {
 	g.groupsAndFailures()
 	g.stagesAndEdges()
 	g.pauseAndStop()
+	g.deviceLimits()
+	g.failuresAndNext()
 	return g.f
 }
 

@@ -17,8 +17,9 @@ func (p policyIn) diff(base policyIn) (out []kv) {
 }
 
 // c writes one decision case: mod changes the base, reason is the answer the author expects (the function of rollout_model.go
-// must give the same), and next is given exactly when the row of rollout.md section 4 gives next_eval_s. The stop flag is
-// written when it is certain: 1 for the stop rule's own answer, 0 when the numbers do not meet the stop rule.
+// must give the same), and next is given exactly when the row of rollout.md section 4 gives next_eval_s (every other row
+// has next_eval_s 0, which is written too). suggest_stop is written in every case: 1 when the stop rule is met by the
+// numbers whichever row decided, else 0.
 func (g *rgen) c(name, ref string, mod func(*policyIn), reason string, next ...uint64) {
 	p := g.base
 	if mod != nil {
@@ -29,15 +30,11 @@ func (g *rgen) c(name, ref string, mod func(*policyIn), reason string, next ...u
 	res := fmt.Sprintf("offer=%s reason=%s bucket=%d", flag01(a.offer), a.reason, a.bucket)
 	if a.nextKnown {
 		must(len(next) == 1 && next[0] == a.next, "%s: next_eval_s expected %v, the function gives %d", name, next, a.next)
-		res += " next=" + num(a.next)
 	} else {
-		must(len(next) == 0, "%s: no next_eval_s in this row", name)
+		must(len(next) == 0 && a.next == 0, "%s: next_eval_s is 0 in this row", name)
 	}
-	if a.reason == "HOLD_STOPPED_BY_FAILURE_RATE" {
-		res += " stop=1"
-	} else if !a.stopMet {
-		res += " stop=0"
-	}
+	res += " next=" + num(a.next) + " stop=" + flag01(a.stopMet)
+	must(a.reason != "HOLD_STOPPED_BY_FAILURE_RATE" || a.stopMet, "%s: the stop row without the stop rule met", name)
 	g.f.note(ref)
 	g.f.add("decide", name, p.diff(g.base), res)
 }

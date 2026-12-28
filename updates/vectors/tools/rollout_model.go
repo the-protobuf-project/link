@@ -42,7 +42,7 @@ type policyIn struct {
 	now             uint64
 }
 
-// answer is the output of the function (rollout.md section 3). next is meaningful only where nextKnown: the rows of section 4
+// answer is the output of the function (rollout.md section 3). next is 0 except where nextKnown: the rows of section 4
 // that give next_eval_s (9, 14 and 16).
 type answer struct {
 	offer     bool
@@ -50,7 +50,7 @@ type answer struct {
 	bucket    uint32
 	next      uint64
 	nextKnown bool
-	stopMet   bool // the stop rule is met by the numbers, whichever rule decided
+	stopMet   bool // suggest_stop: the stop rule is met by the numbers, whichever row decided, and row 1 did not
 }
 
 // bucketOf is section 5: the first 8 bytes of SHA-256(salt, a zero byte, device_id), big endian, modulo 10000.
@@ -76,20 +76,24 @@ func inGroup(list, groups []string) bool {
 	return false
 }
 
-// invalid is rule 1: a limit of the policy that section 2 gives is broken. The limits of the device's own groups are not
-// tested (the document does not say whether they count), and no vector has a policy with no stage.
+// invalid is rule 1: a limit of section 2 is broken, in the policy, the release or the device (lengths are in bytes). A policy
+// with no stage is valid.
 func invalid(p policyIn) bool {
 	bad := len(p.stages) > 8 || len(p.salt) > 32 || p.maxAttempts < 1 || p.maxAttempts > 10 || p.backoff > 2592000
+	bad = bad || len(p.devID) < 1 || len(p.devID) > 64 || p.hwRev < 0 || p.hwRev > 31 || len(p.relID) < 1 || len(p.relID) > 32
+	bad = bad || p.failed > p.ended
+	for _, r := range []rule{p.pause, p.stop} {
+		bad = bad || r.minSample < 1 || r.maxBP > 10000
+	}
 	for i, s := range p.stages {
 		bad = bad || s.bp > 10000 || (i > 0 && (s.openAt <= p.stages[i-1].openAt || s.bp < p.stages[i-1].bp))
 	}
-	for _, l := range [][]string{p.test, p.only, p.den} {
+	for _, l := range [][]string{p.test, p.only, p.den, p.groups} {
 		bad = bad || len(l) > 8
 		for _, n := range l {
 			bad = bad || len(n) < 1 || len(n) > 32
 		}
 	}
-	must(len(p.stages) > 0, "no vector has a policy with no stage")
 	return bad
 }
 
@@ -99,10 +103,11 @@ func decide(p policyIn) answer {
 	if salt == "" {
 		salt = p.relID
 	}
-	a := answer{bucket: bucketOf(salt, p.devID), stopMet: ruleMet(p.stop, p.ended, p.failed)}
+	bad := invalid(p)
+	a := answer{bucket: bucketOf(salt, p.devID), stopMet: !bad && ruleMet(p.stop, p.ended, p.failed)}
 	hold := func(r string) answer { a.reason = r; return a }
 	switch {
-	case invalid(p):
+	case bad:
 		return hold("HOLD_INVALID_POLICY")
 	case p.withdrawn:
 		return hold("HOLD_WITHDRAWN")
@@ -119,7 +124,7 @@ func decide(p policyIn) answer {
 		return hold("HOLD_NOT_IN_AUDIENCE")
 	case int(p.failures) >= p.maxAttempts:
 		return hold("HOLD_ATTEMPTS_EXHAUSTED")
-	case p.now < p.lastFailure+p.backoff:
+	case p.failures >= 1 && p.now < p.lastFailure+p.backoff:
 		a.next, a.nextKnown = p.lastFailure+p.backoff, true
 		return hold("HOLD_BACKOFF")
 	case p.paused:
@@ -131,6 +136,9 @@ func decide(p policyIn) answer {
 	case inGroup(p.test, p.groups):
 		a.offer = true
 		return hold("OFFER_TEST_GROUP")
+	case len(p.stages) == 0:
+		a.nextKnown = true
+		return hold("HOLD_NOT_OPEN")
 	case p.now < p.stages[0].openAt:
 		a.next, a.nextKnown = p.stages[0].openAt, true
 		return hold("HOLD_NOT_OPEN")

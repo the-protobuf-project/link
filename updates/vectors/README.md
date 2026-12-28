@@ -7,7 +7,7 @@ compares its answer with the one after the arrow; the expected values are never 
 | File | Cases | What it holds |
 | --- | --- | --- |
 | [`manifest.vec`](manifest.vec) | 269 | 263 offers of a manifest to a device (the valid one, one or more cases for every reason of manifest.md section 3 in the order of the checks, cases with two faults, a changed bit in every byte of the body and of the signature), 3 readings of a body by its fields, 3 Ed25519 verifications of RFC 8032 |
-| [`rollout.vec`](rollout.vec) | 146 | 52 buckets (SHA-256) and 94 decisions of the policy function: every rule of rollout.md section 4, the percentage edges, the groups, pause and stop |
+| [`rollout.vec`](rollout.vec) | 194 | 52 buckets (SHA-256) and 142 decisions of the policy function: every rule of rollout.md section 4, the limits of every input of section 2, the percentage edges, the groups, pause and stop |
 | [`journal.vec`](journal.vec) | 222 | 8 CRC-32 values (the check value first), 207 readings of a 96-byte record (every valid state, every byte changed, every cut length, cells with no record), 7 comparisons of seq |
 
 The files are written by the generator in [`tools/`](tools) and checked by `tools/check_updates_vectors.sh` of this repository. Do not edit them by hand.
@@ -86,7 +86,7 @@ is always the one of the unchanged body.
 the five worked values of rollout.md section 5; the others have other salts and ids, one of 64 bytes, one of a salt of 32 bytes, and a device_id with a non-ASCII letter (UTF-8).
 
 `base KEY=VALUE ...`: the inputs of the decision cases (rollout.md section 2), and `decide NAME KEY=VALUE ... -> offer=B reason=NAME bucket=N [next=N] [stop=B]`: one call of the function with the
-base changed by the keys of the case. Here names are text of letters, digits, dot, underscore and hyphen, and `-` is none or the empty text.
+base changed by the keys of the case. Here names are text of letters, digits, dot, underscore and hyphen, and `-` is none or the empty text (so a device_id or a release_id of one hyphen cannot be written; a list is split at every comma, so an empty name is a comma with nothing beside it).
 
 | Key | Meaning |
 | --- | --- |
@@ -98,14 +98,14 @@ base changed by the keys of the case. Here names are text of letters, digits, do
 | `rel_hw_mask`, `rel_product`, `rel_audience`, `rel_withdrawn` | hw_mask (a number), product_id, audience, withdrawn (0 or 1) |
 | `pol_salt` | the bucket salt; `-` is empty, which means the release_id (rollout.md section 2) |
 | `pol_test_groups`, `pol_only_groups`, `pol_deny_groups` | lists of group names |
-| `pol_stages` | stages as `open_at_s:percent_bp` joined by commas, in the order given |
+| `pol_stages` | stages as `open_at_s:percent_bp` joined by commas, in the order given; `-` is no stage |
 | `pol_paused`, `pol_max_attempts`, `pol_retry_backoff_s` | paused (0 or 1), max_attempts, retry_backoff_s |
 | `pol_pause_rule`, `pol_stop_rule` | `min_sample:max_failure_bp` |
 | `fleet_ended`, `fleet_failed`, `now_s` | ended and failed attempts of this release, and the time (UTC seconds) |
 
 The result: `offer` 1 or 0; `reason` one of the names of rollout.md section 4 (the rule that decided); `bucket`, always computed with the effective salt;
-`next` (next_eval_s) only for the rows that give it, 9 (the end of the wait), 14 (the first stage) and 16 (the next stage, or 0); `stop` (suggest_stop) 1 for the stop rule's own answer, 0
-when the numbers do not meet the stop rule, and absent when they do and an earlier rule decided. A key that is absent from the result is not checked.
+`next` (next_eval_s): 9 (the end of the wait), 14 (the first stage, or 0 with no stage) and 16 (the next stage, or 0) give a time, every other row 0; `stop` (suggest_stop): 1 when the
+stop rule is met by fleet_ended and fleet_failed whichever row decided, 0 when it is not met and when row 1 decided. Every decision has all four keys.
 A stage is open when now_s is at least its open_at_s.
 
 ## journal.vec
@@ -158,13 +158,10 @@ No case depends on any of these sentences. Each is a place where the design shou
 - manifest.md section 1: the 8-byte version is read as four fields in the order of the table (see `fields`), not as one u64; the text says "the layout of MCUboot's image version" and "little endian" and the vectors follow the fields.
 - manifest.md section 3 and tests.md section 5 (changed bits): tests.md says each changed bit gives "BAD_SIGNATURE or BAD_MANIFEST (172 cases)"; this is not so, because the steps before the signature give their own reasons
   (the table above). The vectors follow manifest.md section 3.
-- rollout.md section 4, row 9: "now is before last_failure_s plus retry_backoff_s" is true with no failure when last_failure_s is 0 and now is small. The text does not say that last_failure_s is ignored while failures is 0. The base has
-  retry_backoff_s 0, and the cases with a wait give failures of 1 or more.
-- rollout.md section 3, next_eval_s and suggest_stop: next_eval_s is given for rows 9, 14 and 16 only, and suggest_stop only says "true when the stop rule is met", not whether it is set when an earlier row decided.
-  Results have `next` for those rows only and `stop` as described above.
-- rollout.md section 4, row 1: whether the limits of the device's own inputs (more than 8 groups of the device, the length of device_id, hw_rev above 31, the ranges of min_sample and max_failure_bp) are a HOLD_INVALID_POLICY, and whether a policy with
-  no stage is valid and what it answers. No case has them.
 - rollout.md, group names: whether a name is compared by bytes or without case is not said; no case has two names that differ only in case.
 - journal.md section 2: seq is compared "modulo 2^32 with half the range as the window", which does not say what two equal numbers or a difference of exactly 2^31 are. No `newer` case has them.
 - journal.md section 2, evolution: a cell with the right magic and CRC and a layout other than 1, or a state number the reader does not know, is "read as an end state with reason STORE_ERROR" or "by the fields above"; whether the cell reading calls it valid
   is not said. No case has one.
+
+- rollout.md section 2, now_s, last_failure_s: both are u64, and the sum of last_failure_s and retry_backoff_s can wrap in a language that has no checked arithmetic (Kotlin has no unsigned 64-bit Long). The text does not give a limit. No case has a value above 2^62.
+- rollout.md section 2, lengths in bytes: the sentence says bytes, but the vector files are ASCII, so no decision case has a device_id or a group name of multi-byte letters (the bucket cases have one).
