@@ -1,0 +1,16 @@
+{
+ "format": "tpp-link-known-issues/1",
+ "issues": [
+  {
+   "id": "mqtt-stall-c-cpp-device",
+   "status": "open",
+   "transport": "mqtt",
+   "device_runtimes": [
+    "c",
+    "cpp"
+   ],
+   "issue": "link#22",
+   "text": "about 1 % of the calls over MQTT took 200 to 400 ms with a C or C++ device; the fix is in progress, so the numbers of these cells show the stall: they are not filtered, averaged away or run again until they look better."
+  }
+ ]
+}

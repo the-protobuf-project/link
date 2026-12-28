@@ -27,12 +27,14 @@ BENCHDIR/broker -addr 127.0.0.1:1883            # prints LISTENING 127.0.0.1:188
 | Switch | Meaning |
 | --- | --- |
 | `--role host\|device\|both` | `both` only with `--transport memory` |
-| `--transport` | `memory`, `udp`, `serial` (a pty or a tty), `mqtt`, `can` (UDP frames), `bluetooth_fake`; the JSON names it as in the format (`serial_pty` for a pty) |
+| `--transport` | `memory`, `udp`, `serial` (a pty or a tty), `mqtt`, `can` (UDP frames), `bluetooth_fake`, `loopback_h2` (the baselines only); the JSON names it as in the format (`serial_pty` for a pty) |
 | `--bind ADDR`, `--addr ADDR` | UDP and CAN-over-UDP: the local and the remote `HOST:PORT` (CAN: the two ports as `LOCAL,PEER`); serial: the device path, or none for the device of a pty; MQTT: not used |
 | `--broker URL`, `--device ID`, `--prefix P` | MQTT: `tcp://127.0.0.1:1883`, the device id (1 to 64 bytes of `A-Z a-z 0-9 . _ -`), the topic prefix (default `tpp/link`) |
 | `--baud N` | serial on a real line; ignored on a pty |
 | `--unit N` | the unit size; default per transport (benchmarks-transports.md, section 1); `memory` takes 20, 244, 1400 |
-| `--case NAME\|all`, `--layer gen\|raw\|codec\|size` | repeatable; `all` is every required cell of benchmarks-transports.md section 6 that the program can run |
+| `--case NAME\|all`, `--layer gen\|raw\|codec\|size\|mqtt_plain\|grpc\|connect` | repeatable; `all` is every required cell of benchmarks-transports.md section 6 that the program can run; the last three layers are the baselines of benchmarks-transports.md section 7 |
+| `--sizes LIST` | the data lengths N of `echo.N`, `feed.N` and `sink.N`, comma separated, each 0 to 1024; default `8,12,128,200,1024`; recorded in `notes` when it is not the default |
+| `--delivered-by LABEL` | board runs only: the label of the board's owner, written to `run.delivered_by` |
 | `--in-flight N` | 1 or 8 |
 | `--calls N\|auto`, `--runs N\|auto`, `--warmup N\|auto` | `auto` applies the rules of benchmarks-transports.md section 5 and benchmarks-method.md section 2 and is the default; a number overrides them and is recorded |
 | `--reading-period-ms N` | 0 (default) or 250 (case R) |
@@ -53,12 +55,27 @@ bazelisk run -c opt //link/benches/linkbench:bench_cpp -- --role device --transp
     --bind 127.0.0.1:47000 --addr 127.0.0.1:47001 --pair-id p-0001 --label mac-1 --out $RESULTS/p-0001-device.json
 # terminal 2: the Go host, one case, the generated layer
 (cd link/examples && go run ./bench/cmd/linkbench --role host --transport udp \
-    --bind 127.0.0.1:47001 --addr 127.0.0.1:47000 --case echo.m --layer gen --pair-id p-0001 --label mac-1 \
+    --bind 127.0.0.1:47001 --addr 127.0.0.1:47000 --case echo.200 --layer gen --pair-id p-0001 --label mac-1 \
     --out $RESULTS/p-0001-host.json)
 ```
 
-The device program serves until the host closes the link, and then writes its file. A script that runs every cell of every pair is written later (`tools/bench_matrix.sh` in this repository, one line per cell, stopping at the first non-zero exit); until it exists a person or a session runs the commands above cell by cell. The tables are made by `tools/bench_tables.py` (benchmarks-format.md, section 5).
+The device program serves until the host closes the link, and then writes its file. A script that runs every cell of every pair is written later (`tools/bench_matrix.sh` in this repository, one line per cell, stopping at the first non-zero exit); until it exists a person or a session runs the commands above cell by cell. The tables are made by `tools/bench_tables` (benchmarks-format.md, section 5).
 
 ## 4. Checks before a cell counts
 
 The program, not the operator, checks: the build is release (benchmarks-method.md, section 1); the machine facts of section 5 of that file can be read (else the entry says which are missing); the reply of every call equals what the layer requires (`EchoData` returns the bytes, `FeedItems` the sequence 0 to count - 1, `SinkItems` the count and the byte total); no session was lost; the counters are as the clean transport needs. Any failure makes the entry `valid: false` with the reason, and exit code 1.
+
+## 5. The Benchmarks section of each README
+
+Six READMEs carry a section `## Benchmarks`: the one of this repository, the one of runtime-cpp, of runtime-kotlin and of runtime-swift, and the one in the `link` folder of runtime-go and of runtime-rs. Each section has a hand-written part (a sentence of what it shows, the one line that runs the program, a link to benchmarks.md of this repository) and the generated block between the two marker lines of benchmarks-format.md, section 5. The tables come from the result files of `bench/results/` here, filtered to the runtime, and show typical (p50), p99 and max per transport, throughput, the generated code against the hand-written baseline, the code size, and the machine or board, the date and the commit. Nothing in the block is typed.
+
+| README | `--runtime` | The one line of the hand-written part |
+| --- | --- | --- |
+| `README.md` of link (this repository) | none: every runtime and transport | `python3 -I -B tools/bench_tables README.md bench/results/*.json` |
+| `README.md` of runtime-cpp | `c,cpp` | the C and C++ commands of section 1 |
+| `README.md` of runtime-kotlin | `kotlin` | the Kotlin command of section 1 |
+| `README.md` of runtime-swift | `swift` | the Swift command of section 1 |
+| `link/README.md` of runtime-go | `go` | the Go command of section 1 |
+| `link/README.md` of runtime-rs | `rust` | the Rust command of section 1 |
+
+From the other repository: `python3 -I -B PATH/TO/link/tools/bench_tables --runtime go link/README.md PATH/TO/link/bench/results/*.json`, and the same with `--check` in its CI. Each of those READMEs is in another repository, so it is written by the owner of that repository; this repository gives the rule and the script, and writes only its own. A chart is an SVG from the brand kit that another agent draws from the JSON; the script writes none.

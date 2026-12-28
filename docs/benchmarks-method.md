@@ -46,6 +46,7 @@ Link itself is given milliseconds (spec section 1: the core never reads a clock)
 All of this goes into the JSON (`machine`, `software`). A result without it is not a result.
 
 - Machine: model identifier, chip name, performance and efficiency core counts, memory, macOS version and build, the kernel, power source (must be AC), Low Power Mode (must be off), thermal state before and after a cell (`pmset -g therm`; a run does not start under a thermal warning), the 1-minute load average at the start of a cell, and the clock's resolution and cost. No host name, user name or address is recorded: the operator gives a `host_label` such as `mac-1`.
+- Baselines (benchmarks-transports.md, section 7): the library, its version and the generator in `software.baseline`, from the lock file or the module cache, never from memory.
 - Software: the commit of `link` (this repository) and of each runtime repository used, with a `dirty` flag (a dirty tree is allowed only with `variant` naming it); the hash of `bench.binpb` and of `link.lock`; the compiler or VM and its version (Apple clang, Go, rustc and cargo, swiftc, java and Bazel); the flags actually passed; the payload library and its version (nanopb 0.4.9.3, protobuf-java, prost, google.golang.org/protobuf).
 - Config: `unit_bytes`, `max_message`, `channels`, `max_calls`, `tx_slots`, `rx_slots`, `frag_window`, `stream_window`, `ack_timeout_ms`, `retries` and the transport facts, for both ends.
 
@@ -55,7 +56,7 @@ The operator runs the benchmark under `caffeinate -dimsu`, with no build, backup
 
 - No printing, logging or tracing in a handler or in a callback, and no output of any kind between the line `START` and the line `END` that the program writes around the measured phase; the JSON is written after `END`. A handler does what `EchoData` says: it returns what it got (`FeedItems` and `SinkItems` the same, with a sequence check that only compares integers).
 - The periodic published reading (`PublishReading` on a period) is off in every case except R. R sets it to 250 ms, an acknowledged publish of 9 bytes from the device while the host makes the calls of E1; `reading_period_ms` is 0 in every other entry. R was added because a stall was seen with it (benchmarks.md, section 3); it is also the only case that counts calls over 100 ms.
-- No other Link traffic in the measured phase: no PING, no second service, no subscribe. The `variant` is `plain`: tracing off, security off, counters on.
+- No other Link traffic in the measured phase: no PING, no second service, no subscribe. The `variant` is `plain`: tracing off, security off, counters on. The only other variants are `trace_off`, `trace_empty` and `trace_ring` of tracing-tests.md (T13), which set the tracing hook as their names say (compiled out, an empty hook, the ring of tracing-hooks.md) and change nothing else; they are run on `echo.12` and `echo.1024` on `memory` and on `thermo.publish`, and a row prints its variant.
 - A cell runs alone: one pair, one transport, one case at a time.
 
 ## 7. Code size

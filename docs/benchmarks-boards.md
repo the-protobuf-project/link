@@ -2,6 +2,8 @@
 
 Part of the benchmark definition (benchmarks.md). The programs here run on an ESP32-S3 and are run by someone else: nothing is built or flashed by the author of this file, and nothing here has been run. The test hardware of the project is an ESP32-S3 board and a phone (Pixel 9 Pro, Android 17); the person who runs a case writes down what they really used (section 5).
 
+Board numbers come only from a run of this program that the board's owner delivers (benchmarks.md, section 6): the file has `transport_label` `board` and `run.delivered_by`, a short label of the owner (never a name or an address) that the owner or the host program's `--delivered-by` writes. Nobody else, and no session without the board, writes such a file or fills such a cell.
+
 The board is always the **device** (it serves `EchoData`, and `PublishReading` in case R); the **host** is a program on the Mac or the phone. Both write the JSON of benchmarks-format.md: the host file has the round trips (`role: host`), the board's file has the device's own counts (`role: device`), same `pair_id`.
 
 ## 1. The board program
@@ -48,24 +50,24 @@ idf.py -p /dev/cu.usbserial-PORT flash monitor          # the console shows BENC
 
 # UDP: the board is in the menuconfig as "HOST_IP:47001"; the board listens on 47000
 linkbench --role host --transport udp --bind HOST_IP:47001 --addr BOARD_IP:47000 \
-          --case echo.s --layer gen --pair-id b-001 --out bench/results/LABEL-esp32s3-udp.json
+          --case echo.12 --layer gen --pair-id b-001 --out bench/results/LABEL-esp32s3-udp.json
 
 # MQTT: the broker listens on the Mac's address on the isolated network (never 0.0.0.0, never a shared network)
 broker -addr HOST_IP:1883
 linkbench --role host --transport mqtt --broker tcp://HOST_IP:1883 --device bench-001 \
-          --case echo.m --layer gen --pair-id b-002 --out bench/results/LABEL-esp32s3-mqtt.json
+          --case echo.200 --layer gen --pair-id b-002 --out bench/results/LABEL-esp32s3-mqtt.json
 
 # USB serial
 linkbench --role host --transport serial --addr /dev/cu.usbmodemPORT --baud 921600 \
-          --case echo.l --layer gen --pair-id b-003 --out bench/results/LABEL-esp32s3-serial.json
+          --case echo.1024 --layer gen --pair-id b-003 --out bench/results/LABEL-esp32s3-serial.json
 
 # Bluetooth from the phone (the person types these; the app writes its JSON in its own files folder)
-adb shell am start -n dev.tpp.link.bench/.BenchActivity --es transport ble --es case echo.s \
+adb shell am start -n dev.tpp.link.bench/.BenchActivity --es transport ble --es case echo.12 \
           --es layer gen --ei in_flight 1 --es pair_id b-004 --es out files/bench-b004.json
 adb pull /sdcard/Android/data/dev.tpp.link.bench/files/bench-b004.json bench/results/LABEL-esp32s3-ble.json
 ```
 
-The package and activity names of the Android app are proposed here; the author of the app may change them and then changes this file. Each case is run for `echo.s`, `echo.m` and `echo.l`, at in flight 1, and `echo.s` at in flight 8 where the transport has the room; case R (`--reading-period-ms 250`) is run on every transport that the board has.
+The package and activity names of the Android app are proposed here; the author of the app may change them and then changes this file. Each case is run for every N of `--sizes` (default `echo.8`, `echo.12`, `echo.128`, `echo.200`, `echo.1024`), at in flight 1, and `echo.12` at in flight 8 where the transport has the room; case R (`--reading-period-ms 250`) is run on every transport that the board has.
 
 ## 4. What the board numbers mean, and what they do not
 

@@ -48,7 +48,7 @@ Read from spec.md sections 7.4, 8.1 and 8.2; nothing is added to the wire.
 | C, option on, stack | at most 96 bytes on the deepest path (one event on the stack); the 576-byte budget of the core is for a build without tracing |
 | C, per event | at most 120 cycles outside the hook's own body (fill about 16 words, one indirect call); on the Mac at most 30 ns |
 | Go, Rust, Swift, Kotlin, per event | at most 100, 100, 150 and 200 ns outside the hook's own body; no allocation in the core's path (Kotlin reuses one event object) |
-| A whole call, `echo.s` on `memory` (benchmarks.md), hook on | an empty hook: at most 3 % over p50 of the build with the hook off; the adapter with its ring: at most 10 % |
+| A whole call, `echo.12` on `memory` (benchmarks.md), hook on | an empty hook: at most 3 % over p50 of the build with the hook off; the adapter with its ring: at most 10 % |
 | Events per unary call | 5 at the caller, 6 at the callee; with packet events about 4 more at each end |
 
 The benchmark carries the check: the cases of benchmarks.md run with `variant` `trace_off`, `trace_empty` and `trace_ring` (benchmarks-format.md reserves the field). A budget that is missed is reported, and the user decides.
