@@ -2100,14 +2100,25 @@ TPP_LINK_MEMORY_OPTIONS_SIZE_1_2, the sizes before wake_signal, from which a str
 tpp_uart_set_wake and tpp_uart_wake in every stack port; a board with a UART port of its own must add them. os.h: tpp_os_signal_wake is any task or interrupt handler. The state of
 UDP grew from 28 to 40 bytes, memory to 24, both inside the 64-byte slot. TPP_LINK_BLUETOOTH_STATE_BYTES stays. Not tested by any of the above: the lwIP and ESP-IDF rows, the
 UART ports of the Pico, Zephyr and ESP-IDF, a Bluetooth stack that is not the fake, the QEMU runs, and any board.
-### 7.3 An MQTT transport (designed 2026-12-27, not built)
-spec.md section 4.7 is the contract: topics `<prefix>/<device_id>/from-device` and `.../to-device`, one unit per PUBLISH, QoS 1, a clean session, the facts boundaries, integrity and ordered (not reliable), the peer known by HELLO alone, one host for each device. This section says what a program would give and what each runtime would sit on. Nothing of it is written: there is no code, no build and no test, and no MQTT client or broker has been run for it. Names are provisional (section 11).
+### 7.3 An MQTT transport (designed 2026-12-27; built in Go 2026-12-28, tests ran against a broker process; C and Kotlin not built)
+spec.md section 4.7 is the contract: topics `<prefix>/<device_id>/from-device` and `.../to-device`, one unit per PUBLISH, QoS 1, a clean session, the facts boundaries, integrity and ordered (not reliable), the peer known by HELLO alone, one host for each device. This section says what a program gives and what each runtime sits on. Status on 2026-12-28, in the four words of the legend of section 7.1:
 
-What the driver states (section 1.4): BOUNDARIES, INTEGRITY and ORDERED; RELIABLE is not set, so a caller that requires RELIABLE gets UNSUPPORTED. It adds no CRC trailer and no frame, and Link uses progress ACKs (spec.md section 4.2). It is a driver like UDP: a Connect that dials and owns the MQTT connection, and a Use that borrows a client the caller has already connected, which it never closes. A device makes one link on one connection. A host makes one connection and one subscription and many links (one for each device it hears or is told of), so its factory is a listener that gives out links; a link of a host that is closed ends that link and not the connection.
+| Part | State |
+|---|---|
+| Go (runtime-go, package link/mqtt over paho.golang): the device end, the host end, the rules of spec.md 4.7 (topic names, unit size, in-flight limit) | tests ran: against a broker process on 127.0.0.1 (mochi-mqtt) with a relay between them; the 117 function cases of vectors/pending/mqtt.linkvec; a run of 10,000 messages (calls and acknowledged publishes, both ways) through the broker with three cut legs and one restarted broker, in which every message that completed OK arrived once and none twice |
+| Go: TLS (the tls scheme, WithTLS) | compiles only: no test has run TLS |
+| Go: Use, a caller's client | not built |
+| Go: the schemes ws and wss | not supported (Connect answers UNSUPPORTED) |
+| C (runtime-cpp, link/drivers/mqtt) and Kotlin (runtime-kotlin) | not built |
+| A board against a broker | not built |
+
+The Go driver departs from the plan in the table of clients below: it runs paho without autopaho, one client for each connection with a session of its own that dies with it, so no PUBLISH can wait in an outbox or an offline queue. Names are provisional (section 11).
+
+What the driver states (section 1.4): BOUNDARIES, INTEGRITY and ORDERED; RELIABLE is not set, so a caller that requires RELIABLE gets UNSUPPORTED. It adds no CRC trailer and no frame, and Link uses progress ACKs (spec.md section 4.2). It is a driver like UDP: a Connect that dials and owns the MQTT connection, and a Use that borrows a client the caller has already connected, which it never closes (Use is not built in Go). A device makes one link on one connection. A host makes one connection and one subscription and many links (one for each device it hears or is told of), so its factory is a listener that gives out links; a link of a host that is closed ends that link and not the connection.
 
 | Option | Meaning | Default |
 |---|---|---|
-| broker address | the URL of the broker, with its scheme (tcp, tls, ws, wss); several may be given to try in turn | none (required) |
+| broker address | the URL of the broker, with its scheme (tcp, tls, ws, wss; the Go driver does not build ws and wss); several may be given to try in turn | none (required) |
 | client id | the MQTT client identifier | the device id for a device; none for a host (it gives one of its own, unique among its connections) |
 | device id | spec.md 4.7: the name of the device; a device gives its own; a host gives a list of devices it serves, or lets the hub start a link for a device it hears (bounded, 4.7) | none for a device (required) |
 | prefix | the first levels of the topics | `tpp/link` |
@@ -2148,24 +2159,37 @@ Test plan. Every test runs against a real broker process on 127.0.0.1 (a port th
 
 The C and Kotlin runs are not planned before the Go driver passes; nothing here needs a board. A board test (the ESP32-S3 against a broker on a computer) needs a broker address that is not 127.0.0.1, so it is not part of this plan; whether and where to run one (a private network of the owner's, never the internet) is for the owner.
 
-### 7.4 A CAN transport (designed 2026-12-27, not built)
-spec.md section 4.8 is the contract: one link between two nodes of one CAN bus, one unit for each ISO-TP message, classic or FD frames, the facts boundaries and ordered (integrity false, so the CRC trailer is always on; reliable false), Link's own ISO-TP engine, two identifiers for each link. This section says what the port under it would be, what each runtime would sit on, how it would be tested, and what a Mac can and cannot do. Nothing of it is written: there is no code, no build and no test, and no CAN controller, no SocketCAN interface and no bus was used for it. Every port below is "not run" until it has run on the thing it names, and this section says so again where a claim depends on it. Names are provisional (section 11).
+### 7.4 A CAN transport (designed 2026-12-27; built in C 2026-12-28 and tested on a simulated bus; the three controller ports never ran)
+spec.md section 4.8 is the contract: one link between two nodes of one CAN bus, one unit for each ISO-TP message, classic or FD frames, the facts boundaries and ordered (integrity false, so the CRC trailer is always on; reliable false), Link's own ISO-TP engine, two identifiers for each link. This section says what the port under it is, what each runtime would sit on, how it is tested, and what a Mac can and cannot do. Status on 2026-12-28, in the four words of the legend of section 7.1:
+
+| Part | State |
+|---|---|
+| C (runtime-cpp): the ISO-TP engine, the driver (Connect and Use, link/drivers/can) and the simulated bus (link/platforms/stacks/can/sim) | tests ran: the 385 function cases of vectors/pending/can.linkvec, a session test (including the fixed 29-bit form and seven refused settings) and a fault test (lost frames, a dropped FC, a receive queue that overruns), all on the simulated bus |
+| TWAI port of the ESP32-S3 (stacks/can/esp-idf) | not built: source only; its syntax was checked with xtensa-esp32s3-elf-gcc against the ESP-IDF headers, with no warning; never linked, never run |
+| Zephyr CAN port (stacks/can/zephyr) | not built: source only, never compiled (no generated Zephyr configuration is on the machine), never run |
+| SocketCAN port (stacks/can/socketcan) | not built: source only, never compiled (the machine has no linux/can.h), never run |
+| Go, Kotlin | not built (Kotlin has none planned) |
+| A real bus, a controller, a board | not built: nothing has run on any |
+
+The C driver is therefore known to follow spec.md 4.8 on a model of the bus that the same authors wrote, and nothing is known of a controller. Every port below is "not run" until it has run on the thing it names, and this section says so again where a claim depends on it. Names are provisional (section 11).
 
 What the driver states (section 1.4): BOUNDARIES and ORDERED. INTEGRITY and RELIABLE are not set, so a caller that requires either gets UNSUPPORTED; the CRC trailer and progress ACKs come from Link (spec.md section 4.2). It is a driver like UDP and serial: a Connect that opens the port (a name: a SocketCAN interface, a Zephyr CAN device, the TWAI controller of a board) and owns it, and a Use that borrows a port the caller has opened, which it never closes. Several links share one port: the binding keeps a router between the port and its links that gives each link the frames of its rx_id (spec.md section 4.8, "Several nodes on one bus"), so Connect makes the port and one link and a second link on the same port is made with Use on the port of the first. The engine of each link runs inside the conn step (section 7.1, the conn hooks): the port's callbacks never call Link; they put events into a ring and wake the loop (the signal of section 7.2), and a frame that needs an answer, the FC, is answered in the pass of the loop that the wake starts. A loop whose pass takes more than a few milliseconds (a long callback of the application) delays every FC and every STmin of its links; the four timeouts of spec.md 4.8 are 1000 ms, and a pass above 250 ms breaks them.
 
-| Option | Meaning | Default |
-|---|---|---|
-| interface | the port: "can0" of SocketCAN, the node of Zephyr's zephyr,canbus, controller 0 of the ESP32-S3 | none (required) |
-| format | classic, or FD with BRS and TX_DL (the ESP32-S3 has no FD: UNSUPPORTED) | classic |
-| bit rates | nominal and data bit rate. On the boards the port sets them; on Linux the interface has them (ip link, with privileges, outside Link) | none on a board; the interface's on Linux |
-| identifiers | tx_id, rx_id and 11 or 29 bits; or own address, peer address and P (spec.md 4.8) | none (required) |
-| unit size | U of spec.md 4.8, with the trailer | 244 |
-| BS, STmin | what this node announces as a receiver | 0, 0 |
-| recovery wait | the shortest and the longest wait before asking the port to leave bus-off | 1 s and 60 s |
+| Option | Meaning | Range (spec.md 4.8) | Default |
+|---|---|---|---|
+| interface | the port: "can0" of SocketCAN, the node of Zephyr's zephyr,canbus, controller 0 of the ESP32-S3 | a name the port opens | none (required) |
+| format | classic, or FD with BRS and TX_DL (the ESP32-S3 has no FD: UNSUPPORTED) | TX_DL 8 for classic; for FD 8, 12, 16, 20, 24, 32, 48 or 64 | classic; FD: BRS on, TX_DL 64 |
+| bit rates | nominal and data bit rate. On the boards the port sets them; on Linux the interface has them (ip link, with privileges, outside Link) | the port's and the transceiver's; Link does not read them | none on a board; the interface's on Linux |
+| identifiers | tx_id, rx_id and 11 or 29 bits; or own address, peer address and P (spec.md 4.8) | an identifier up to 0x7FF (11 bits) or 0x1FFFFFFF (29 bits); an address 0 to 255; P 0 to 7. tx_id and rx_id differ, and so do the two addresses | none (required); P 6 |
+| unit size | U of spec.md 4.8, with the trailer | 24 to 65535 | 244 |
+| BS, STmin | what this node announces as a receiver | BS 0 to 255; STmin 0 to 127, in whole milliseconds (128 and above, and the microsecond codes 241 to 249, are refused) | 0, 0 |
+| recovery wait | the shortest and the longest wait before asking the port to leave bus-off | at least 1 s before the first request, doubled at each bus-off that follows with no frame of the peer in between, up to 60 s | 1 s and 60 s |
+
+A setting out of its range is refused at the start with INVALID_ARGUMENT: no transport comes up and "not up" is not reported (spec.md 4.8, "A setting out of its range is refused"). The C driver does this from one set of checks.
 
 Not options: the four ISO-TP timeouts (1000 ms, fixed in spec.md 4.8), the trailer, the WAIT rule, the padding. The ack_timeout of the link is a setting of the link (spec.md 4.8 says how to size it).
 
-The CAN port (link/platforms/stacks/can/can.h), in the manner of the UART port. It never blocks, and it never calls into Link:
+The CAN port (link/platforms/stacks/can/can.h as built, in the manner of the UART port). It never blocks (`tpp_can_wait` aside), and it never calls into Link. The header has eleven functions: open, adopt, filters, write, next, abort, recover, wait, caps, close, and `tpp_can_now_ms`, the clock of the port, which the first design of this section lacked and a simulated bus needs for virtual time; every other function of the first design is in the header, and the header has none that this section lacks:
 ~~~c
 #define TPP_CAN_BYTES 64u
 typedef union tpp_can { uint64_t align_; void *align_ptr_; uint8_t bytes[TPP_CAN_BYTES]; } tpp_can;   /* zeroed: closed */
@@ -2174,10 +2198,10 @@ typedef union tpp_can { uint64_t align_; void *align_ptr_; uint8_t bytes[TPP_CAN
 #define TPP_CAN_F_BRS 4u        /* bit rate switch; only with FD */
 typedef struct tpp_can_frame { uint32_t id; uint8_t flags, len, data[64]; } tpp_can_frame;   /* len: 0..8, with FD also 12 16 20 24 32 48 64 */
 typedef struct tpp_can_filter { uint32_t id, mask; uint8_t flags; } tpp_can_filter;        /* passes a frame when (frame.id & mask) == (id & mask) and EXT is equal */
-#define TPP_CAN_STOPPED 0       /* states, as spec.md 4.8: the controller takes no part */
+#define TPP_CAN_STOPPED 0       /* states, as spec.md 4.8: the controller takes no part in the bus */
 #define TPP_CAN_ERROR_ACTIVE 1  /* below 128 error counts, the warning level included */
-#define TPP_CAN_ERROR_PASSIVE 2
-#define TPP_CAN_BUS_OFF 3
+#define TPP_CAN_ERROR_PASSIVE 2 /* 128 error counts and above */
+#define TPP_CAN_BUS_OFF 3       /* 256 error counts and above; the controller takes no part in the bus */
 #define TPP_CAN_EV_FRAME 1      /* a frame was received: frame */
 #define TPP_CAN_EV_SENT 2       /* the frame written with this tag is on the bus (ok 1), or was dropped by abort (ok 0) */
 #define TPP_CAN_EV_STATE 3      /* the state changed: state is the new one */
@@ -2187,19 +2211,20 @@ typedef struct tpp_can_event { uint32_t kind, tag, count; uint8_t state, ok; tpp
 #define TPP_CAN_CAP_FIFO 2u     /* frames of one identifier leave in the order written: the engine may write more than one */
 #define TPP_CAN_CAP_AUTO_RECOVER 4u   /* the controller leaves bus-off by itself; recover is not needed */
 int32_t tpp_can_open(tpp_can *c, const char *name);       /* a name; OK, INVALID_ARGUMENT, or IO (nothing stays open) */
-int32_t tpp_can_adopt(tpp_can *c, int handle);            /* use: a descriptor, a device, a node already set up by the application */
-int32_t tpp_can_filters(tpp_can *c, const tpp_can_filter *f, uint32_t n);   /* the port may pass more than asked, never less; BUFFER_TOO_SMALL: more than the hardware has (a mask that covers all is then the port's choice) */
+int32_t tpp_can_adopt(tpp_can *c, int handle);            /* use: a descriptor, a device, a node already set up by the application; close leaves it; OK or INVALID_ARGUMENT */
+int32_t tpp_can_filters(tpp_can *c, const tpp_can_filter *f, uint32_t n);   /* the port may pass more than asked, never less; BUFFER_TOO_SMALL: more than the hardware has (the port then passes what it can) */
 int32_t tpp_can_write(tpp_can *c, const tpp_can_frame *f, uint32_t tag);    /* OK queued; WOULD_BLOCK queue full; UNSUPPORTED a format it lacks; IO in bus-off or stopped */
 int32_t tpp_can_next(tpp_can *c, tpp_can_event *ev);      /* 1: filled; 0: none now; events in the order they happened */
 int32_t tpp_can_abort(tpp_can *c);                        /* drops the frames not yet on the bus; returns how many (the best the port can do: below) */
 int32_t tpp_can_recover(tpp_can *c);                      /* leave bus-off now; BAD_STATE when not in bus-off; OK when the port does it itself */
-int32_t tpp_can_wait(tpp_can *c, uint64_t until_ms);      /* until an event may be there, or the time; OK, also when early */
+int32_t tpp_can_wait(tpp_can *c, uint64_t until_ms);      /* until an event may be there or until_ms of tpp_can_now_ms (UINT64_MAX: for ever); OK, also when it returns early */
 uint32_t tpp_can_caps(const tpp_can *c);                  /* TPP_CAN_CAP_* */
+uint64_t tpp_can_now_ms(const tpp_can *c);                 /* the clock of the port in milliseconds: the system's, or the virtual time of a simulated bus */
 void    tpp_can_close(tpp_can *c);                        /* only what open opened */
 ~~~
 Rules of the port. Events come in the order they happened, so a frame is never seen before a state change that came earlier; a port whose callbacks run in an interrupt or another task keeps a ring and, when the ring is full, drops the new frame and later reports one OVERRUN with the count: nothing is lost without a word. A port that cannot say when a frame is on the bus (no SENT) is refused: N_As needs it. abort is best effort where the stack has no call for it: the engine keeps one frame of an identifier in the port (spec.md 4.8, "Sender"), so an abort leaves at most one frame that may still go out, and the CRC trailer, whose nonces differ in the next session, makes that frame harmless. The port does not fix a bit rate by itself.
 
-The ports to write, in the order of work (all not run):
+The three ports for a controller, in the order of work (all source only and never run, see the status table above):
 
 | Port | What it sits on | What was looked at on this machine | What the rules of spec.md 4.8 need from it |
 |---|---|---|---|
