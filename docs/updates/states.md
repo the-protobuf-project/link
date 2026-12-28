@@ -84,7 +84,7 @@ In this table a record whose state is not 2 to 10 is FAILED (journal.md section 
 | 10 | DOWNLOADING | any | Stay, live offset = the durable offset. |
 | 11 | VERIFYING | any | Read the digest again. |
 | 12 | READY | any | Stay. The slot is checked again at apply, not here. |
-| 13 | ROLLED_BACK or FAILED | RUNNING_UNCONFIRMED, the running image is the attempt's | The end was written and the platform step was not done (a cut, or a restart without a reset): request rollback, restart; counted. |
+| 13 | ROLLED_BACK or FAILED | RUNNING_UNCONFIRMED, the running image is the attempt's | The end was written and the platform step was not done (a cut, or a restart without a reset). Bit 8 of flags clear: journal the same record again with bit 8 set (not appended to the history), request rollback, restart; counted. Bit 8 set (one restart did not take the image off its trial, as with a bootloader that never reverts one): no request and no restart; counted; the attempt stays ended, the platform's own rule reverts the image at the next reset, and the application decides, as in row 15. One restart, never a loop: with the first build, a bootloader that never reverts a trial made this row restart for ever (41 restarts in 40 rounds). |
 | 14 | none, CONFIRMED, ROLLED_BACK or FAILED | PENDING | The mark is still on and no record announces it: after an end state, a failed mark_trial or a cut before the rollback; after none or CONFIRMED, a lost SWITCHING record or a log that is damaged or locked (journal.md section 2, Evolution). Boot cancel trial; counted. |
 | 15 | none, CONFIRMED, or an end state | RUNNING_UNCONFIRMED, the running image is no attempt's | An unknown image: the core confirms nothing and the application decides; counted. |
 

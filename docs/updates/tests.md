@@ -26,7 +26,7 @@ The fake flash is strict, because the design's safety rests on it: an erase unit
 | I7 | The security floor never falls, also after the loss of the journal or of the history, and after a torn record. |
 | I8 | The device answers every call with a status of service.md section 3 and never with a crash, a hang, or a state that is not in section 1 of states.md. |
 | I9 | A repeat of any step (service.md section 5) leaves the state and the stored bytes as the first one did. |
-| I10 | No restart loops: after SWITCHING the device restarts at most once on its own before it ends the attempt (states.md section 4, row 2). Every run is bounded, by 20,000 steps of the host and by 8 restarts that the core asks for apart from the cuts; a run that reaches either bound is stuck and counts as an invariant failure, never as a wait, because a suite that can hang hides a device that restarts for ever. After 100 such failures the suite stops: a broken core fails every run. |
+| I10 | No restart loops: after SWITCHING the device restarts at most once on its own before it ends the attempt (states.md section 4, row 2), and for an ended attempt whose image still runs on trial it restarts at most once (row 13: bit 8 of flags, set before the restart; a bootloader that never reverts a trial gets that one restart and then the platform's own rule). Every run is bounded, by 20,000 steps of the host and by 8 restarts that the core asks for apart from the cuts; a run that reaches either bound is stuck and counts as an invariant failure, never as a wait, because a suite that can hang hides a device that restarts for ever. After 100 such failures the suite stops: a broken core fails every run. |
 
 ## 3. A power cut at every step, exhaustively
 
