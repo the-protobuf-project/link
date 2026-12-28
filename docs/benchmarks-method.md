@@ -53,8 +53,8 @@ The operator runs the benchmark under `caffeinate -dimsu`, with no build, backup
 
 ## 6. Silence, and what runs besides
 
-- No printing, logging or tracing in a handler or in a callback, and no output of any kind between the line `START` and the line `END` that the program writes around the measured phase; the JSON is written after `END`. A handler does what `Echo` says: it returns what it got (`Feed` and `Sink` the same, with a sequence check that only compares integers).
-- The periodic published reading (`Reading` on a period) is off in every case except R. R sets it to 250 ms, an acknowledged publish of 9 bytes from the device while the host makes the calls of E1; `reading_period_ms` is 0 in every other entry. R was added because a stall was seen with it (benchmarks.md, section 3); it is also the only case that counts calls over 100 ms.
+- No printing, logging or tracing in a handler or in a callback, and no output of any kind between the line `START` and the line `END` that the program writes around the measured phase; the JSON is written after `END`. A handler does what `EchoData` says: it returns what it got (`FeedItems` and `SinkItems` the same, with a sequence check that only compares integers).
+- The periodic published reading (`PublishReading` on a period) is off in every case except R. R sets it to 250 ms, an acknowledged publish of 9 bytes from the device while the host makes the calls of E1; `reading_period_ms` is 0 in every other entry. R was added because a stall was seen with it (benchmarks.md, section 3); it is also the only case that counts calls over 100 ms.
 - No other Link traffic in the measured phase: no PING, no second service, no subscribe. The `variant` is `plain`: tracing off, security off, counters on.
 - A cell runs alone: one pair, one transport, one case at a time.
 
@@ -66,8 +66,8 @@ Size is a delta, not an absolute: runtime and generated code are linked into dif
 | --- | --- |
 | P0 | startup, the transport driver and the platform (clock, sockets), no Link |
 | P1 | P0 plus Link and the `raw` echo: a raw `call` and a handler |
-| P2 | P1 plus the generated service of `bench.proto` and the codec library it uses, calling `Echo`, `Feed`, `Sink` and `Reading` through it |
-| P3 | P0 plus the plain protobuf library encoding and decoding `EchoRequest` and `EchoResponse` |
+| P2 | P1 plus the generated service of `bench.proto` and the codec library it uses, calling `EchoData`, `FeedItems`, `SinkItems` and `PublishReading` through it |
+| P3 | P0 plus the plain protobuf library encoding and decoding `EchoDataRequest` and `EchoDataResponse` |
 
 Then `runtime_text_bytes` = text(P1) - text(P0); `generated_text_bytes` = text(P2) - text(P1) (this includes what the generator pulls in, the codec adapter, so it is reported again as `codec_text_bytes` = text(P3) - text(P0); the part of the generated layer that is not the codec is the difference of the two). What "text" is, and the build:
 

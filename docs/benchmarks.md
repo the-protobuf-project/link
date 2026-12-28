@@ -1,6 +1,6 @@
 # Link benchmarks: what is measured
 
-Status: a definition, written before any benchmark program exists (2026-12-28). Nothing here has been run, no number below is a result, and the programs, the bench proto and the table script are written later by other sessions. A change to what is measured is a change to these files first.
+Status: a definition, written before any benchmark program exists (2026-12-28). Nothing here has been run, no number below is a result, and the programs and the table script are written later by other sessions (the bench proto is in `examples/bench`, written 2026-12-28). A change to what is measured is a change to these files first.
 
 The aim of the project owner is "an idea of how good the generated code is". The answer has to be a difference that a reader can see: the same call through the generated layer, through the raw link without it, and as plain protobuf alone, on the same transport, in the same units. Everything below serves that one comparison; it is not a ranking of languages.
 
@@ -28,26 +28,28 @@ Swift is therefore measured at the raw layer only (section 4); its generated col
 
 ## 2. The bench service
 
-Written later by another agent in `examples/bench/`, laid out like `examples/starter`: `proto/tpp/bench/v1/bench.proto`, `link.yaml`, the descriptor set `bench.binpb`, `BUILD.bazel`. The names and numbers below are the contract between that proto and every benchmark program. If `kiln -D warnings` forces another name, this file changes first, because the ids come from the names.
+The proto is in `examples/bench/`, laid out like `examples/starter`: `proto/tpp/bench/v1/bench.proto`, `link.yaml`, `link.lock`, the descriptor set `bench.binpb`, `BUILD.bazel`. The names and numbers below are the contract between that proto and every benchmark program, and they are the ones the proto has now: the first draft of this file named the methods `Echo`, `Feed`, `Sink` and `Reading` and the messages `EchoRequest`, `FeedItem`, `SinkItem` and so on, and `kiln -D warnings` refused those names (`core::0136::verb-noun`, `core::0136::request-message-name`, `core::0136::response-message-name`), so the proto and this file changed together. The ids did not change: the bytewise order of the new names is the order of the old ones.
 
 Package `tpp.bench.v1`, service `Bench`. The generator numbers new entries in the bytewise order of the full name (generator.md 4.2), so a first run gives:
 
 | Method | Full name | Kind | Channel | Id | Request | Reply |
 | --- | --- | --- | --- | --- | --- | --- |
-| Echo | `tpp.bench.v1.Bench.Echo` | call, host to device, deadline 8000 ms | 2 | 32 | `EchoRequest` | `EchoResponse` |
-| Feed | `tpp.bench.v1.Bench.Feed` | server stream, deadline 60000 ms | 3 | 33 | `FeedRequest` | stream of `FeedItem` |
-| Reading | `tpp.bench.v1.Bench.Reading` | topic, device to host, acknowledged | 1 | 34 | `ReadingRequest` | `ReadingResponse` (no fields, never sent) |
-| Sink | `tpp.bench.v1.Bench.Sink` | client stream, deadline 60000 ms | 4 | 35 | stream of `SinkItem` | `SinkResponse` |
+| EchoData | `tpp.bench.v1.Bench.EchoData` | call, host to device, deadline 8000 ms | 2 | 32 | `EchoDataRequest` | `EchoDataResponse` |
+| FeedItems | `tpp.bench.v1.Bench.FeedItems` | server stream, deadline 60000 ms | 3 | 33 | `FeedItemsRequest` | stream of `FeedItemsResponse` |
+| PublishReading | `tpp.bench.v1.Bench.PublishReading` | topic, device to host, acknowledged | 1 | 34 | `PublishReadingRequest` | `PublishReadingResponse` (no fields, never sent) |
+| SinkItems | `tpp.bench.v1.Bench.SinkItems` | client stream, deadline 60000 ms | 4 | 35 | stream of `SinkItemsRequest` | `SinkItemsResponse` |
 
-The owner asked for one unary Echo of bytes, one server stream and one client stream. `Reading` is added by this definition for the periodic reading of section 3 (case R); it is not part of the three.
+The owner asked for one unary echo of bytes, one server stream and one client stream. `PublishReading` is added by this definition for the periodic reading of section 3 (case R); it is not part of the three.
 
 | Message | Fields (number, type, bound) |
 | --- | --- |
-| `EchoRequest`, `EchoResponse` | `1 bytes data`, max_len 1024 |
-| `FeedRequest` | `1 uint32 count` (1..100000), `2 uint32 data_len` (0..1024) |
-| `FeedItem`, `SinkItem` | `1 fixed32 seq`, `2 bytes data` (max_len 1024) |
-| `SinkResponse` | `1 uint32 count`, `2 uint64 bytes` |
-| `ReadingRequest` | `1 fixed64 counter` (9 bytes encoded, as the 8 raw bytes of the stall workload plus a tag) |
+| `EchoDataRequest`, `EchoDataResponse` | `1 bytes data`, max_len 1024 |
+| `FeedItemsRequest` | `1 int32 count` (1..100000), `2 int32 data_len` (0..1024) |
+| `FeedItemsResponse`, `SinkItemsRequest` | `1 sfixed32 seq`, `2 bytes data` (max_len 1024) |
+| `SinkItemsResponse` | `1 int32 count`, `2 int64 bytes` |
+| `PublishReadingRequest` | `1 sfixed64 counter` (9 bytes encoded, as the 8 raw bytes of the stall workload plus a tag) |
+
+The first draft had `uint32`, `fixed32`, `uint64` and `fixed64`; `core::0141::forbidden-types` refuses them, and `int32`, `sfixed32`, `int64` and `sfixed64` encode to the same number of bytes for the values used (a `count` of 100000 is 3 bytes either way, a `seq` and a `counter` are 4 and 8 bytes). The largest encoded messages, from the generator's contract file: `EchoDataRequest` and `EchoDataResponse` 1027, `FeedItemsRequest` 7, `FeedItemsResponse` and `SinkItemsRequest` 1032, `SinkItemsResponse` 22, `PublishReadingRequest` 9.
 
 `link.yaml`: `version: v1`, `max_message: 1536` (the starter's 256 is too small: a 1 KB echo is 1027 bytes encoded; the spec default 1024 is too small too), rules as in the table. The benchmark programs configure `channels: 5`, `max_calls: 8`, `tx_slots: 4`, `rx_slots: 4`, `stream_window: 4` (the spec default) and record all of them (benchmarks-format.md, `config`).
 
@@ -60,12 +62,12 @@ A case names a message size and a way of calling. Data sizes are the length of `
 | T1 `thermo.configure` | the starter's `ConfigureReporting` call, interval 1 s | none | 4 |
 | T2 `thermo.publish` | the starter's `PublishReading`, acknowledged, reading 2150 and uptime 1234 s | none | 10 |
 | T3 `thermo.replay` | the starter's `ReplayReadings` with count 60, a server stream | none | 2 (request), 10 per item |
-| E1 `echo.s` | `Echo`, small | 10 | 12 |
-| E2 `echo.m` | `Echo`, medium | 200 | 203 |
-| E3 `echo.l` | `Echo`, large | 1024 | 1027 |
-| F `feed.s`, `feed.m`, `feed.l` | `Feed` with count 1000 | 10, 200, 1024 | 17, 208, 1032 per item |
-| K `sink.s`, `sink.m`, `sink.l` | `Sink` with 1000 items | 10, 200, 1024 | 17, 208, 1032 per item |
-| R `echo.s.reading250` | E1 while the device publishes `Reading` every 250 ms | 10 | 12 and 9 |
+| E1 `echo.s` | `EchoData`, small | 10 | 12 |
+| E2 `echo.m` | `EchoData`, medium | 200 | 203 |
+| E3 `echo.l` | `EchoData`, large | 1024 | 1027 |
+| F `feed.s`, `feed.m`, `feed.l` | `FeedItems` with count 1000 | 10, 200, 1024 | 17, 208, 1032 per item |
+| K `sink.s`, `sink.m`, `sink.l` | `SinkItems` with 1000 items | 10, 200, 1024 | 17, 208, 1032 per item |
+| R `echo.s.reading250` | E1 while the device publishes `PublishReading` every 250 ms | 10 | 12 and 9 |
 
 T1 to T3 are the small case: the starter's service, whose handlers each runtime's starter already has (the bench program carries its own copy of those handlers, not the starter binary). The encoded sizes are worked by hand (tag, length prefix, value); the program's printed size is the one that counts.
 

@@ -2,7 +2,7 @@
 
 Part of the benchmark definition (benchmarks.md). The programs here run on an ESP32-S3 and are run by someone else: nothing is built or flashed by the author of this file, and nothing here has been run. The test hardware of the project is an ESP32-S3 board and a phone (Pixel 9 Pro, Android 17); the person who runs a case writes down what they really used (section 5).
 
-The board is always the **device** (it serves `Echo`, and `Reading` in case R); the **host** is a program on the Mac or the phone. Both write the JSON of benchmarks-format.md: the host file has the round trips (`role: host`), the board's file has the device's own counts (`role: device`), same `pair_id`.
+The board is always the **device** (it serves `EchoData`, and `PublishReading` in case R); the **host** is a program on the Mac or the phone. Both write the JSON of benchmarks-format.md: the host file has the round trips (`role: host`), the board's file has the device's own counts (`role: device`), same `pair_id`.
 
 ## 1. The board program
 
@@ -10,7 +10,7 @@ Place and name (proposed, written later in runtime-cpp): `link/benches/esp32s3/`
 
 Rules of the program:
 
-- The handler of `Echo` returns the bytes it got. No `printf`, no `ESP_LOG*`, no `vTaskDelay`, no allocation, no time read other than the two cycle-counter reads of `handler_ns` below.
+- The handler of `EchoData` returns the bytes it got. No `printf`, no `ESP_LOG*`, no `vTaskDelay`, no allocation, no time read other than the two cycle-counter reads of `handler_ns` below.
 - After the link is OPEN the log level is set to none until the run has ended, and on the USB case the console is not on the transport's port (`CONFIG_ESP_CONSOLE_UART_DEFAULT` on the UART bridge, the transport on the native USB port); a board with only one USB port runs the USB case with the console off and prints the JSON at the end of the run, after the link is closed.
 - Release: the optimisation level of the starter's `sdkconfig.defaults` unchanged and recorded (`CONFIG_COMPILER_OPTIMIZATION_*`), assertions silent, Wi-Fi power save off (`WIFI_PS_NONE`; with power save on, a call waits for a beacon and the numbers say nothing about Link).
 - The Link configuration is the `config` of benchmarks.md section 2, except `max_calls`, `tx_slots` and `rx_slots` if the RAM does not allow them; what it used is in the JSON.

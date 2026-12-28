@@ -61,4 +61,4 @@ The device program serves until the host closes the link, and then writes its fi
 
 ## 4. Checks before a cell counts
 
-The program, not the operator, checks: the build is release (benchmarks-method.md, section 1); the machine facts of section 5 of that file can be read (else the entry says which are missing); the reply of every call equals what the layer requires (`Echo` returns the bytes, `Feed` the sequence 0 to count - 1, `Sink` the count and the byte total); no session was lost; the counters are as the clean transport needs. Any failure makes the entry `valid: false` with the reason, and exit code 1.
+The program, not the operator, checks: the build is release (benchmarks-method.md, section 1); the machine facts of section 5 of that file can be read (else the entry says which are missing); the reply of every call equals what the layer requires (`EchoData` returns the bytes, `FeedItems` the sequence 0 to count - 1, `SinkItems` the count and the byte total); no session was lost; the counters are as the clean transport needs. Any failure makes the entry `valid: false` with the reason, and exit code 1.

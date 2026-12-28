@@ -30,7 +30,7 @@ Read from the driver folders and the READMEs on 2026-12-28; the author of each p
 
 ## 3. The pairs
 
-A pair is a host (the caller of `Echo` and `Feed`, the subscriber of `Reading`) and a device (the callee), each a process of one benchmark program.
+A pair is a host (the caller of `EchoData` and `FeedItems`, the subscriber of `PublishReading`) and a device (the callee), each a process of one benchmark program.
 
 1. Each runtime with itself: C-C, C++-C++, Go-Go, Kotlin-Kotlin, Rust-Rust, Swift-Swift, on every transport that it has. `memory` is one process; every other transport is two processes of the same program, `--role host` and `--role device`.
 2. The C++ device with each host: C++ device with C, Go, Kotlin, Rust and Swift hosts, on every transport that both have (the C++ column above and the host's column). This is the pairing that exercises another runtime's generated code against the same device, so that a difference between two hosts is not a difference between two devices. `memory` has no cross pairs (one process).
