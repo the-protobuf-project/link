@@ -22,11 +22,28 @@ The host library keeps one record of each attempt in memory and gives every chan
 | attempt_id, release_id | The attempt, and the release of the updater's catalog it came from. |
 | decision | The policy's answer: offer or hold, with its reason (rollout.md section 4), and the bucket. |
 | versions | from, to, and the version that ran at each later read. |
-| state, reason | The latest state read from the device or from an event; the reason of a refusal or an end. |
+| state, reason | The latest state read from the device or from an event; the reason of a refusal or an end. A refused offer is the exception: its reply carries the state of the device's latest attempt (IDLE when it has none), which is another attempt's, so the record of the refused attempt does not take it. The C host leaves state unset (0) and the Kotlin host sets FAILED; both set the reason of the refusal. |
 | offset, size, bytes_sent, segments, resends | Progress: the device's offset, the bytes the updater sent, the number of UploadImage calls, and bytes sent that the device already had. |
 | times | The updater's wall clock in UTC milliseconds: planned, offered, first byte, last byte, verified, applied, trial seen, ended; and the time of the last event of any kind. |
 | link errors | The last 8 Link statuses with the call that got them (UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the rest), each with its time. |
-| outcome | One of: confirmed, rolled back, failed, cancelled, stalled (three segments without a gained byte), unreachable (the policy's retry limit with no session), unsupported (the session has no streaming, or the table has no ids of updates), and the reason. |
+| outcome | One of the outcomes of the table below, and the reason that goes with it. |
+
+The outcomes, with the numbers of tpp_updates_outcome of the C host (run.h); the example host of the Kotlin repository prints the same numbers, and NONE (0) is a run that is still going. "Both" means the C and the Kotlin host.
+
+| # | Outcome | Given when |
+| --- | --- | --- |
+| 1 | confirmed | The device says CONFIRMED for the attempt (a read, an event or the history). Both. |
+| 2 | rolled back | The device says ROLLED_BACK for the attempt; the reason is the device's. Both. |
+| 3 | failed | The device says FAILED before the switch, or refuses ApplyUpdate (the C host first waits out BUSY and BATTERY_LOW); the reason is the device's. Both. |
+| 4 | cancelled | The device says FAILED with reason CANCELLED. Both. |
+| 5 | stalled | Three segments in a row sent a chunk and gained no byte. Both. |
+| 6 | unreachable | No session, or no answer, within the limits of the run. C: connect_ms (60 s by default), total_ms (1 hour) or 200 failed status reads in a row. Kotlin: the device does not come back within its timings. |
+| 7 | refused | The offer was refused with a reason of 1 to 19 (messages.md section 2) and was not worth waiting for: BUSY and BATTERY_LOW are asked again for up to 10 minutes (C). The C host gives this outcome. The Kotlin library records outcome failed with that reason, and its example host prints 7 when the reason is 1 to 19. |
+| 8 | unknown | The device has no record of the attempt: it is not the latest and the history of 8 does not hold it. Both. The reason is 0. |
+| 9 | foreign | C only: the latest attempt of the device is another one and still active (OFFERED to TRIAL); it is not touched and the offer is not made. The reason field holds that attempt_id. The Kotlin host does not look first: its offer is refused ATTEMPT_ACTIVE (outcome 7 as above). |
+| 10 | ready | The run was asked not to apply and the image is READY. The Kotlin library gives no outcome to such a record; its example host reports 10 from the state READY when the run stops. |
+| 11 | trial | The run was asked to wait in the trial and the new image runs, unconfirmed. Kotlin as for 10, from the state TRIAL. |
+| 12 | unsupported | Kotlin only: the session has no streaming, or the device has no table of updates; the C host has no such outcome. |
 
 An attempt of the updater has two more states that the device does not have: PLANNED (a decision to offer, no offer yet) and WAITING (offered, session lost, waiting for the device to return). They are the updater's own and are never sent.
 
