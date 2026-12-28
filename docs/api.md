@@ -2183,6 +2183,7 @@ What the driver states (section 1.4): BOUNDARIES and ORDERED. INTEGRITY and RELI
 | identifiers | tx_id, rx_id and 11 or 29 bits; or own address, peer address and P (spec.md 4.8) | an identifier up to 0x7FF (11 bits) or 0x1FFFFFFF (29 bits); an address 0 to 255; P 0 to 7. tx_id and rx_id differ, and so do the two addresses | none (required); P 6 |
 | unit size | U of spec.md 4.8, with the trailer | 24 to 65535 | 244 |
 | BS, STmin | what this node announces as a receiver | BS 0 to 255; STmin 0 to 127, in whole milliseconds (128 and above, and the microsecond codes 241 to 249, are refused) | 0, 0 |
+| hand-over | H of spec.md 4.8: the complete received units that wait for Link (a driver with one fixed receive buffer may offer only 1) | 1 to 64 | 1 |
 | recovery wait | the shortest and the longest wait before asking the port to leave bus-off | at least 1 s before the first request, doubled at each bus-off that follows with no frame of the peer in between, up to 60 s | 1 s and 60 s |
 
 A setting out of its range is refused at the start with INVALID_ARGUMENT: no transport comes up and "not up" is not reported (spec.md 4.8, "A setting out of its range is refused"). The C driver does this from one set of checks.
