@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package tpp.updates.v1;
+
+import "google/api/annotations.proto";
+import "tpp/updates/v1/calls.proto";
+import "tpp/updates/v1/transfer.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "UpdatesProto";
+option java_package = "dev.tpp.updates.v1";
+
+// A firmware update capability above Link. The updater offers a signed release, the device downloads it into the slot
+// that is not running, checks it, switches once on trial, and keeps the new image only when it is confirmed. Over Link
+// the methods are unary calls, one client stream (UploadImage), one server stream (ReplayUpdateAttempts) and two topics
+// from the device; link.yaml says which. The google.api.http bindings exist for the API rules only: nothing serves HTTP.
+service Updates {
+  // Reads what the device is, what it runs and the state of an attempt. The first call of every session.
+  rpc InspectUpdateStatus(InspectUpdateStatusRequest) returns (InspectUpdateStatusResponse) {
+    option (google.api.http) = {get: "/v1/updateStatus:inspect"};
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Hands over a signed manifest. The device checks it and answers accepted, already accepted or refused. The same
+  // attempt_id with the same manifest is a repeat, also after the attempt ended: already accepted, with the state it
+  // has now. The same attempt_id with another manifest is already exists.
+  rpc OfferUpdate(OfferUpdateRequest) returns (OfferUpdateResponse) {
+    option (google.api.http) = {post: "/v1/updates:offer" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Sends the chunks of the image, each with its offset. One call is one segment of the transfer.
+  rpc UploadImage(stream UploadImageRequest) returns (UploadImageResponse) {
+    option (google.api.http) = {post: "/v1/updates:uploadImage" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Checks the stored manifest and its signature again and replies accepted with the state ready. Then, in the device's
+  // polls, it reads the image back, marks the slot for one trial boot and restarts. The outcome comes by
+  // PublishUpdateEvent or InspectUpdateStatus, not by the reply.
+  rpc ApplyUpdate(ApplyUpdateRequest) returns (ApplyUpdateResponse) {
+    option (google.api.http) = {post: "/v1/updates:apply" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Confirms a trial boot from the updater's side.
+  rpc ConfirmUpdate(ConfirmUpdateRequest) returns (ConfirmUpdateResponse) {
+    option (google.api.http) = {post: "/v1/updates:confirm" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Gives up a trial boot and restarts on the old image.
+  rpc RevertUpdate(RevertUpdateRequest) returns (RevertUpdateResponse) {
+    option (google.api.http) = {post: "/v1/updates:revert" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Ends an attempt before the switch.
+  rpc CancelUpdate(CancelUpdateRequest) returns (CancelUpdateResponse) {
+    option (google.api.http) = {post: "/v1/updates:cancel" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Sends the history of the device, newest first, one attempt in each message.
+  rpc ReplayUpdateAttempts(ReplayUpdateAttemptsRequest) returns (stream ReplayUpdateAttemptsResponse) {
+    option (google.api.http) = {get: "/v1/updateAttempts:replay"};
+  }
+
+  // Publishes the offset and state of an attempt while it downloads and verifies. The device sends it, best effort.
+  rpc PublishUpdateProgress(PublishUpdateProgressRequest) returns (PublishUpdateProgressResponse) {
+    option (google.api.http) = {post: "/v1/updateProgress:publish" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Publishes a change of state that the updater should not miss. The device sends it, acknowledged.
+  rpc PublishUpdateEvent(PublishUpdateEventRequest) returns (PublishUpdateEventResponse) {
+    option (google.api.http) = {post: "/v1/updateEvents:publish" body: "*"};
+    option idempotency_level = IDEMPOTENT;
+  }
+}

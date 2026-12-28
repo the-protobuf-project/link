@@ -86,6 +86,10 @@ pub fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<Str
             file_stem: String::new(),
             kotlin_package: String::new(),
             kotlin_name: String::new(),
+            go_package: String::new(),
+            go_pkg: String::new(),
+            go_name: String::new(),
+            rust: Default::default(),
             items: vec![],
         });
         for m in &s.methods {

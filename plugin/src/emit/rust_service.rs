@@ -1,0 +1,106 @@
+//! Target rust under api=service (generator.md 12.16): one module file per service with its constants, the service object, its
+//! constructor and one port type for each method. The numbers of the whole link are in the table unit (table_rust.rs), not here.
+
+use super::kotlin::describe;
+use super::rust_service_fmt::{Imports, doc};
+use super::rust_service_lines::sig;
+use super::rust_service_port::ports;
+use super::{Ctx, line as p};
+use crate::model::rust::{member, port, prefix};
+
+/// The constants of the items: id, channel, deadline or acknowledgement, and the descriptor of the runtime made of them.
+fn constants(ctx: &Ctx) -> String {
+    let mut o = String::new();
+    for i in &ctx.svc.items {
+        let (c, name) = (prefix(i), &i.proto_name);
+        o.push_str(&doc("", &format!("The id of {name} in the table of the link.")));
+        p(&mut o, format!("pub const {c}_ID: u32 = {};\n", i.id));
+        o.push_str(&doc("", &format!("The channel of {name}.")));
+        p(&mut o, format!("pub const {c}_CHANNEL: usize = {};\n", i.channel));
+        if i.kind == "topic" {
+            let how = if i.delivery == "acknowledged" { "acknowledged, and its publish waits for the peer" } else { "best effort" };
+            o.push_str(&doc("", &format!("Whether {name} is acknowledged: it is {how}.")));
+            p(&mut o, format!("pub const {c}_ACKNOWLEDGED: bool = {};\n", i.delivery == "acknowledged"));
+            o.push_str(&doc("", &format!("The descriptor of the topic {name} for the runtime, made of the constants above.")));
+            p(
+                &mut o,
+                format!(
+                    "pub const {c}_TOPIC: Topic = Topic {{\n    id: {c}_ID,\n    channel: {c}_CHANNEL,\n    acknowledged: {c}_ACKNOWLEDGED,\n}};\n"
+                ),
+            );
+        } else {
+            let whole = if i.streams() { ", the whole call, the stream included" } else { "" };
+            o.push_str(&doc("", &format!("The default deadline of {name}{whole}.")));
+            p(&mut o, format!("pub const {c}_DEADLINE: Duration = Duration::from_millis({});\n", i.deadline_ms));
+            o.push_str(&doc("", &format!("The descriptor of the method {name} for the runtime, made of the constants above.")));
+            p(
+                &mut o,
+                format!(
+                    "pub const {c}_METHOD: Method = Method {{\n    id: {c}_ID,\n    channel: {c}_CHANNEL,\n    deadline: {c}_DEADLINE,\n}};\n"
+                ),
+            );
+        }
+    }
+    o
+}
+
+/// The service object: one public field for each member, in the order of the proto.
+fn object(ctx: &Ctx) -> String {
+    let s = ctx.svc;
+    let about = if s.doc.is_empty() { String::new() } else { format!(" {}", s.doc) };
+    let mut o =
+        doc("", &format!("{} is the service object of {} over a link: one member for each method.{about}", s.rust.name, s.full_name));
+    p(&mut o, "#[derive(Clone)]");
+    p(&mut o, format!("pub struct {}<C> {{", s.rust.name));
+    if s.items.is_empty() {
+        p(&mut o, "    _codec: C,");
+    }
+    for (n, i) in s.items.iter().enumerate() {
+        if n > 0 {
+            o.push('\n');
+        }
+        o.push_str(&doc("    ", &format!("The member {}: {}", i.proto_name, describe(i))));
+        p(&mut o, format!("    pub {}: {}<C>,", member(i), port(s, i)));
+    }
+    o + "}\n"
+}
+
+/// The constructor: borrows the link (a clone of its Arc) and the codec, and returns the service object.
+fn factory(ctx: &Ctx) -> String {
+    let s = ctx.svc;
+    let text = format!(
+        "Returns the service object of {} over link, with codec for every payload. It borrows the link: it never closes it, opens no transport and sends nothing by itself. Make the link with the config of the table unit, so that the ids are those of this service.",
+        s.full_name
+    );
+    let mut o = format!("impl<C: Clone> {}<C> {{\n", s.rust.name) + &doc("    ", &text);
+    o.push_str(&sig("    ", "pub fn using", &["link: &Arc<dyn Link>", "codec: C"], "Self", &[]));
+    if s.items.is_empty() {
+        o.push_str("        let _ = link;\n        Self { _codec: codec }\n    }\n}\n");
+        return o;
+    }
+    p(&mut o, "        Self {");
+    for i in &s.items {
+        p(
+            &mut o,
+            format!(
+                "            {}: {} {{\n                link: link.clone(),\n                codec: codec.clone(),\n            }},",
+                member(i),
+                port(s, i)
+            ),
+        );
+    }
+    o + "        }\n    }\n}\n"
+}
+
+/// The text of NAME_link.rs of a service.
+pub fn file(ctx: &Ctx) -> String {
+    let s = ctx.svc;
+    let im = Imports::of(ctx);
+    let parts = [constants(ctx), object(ctx), factory(ctx), ports(ctx, &im)];
+    let body = parts.iter().map(|t| t.trim_end()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n") + "\n";
+    let mut o = String::new();
+    p(&mut o, format!("// GENERATED by protoc-gen-link. DO NOT EDIT. Source: {}\n", s.file));
+    p(&mut o, "#![allow(dead_code)] // the service is an API: a program uses a part of it\n");
+    p(&mut o, im.block(&body));
+    o + &body
+}

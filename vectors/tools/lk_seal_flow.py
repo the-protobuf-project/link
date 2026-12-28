@@ -38,21 +38,30 @@ class Flow:
         """The SEALED bytes of the peer for this inner packet and counter (no step, the counters stay)."""
         return seal(self.k_rx, c, inner)
 
+    def ack_after_first(self, window, parts):
+        """True when the receiver of a SECURE message in two fragments sends a progress ACK after the first (6.2).
+
+        Progress ACKs must be in use (4.2) and the receiver's own frag_window must be 1 or 2: one is sent after every
+        ceil(window / 2) accepted fragments, never for the fragment that completes the message. A SECURE message is 53
+        bytes, so a usable size of 41 or more gives at most two fragments."""
+        assert parts <= 2, "a SECURE message has at most two fragments"
+        return parts == 2 and self.p.progress and (window + 1) // 2 == 1
+
     def secure_tx(self, seq, payload):
-        """Steps: the link sends a plain SECURE message (cut for the packet size; a progress ACK when 4.2 asks for it)."""
+        """Steps: the link sends a plain SECURE message (cut for the packet size; the peer's progress ACK when 6.2 asks for it)."""
         pk = P.split(0, SECURE, seq, b"", payload, self.p.size(), True)
         out = [self.p.tx(x) for x in pk]
-        if len(pk) > 1 and self.p.progress:
+        if self.ack_after_first(self.p.pr["frag_window"], len(pk)):
             out.append(self.p.rx(P.ack_progress(0, seq, len(pk[0]) - 5)))
         return out
 
     def secure_rx(self, seq, payload):
-        """Steps: the peer sends a plain SECURE message; the link's progress ACK follows the first fragment (6.2)."""
+        """Steps: the peer sends a plain SECURE message; the link's progress ACK follows the first fragment when 6.2 asks for it."""
         pk = P.split(0, SECURE, seq, b"", payload, self.p.size(), True)
         out = []
         for i, x in enumerate(pk):
             out.append(self.p.rx(x))
-            if i == 0 and len(pk) > 1 and self.p.progress:
+            if i == 0 and self.ack_after_first(self.p.cfg["frag_window"], len(pk)):
                 out.append(self.p.tx(P.ack_progress(0, seq, len(pk[0]) - 5)))
         return out
 

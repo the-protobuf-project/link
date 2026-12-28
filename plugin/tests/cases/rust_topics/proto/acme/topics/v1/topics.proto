@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package acme.topics.v1;
+
+option go_package = "example.test/gen/acme/topics/v1;topicsv1";
+
+// A service of topics only, so that its Go file has no call, no deadline and no time import.
+service Sensor {
+  // Publishes a reading and says nothing about the time. Context: none.
+  rpc PublishReading(PublishReadingRequest) returns (PublishReadingResponse);
+
+  // Publishes an alarm; the host takes it at that time.
+  rpc PublishAlarm(PublishAlarmRequest) returns (PublishAlarmResponse);
+}
+
+message PublishReadingRequest {
+  int32 value = 1;
+}
+
+message PublishReadingResponse {}
+
+message PublishAlarmRequest {
+  int32 value = 1;
+}
+
+message PublishAlarmResponse {}

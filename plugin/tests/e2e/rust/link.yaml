@@ -1,0 +1,23 @@
+version: v1
+max_message: 64
+methods:
+  - match: "acme.meter.v1.Meter.PublishReading"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.meter.v1.Meter.RaiseAlarm"
+    kind: topic
+    direction: device_to_host
+    delivery: acknowledged
+  - match: "acme.meter.v1.Meter.WaitReading"
+    channel: 6
+    deadline_ms: 400
+  - match: "acme.meter.v1.Meter.ReplayReadings"
+    channel: 3
+  - match: "acme.meter.v1.Meter.UploadReadings"
+    channel: 4
+  - match: "acme.meter.v1.Meter.ExchangeReadings"
+    channel: 5
+  - match: "acme.meter.v1.Device.ReportUptime"
+    channel: 7
+# The payload types are written by hand in src/pb.rs, below crate::pb.
+rust_crate: crate::pb

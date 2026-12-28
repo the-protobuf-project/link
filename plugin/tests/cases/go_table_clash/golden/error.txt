@@ -1,0 +1,1 @@
+--link_out: acme.thermo.v1.Thermometer and the table unit: both write the Go name Config in the package acme/thermo/v1/link; set table.go_package or services[].go_package in link.yaml

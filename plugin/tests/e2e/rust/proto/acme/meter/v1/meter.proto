@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+// The meter of the end-to-end test: every shape of method the Rust target writes.
+service Meter {
+  // A topic from the device.
+  rpc PublishReading(PublishReadingRequest) returns (PublishReadingResponse);
+  // An acknowledged topic from the device.
+  rpc RaiseAlarm(RaiseAlarmRequest) returns (RaiseAlarmResponse);
+  // A call to the device.
+  rpc ConfigureReporting(ConfigureReportingRequest) returns (ConfigureReportingResponse);
+  // A call whose handler waits for its context: the deadline and cancel tests.
+  rpc WaitReading(WaitReadingRequest) returns (WaitReadingResponse);
+  // A server stream.
+  rpc ReplayReadings(ReplayReadingsRequest) returns (stream ReplayReadingsResponse);
+  // A client stream.
+  rpc UploadReadings(stream UploadReadingsRequest) returns (UploadReadingsResponse);
+  // A bidi stream.
+  rpc ExchangeReadings(stream ExchangeReadingsRequest) returns (stream ExchangeReadingsResponse);
+}
+
+message PublishReadingRequest {
+  int32 value = 1;
+}
+
+message PublishReadingResponse {}
+
+message RaiseAlarmRequest {
+  int32 value = 1;
+}
+
+message RaiseAlarmResponse {}
+
+message ConfigureReportingRequest {
+  int32 value = 1;
+}
+
+message ConfigureReportingResponse {
+  int32 value = 1;
+}
+
+message WaitReadingRequest {
+  int32 value = 1;
+}
+
+message WaitReadingResponse {
+  int32 value = 1;
+}
+
+message ReplayReadingsRequest {
+  int32 value = 1;
+}
+
+message ReplayReadingsResponse {
+  int32 value = 1;
+}
+
+message UploadReadingsRequest {
+  int32 value = 1;
+}
+
+message UploadReadingsResponse {
+  int32 value = 1;
+}
+
+message ExchangeReadingsRequest {
+  int32 value = 1;
+}
+
+message ExchangeReadingsResponse {
+  int32 value = 1;
+}

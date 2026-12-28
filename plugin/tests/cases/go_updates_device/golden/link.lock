@@ -1,0 +1,73 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: tpp.updates.v1.Updates.ApplyUpdate
+    input: tpp.updates.v1.ApplyUpdateRequest
+    output: tpp.updates.v1.ApplyUpdateResponse
+    hash: 4fc5a44e
+    digest: 94d294ec
+  - id: 33
+    kind: call
+    name: tpp.updates.v1.Updates.CancelUpdate
+    input: tpp.updates.v1.CancelUpdateRequest
+    output: tpp.updates.v1.CancelUpdateResponse
+    hash: 92361186
+    digest: a5726219
+  - id: 34
+    kind: call
+    name: tpp.updates.v1.Updates.ConfirmUpdate
+    input: tpp.updates.v1.ConfirmUpdateRequest
+    output: tpp.updates.v1.ConfirmUpdateResponse
+    hash: ea28d61a
+    digest: 02d085e9
+  - id: 35
+    kind: call
+    name: tpp.updates.v1.Updates.InspectUpdateStatus
+    input: tpp.updates.v1.InspectUpdateStatusRequest
+    output: tpp.updates.v1.InspectUpdateStatusResponse
+    hash: 4f5b43bf
+    digest: 602f0dd6
+  - id: 36
+    kind: call
+    name: tpp.updates.v1.Updates.OfferUpdate
+    input: tpp.updates.v1.OfferUpdateRequest
+    output: tpp.updates.v1.OfferUpdateResponse
+    hash: c6f2d675
+    digest: d49f5347
+  - id: 37
+    kind: topic
+    name: tpp.updates.v1.Updates.PublishUpdateEvent
+    input: tpp.updates.v1.PublishUpdateEventRequest
+    output: tpp.updates.v1.PublishUpdateEventResponse
+    hash: 8c57cad8
+    digest: 0ee9954b
+  - id: 38
+    kind: topic
+    name: tpp.updates.v1.Updates.PublishUpdateProgress
+    input: tpp.updates.v1.PublishUpdateProgressRequest
+    output: tpp.updates.v1.PublishUpdateProgressResponse
+    hash: 80d81c8b
+    digest: a1bbd694
+  - id: 39
+    kind: server_stream
+    name: tpp.updates.v1.Updates.ReplayUpdateAttempts
+    input: tpp.updates.v1.ReplayUpdateAttemptsRequest
+    output: tpp.updates.v1.ReplayUpdateAttemptsResponse
+    hash: ba54de25
+    digest: a59fc0f2
+  - id: 40
+    kind: call
+    name: tpp.updates.v1.Updates.RevertUpdate
+    input: tpp.updates.v1.RevertUpdateRequest
+    output: tpp.updates.v1.RevertUpdateResponse
+    hash: cfe8a097
+    digest: fad11fd2
+  - id: 41
+    kind: client_stream
+    name: tpp.updates.v1.Updates.UploadImage
+    input: tpp.updates.v1.UploadImageRequest
+    output: tpp.updates.v1.UploadImageResponse
+    hash: 90ddf900
+    digest: 221e4bbe

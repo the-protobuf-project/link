@@ -1,0 +1,27 @@
+# Link rules for the Bench service. See docs/generator.md section 2.4 for every key, and docs/benchmarks.md section 2 for what
+# each method is for. max_message is 1536: a 1 KB echo is 1027 bytes encoded, and the starter's 256 and the default 1024 are too small.
+version: v1
+max_message: 1536
+services:
+  - match: "tpp.bench.v1.Bench"
+    c_prefix: bench_link
+methods:
+  # A topic: the device publishes a counter, acknowledged, and nobody answers it. It has the channel that the others do not use.
+  - match: "tpp.bench.v1.Bench.PublishReading"
+    kind: topic
+    direction: device_to_host
+    channel: 1
+    delivery: acknowledged
+  # A call from the host; the device must answer within 8 s.
+  - match: "tpp.bench.v1.Bench.EchoData"
+    kind: call
+    channel: 2
+    deadline_ms: 8000
+  # A server stream on a channel of its own, with one deadline for the whole stream.
+  - match: "tpp.bench.v1.Bench.FeedItems"
+    channel: 3
+    deadline_ms: 60000
+  # A client stream on a channel of its own.
+  - match: "tpp.bench.v1.Bench.SinkItems"
+    channel: 4
+    deadline_ms: 60000

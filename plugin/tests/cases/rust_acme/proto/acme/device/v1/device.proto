@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package acme.device.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.acme.device.v1";
+
+// General facts of a device.
+service Device {
+  // Reports the time since the device started.
+  rpc ReportUptime(ReportUptimeRequest) returns (ReportUptimeResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:reportUptime"
+      body: "*"
+    };
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// The request for the uptime.
+message ReportUptimeRequest {}
+
+// The uptime of the device.
+message ReportUptimeResponse {
+  // Time since the device started.
+  google.protobuf.Duration uptime = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

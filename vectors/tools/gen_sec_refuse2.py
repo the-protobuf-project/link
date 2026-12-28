@@ -1,7 +1,7 @@
 """Security vectors, refusals at the initiator (message 2) and the refusal statuses of the own SECURE message (10.3, 8.6)."""
 
 import lk_pkt as P
-from gen_sec_lib import ST, flow, got_ref, go, la, lb, lost, noprot, refcount
+from gen_sec_lib import ST, flow, got_ref, go, la, lb, lost, noprot, refcount, renew
 from lk_out import count
 from lk_seal import PSK, WRONG, flip, secure, zero_m2
 
@@ -64,4 +64,4 @@ def unexpected(v):
            + [f.tx(x) for x in f.setup("me")] + ["state ESTABLISHED", count(REFUSED_UNSUPPORTED=1)])
     v.case("initiator_secure_before_message_1_keeps_setup_timeout", "10.3, 8.6: that answer does not stop setup_timeout", p,
            first + [p.rx(secure(0, run.payload(2))), p.tx(P.ack_final(0, 4, 0)), p.tx(secure(0, run.payload(1))),
-                    "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO"])
+                    renew(p)[0], "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO"])

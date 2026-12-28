@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: topic
+    name: acme.paths.v1.Paths.Loop
+    input: acme.paths.v1.Outer.Inner
+    output: acme.paths.v1.LoopResponse
+    hash: 557ad7fc
+    digest: ee88775c
+  - id: 33
+    kind: call
+    name: acme.paths.v1.Paths.Match
+    input: google.protobuf.Duration
+    output: acme.shared.v1.Level
+    hash: 7d8fcafa
+    digest: 818ba941
+  - id: 34
+    kind: call
+    name: acme.paths.v1.Paths.Self
+    input: acme.shared.v1.Level
+    output: acme.paths.v1.Outer
+    hash: b53d1488
+    digest: a3402b5b
+  - id: 35
+    kind: call
+    name: acme.paths.v1.Paths.Type
+    input: acme.paths.v1.Outer.Inner
+    output: google.protobuf.Empty
+    hash: 6c719c48
+    digest: 9f6ea4cd

@@ -5,7 +5,8 @@ load(":defs.bzl", "line_limit_test", "package_sources")
 
 package(default_visibility = ["//visibility:public"])
 
-package_sources()
+# The table script of the benchmarks is checked for the 200-line limit as well.
+package_sources(sources = glob(["bench_tables/*.py"]))
 
 exports_files(["check_line_count.sh"])
 
@@ -39,7 +40,30 @@ sh_test(
     size = "small",
     srcs = ["check_vectors.sh"],
     args = ["$(rootpaths //vectors)"],
-    data = ["//vectors"],
+    data = [
+        "check_vectors_can.awk",
+        "//vectors",
+    ],
+)
+
+# The Noise test vectors (data of another project, unchanged: hash and protocol name; needs jq on the host).
+sh_test(
+    name = "check_noise_vectors_test",
+    size = "small",
+    srcs = ["check_noise_vectors.sh"],
+    args = ["$(rootpaths //vectors:noise_json)"],
+    data = ["//vectors:noise"],
+)
+
+# The table script of the benchmarks against its sample files (docs/benchmarks-format.md, section 5; needs python3 on the host).
+sh_test(
+    name = "bench_tables_test",
+    size = "small",
+    srcs = ["test_bench_tables.sh"],
+    data = glob([
+        "bench_tables/*.py",
+        "testdata/*",
+    ]),
 )
 
 # Formatting of every Starlark file.

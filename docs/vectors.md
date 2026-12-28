@@ -35,7 +35,7 @@ name, and a case checks it.
 | `vectors/security.linkvec` | 196 | The protected session (3.7, 8.6, 10): the handshake byte by byte, every refusal, PLAIN, off against required, SEALED checks, replay, sizes. |
 | `vectors/security_streaming.linkvec` | 2 | X8 (a server-stream call) in a protected session, A and B as the link under test: the entry-built RGRANT sealed when taken. |
 
-Total: 16 files, 1665 cases.
+Total: 16 files, 1665 cases. `vectors/pending/mqtt.linkvec` (117 function cases of the MQTT 5 binding, spec 4.7; link#22) is not one of them: no runner reads that folder yet, and `vectors/pending/README.md` says why and what each runner needs first. `tools/check_vectors.sh` checks its syntax. `vectors/pending/can.linkvec` (385 function cases of the CAN binding, spec 4.8; link#23) is in the same folder for the same reason, with the same check.
 
 ### What each file holds
 
@@ -236,6 +236,15 @@ Added for `security.linkvec` and `security_streaming.linkvec`; nothing here chan
 - `ephemeral KEY` (64 hex digits): one more X25519 private key for the key-pair source of the crypto interface (10.4); the keys form a queue and each is
   used once, when the core asks for a key pair. A case fails when the queue is empty at the moment of the request. The step only sets, it enters nothing.
 - `send_counter HEX8`: the next SEALED packet this side builds takes this counter (3.7, the sender); legal only while the side is keyed. It only sets. The step needs a test-only hook in the runtime (a call that sets the send counter of the keyed side). A runtime compiles that hook out of its normal builds, so a product cannot set a counter; the test build that runs `security.linkvec` has the hook.
+- `crypto_fail CALL [N]` (**defined, no runner implements it yet**; no case of any file uses it): the N-th call of the function CALL of the crypto
+  interface (10.1) that the link under test makes after this step returns an error, once; the calls before it and after it work [N = 1, a decimal number from 1].
+  CALL is `keypair` (the key-pair source, 10.4), `dh` (X25519: an error result, not a rejected value and not an all-zero result, which are AUTH), `sha256`,
+  `hmac`, `seal` or `open` (an error result of the library, not a tag that does not verify, which is AUTH). The step only sets and enters nothing. A case that
+  uses it must have its N-th call made, and fails when the link under test never calls it. The result that a case then expects is the one of 10.3,
+  "Failure of the crypto interface": at the responder the status UNSUPPORTED in the final ACK of message 1 and `got event SECURITY_REFUSED arg=UNSUPPORTED`;
+  at the initiator that builds message 1 no SECURE message (`tx -`) and the same event; at the initiator on message 2 UNSUPPORTED; a failed `seal`
+  `got event SESSION_LOST arg=SECURITY`, the cause SECURITY of 8.7; a failed `open` the counter AUTH and nothing else (the counter is not marked). The runner
+  needs a test-only wrapper of the provider, like the hook of `send_counter`, compiled out of a normal build.
 - Events: `got event SECURITY_REFUSED arg=STATUS` (STATUS: UNSUPPORTED, UNKNOWN_ID, MALFORMED, AUTH, TOO_LARGE; once per session, reported at once and not stopping setup_timeout, 8.6, 10.3),
   `got event SECURITY_DIFFERS` (no argument, 8.2), and `got event SESSION_LOST arg=SECURITY` (the counter FFFFFFFF would be needed, 3.7, 8.7).
 - Counters: the four names PLAIN, NO_KEYS, REPLAY and AUTH (3.6) join the 35 above, 39 in all; a build with security off counts none of them.
@@ -253,6 +262,70 @@ A function case is a `case` block with its `ref` and one line:
 - `crc prefix=BYTES packet=BYTES -> CRC` (CRC-32/ISO-HDLC over prefix then packet, as 8 hex digits, the u32 value)
 - `cobs_encode BYTES -> BYTES` (without the delimiter)
 - `cobs_decode BYTES -> BYTES` or `-> ERROR`
+
+### Function cases of the MQTT 5 binding (`vectors/pending/mqtt.linkvec`, spec 4.7)
+
+Four more functions, also with no link. A byte string is hex as everywhere (`-` is empty), so a topic name, a prefix and a device_id are
+written as the hex of their bytes and the comment under `ref` shows them as text. A direction is the word `from-device` (the unit goes from
+the device to the host) or `to-device`. A line of these functions may be longer than 120 columns (a topic name has up to 205 bytes).
+
+- `mqtt_topic prefix=BYTES device=BYTES dir=DIR -> BYTES` or `-> ERROR`: the topic name of a PUBLISH, `<prefix>/<device_id>/<direction>`
+  (4.7 Topics). ERROR when the prefix breaks its rules (one or more levels of A-Z, a-z, 0-9, `.`, `_`, `-`, no empty level, at most 128
+  bytes, so none that starts with `$`, has a wildcard or is empty) or the device_id breaks its rules (1 to 64 bytes of the same characters
+  without `/`).
+- `mqtt_parse_topic prefix=BYTES topic=BYTES dir=DIR -> BYTES` or `-> ERROR`: the device_id of a received topic name, compared byte for byte.
+  ERROR for any name that is not `<prefix>/<device_id>/<direction>` with that prefix, that direction and a valid device_id: another direction,
+  another prefix, an extra or a missing level, an invalid device_id. The prefix given is valid.
+- `mqtt_unit_size c=N p=N topic=N props=N -> N`, `-> DOWN` or `-> INVALID_ARGUMENT`: the unit size U of 4.7 Unit size. `c` is C; `p` is the
+  Maximum Packet Size of the CONNACK, or `-` when it is absent; `topic` is the length of the topic name (the full name, also with a Topic
+  Alias); `props` is the length of the properties field with its own length byte (1 for none, 4 with a Topic Alias). U is the largest
+  payload, not above min(65535, C), whose whole PUBLISH packet is not above P: 1 + R + 2 + topic + 2 + props + U bytes, where R is the length
+  of the remaining length field of that packet (1 below 128, 2 below 16384, 3 below 2097152). When a packet of P bytes exists this is
+  U = P - H with H = 1 + R + 2 + topic + 2 + props; for P = 130 and P = 16387, the size of no packet, it is the U of P - 1. With no P it is
+  min(65535, C). `DOWN` when U is below 20: the binding does not report transport up. `INVALID_ARGUMENT` when C is below 20, whatever P is:
+  the binding refuses to start.
+- `mqtt_inflight rm=N -> N` or `-> PROTOCOL_ERROR`: the in-flight limit N, the smaller of 64 and the Receive Maximum of the CONNACK (`-` when
+  absent, 65535). `PROTOCOL_ERROR` for 0: a protocol error of the broker (MQTT 5 section 3.2.2.3.3), the binding sends DISCONNECT with reason
+  code 0x82, closes the connection and does not report transport up.
+
+### Function cases of the CAN binding (`vectors/pending/can.linkvec`, spec 4.8)
+
+Thirteen more functions, also with no link. A byte string is hex as everywhere (`-` is empty); a frame is the hex of its data bytes, as put on the bus (a
+classic frame is not padded, a CAN FD frame is filled with `CC` to a valid length, 4.8 Frames and Padding). `frame=classic` or `frame=fd` comes first and `txdl=N` second
+(TX_DL, the sender's frame data length of a first frame: 8 for classic, 8, 12, 16, 20, 24, 32, 48 or 64 for FD). A line of these functions may be longer
+than 120 columns. A number is decimal; an identifier is 8 hex digits (29 bits).
+
+- `can_fd_len n=N -> F`: the smallest frame data length of CAN FD that holds N bytes: N up to 8, else 12, 16, 20, 24, 32, 48 or 64.
+- `can_split frame=F txdl=N unit=BYTES -> FRAME FRAME ...`: the frames of one unit, in the order they are sent (the first is an SF or an FF), as 4.8 Frames
+  and Sender say: SF `0L` for 1 to 7 bytes, `00 L` for 8 up to F - 2 (FD only); an FF `1H LL` (F - 2 bytes) up to 4095, else `10 00` and the u32 (F - 6
+  bytes); CFs `2N` of F - 1 bytes, N from 1 and then modulo 16; the last CF carries what is left; FD frames filled with `CC`. The unit is 1 to 65535 bytes; a unit of 0 bytes (`unit=-`) gives the one word `INVALID_ARGUMENT` in place of frames (4.8 Unit size).
+- `can_shape frame=F txdl=N len=N -> first=BYTES f=N n1=N cfs=N lastseq=N|- lastf=N|-`: the same split for a unit of LEN bytes whose bytes are not written:
+  `first` the PCI bytes of the first frame (1 byte for an SF of 1 to 7, 2 for the other SF and for an FF, 6 for the escape), `f` its frame data length, `n1` the unit bytes in it,
+  `cfs` the number of CFs, `lastseq` the N and `lastf` the frame data length of the last CF (`-` and `-` when there is no CF). A `len` of 0 or above 65535 gives the one word `INVALID_ARGUMENT` (4.8 Unit size).
+- `can_rx max_packet=N bs=N stmin=N room=B frames=F,F,... -> ITEM ...`: a receiver that is idle gets the frames of the peer's identifier in this order (`-` is a frame
+  of no data byte); `max_packet` is its own, `bs` and `stmin` the values it announces, `room` 0 when the hand-over has no room for a unit (4.8 Receiver). The items, in order:
+  `fc:BYTES` an FC it sends (3 bytes; an FC OVFLW is `320000`, 4.8 Frames), `unit:BYTES` a unit it hands over, and as the last
+  item `ctr=NAME,NAME` the counters that go up, each name as often as it goes up, compared as a multiset, in any order (`ctr=-` for none). A line with no `ctr=` does not check the counters
+  (the format allows it; every `can_rx` line of the file has one). `-` alone: no FC, no unit, no `ctr=` check. The counters are CAN_BAD_FRAME, CAN_UNEXPECTED, CAN_SEQ and CAN_RX_FULL.
+  The timeouts are not part of it: no time passes between two frames.
+- `can_fc bs=N stmin=N -> BYTES`: the FC CTS that a receiver announces: `30`, BS, STmin (STmin 0 to 127, whole milliseconds).
+- `can_fc_parse frame=BYTES -> cts bs=N stmin=MS`, `-> wait`, `-> ovflw`, `-> abort` or `-> bad_frame`: what a sender that waits for an FC takes from one: the flow status 0 CTS with BS and the
+  STmin in milliseconds (0 to 127 as it is; 241 to 249 are 100 to 900 microseconds, which the sender rounds up to 1; any other value is 127), 1 WAIT, 2 OVFLW, 3 to 15 abort (the transfer is
+  aborted); `bad_frame` for a frame too short for its PCI (an FC has 3 bytes; the BS and STmin of a WAIT or OVFLW are not looked at). Bytes after the third are padding.
+- `can_fc_seq frames=F,F,... -> ITEM ...`: the FCs that a sender gets from its peer, in this order, while it waits: after its FF, and after each CTS for the next block (4.8 Sender; the CFs between are not part of it). Each frame is read as `can_fc_parse` reads it. Items, in order: `cts:BS:MS` for each CTS (STmin read as there; the count of WAITs starts again at 0 after it); `abort` when the sender aborts (an OVFLW, a status of 3 to 15 or the 4th WAIT in a row for one block; no case has a frame after it); `waiting` as the last item when the frames end and the sender still waits; and, last, `ctr=NAME,NAME` the counters (CAN_FC_ABORT, CAN_BAD_FRAME), as for `can_rx`. A WAIT has no item. A malformed frame (`bad_frame`) is counted CAN_BAD_FRAME, ignored, and neither a WAIT nor the end of a series.
+- `can_id_fixed p=N ta=N sa=N -> ID`: the identifier of a frame of the fixed 29-bit form from node SA to node TA with priority P (0 to 7): (P << 26) | 0xDA0000 | (TA << 8) | SA (4.8 Addressing).
+- `can_id_pair own=N peer=N p=N q=N -> tx=ID rx=ID`: the pair of a node with address OWN: tx is `can_id_fixed p=P ta=PEER sa=OWN` (this node's priority), rx is `can_id_fixed p=Q ta=OWN sa=PEER` (the
+  peer's priority; the peer's tx_id is this node's rx_id).
+- `can_id_accept own=N peer=N id=ID -> yes|no`: whether a node with address OWN and peer address PEER takes a frame of that 29-bit identifier: bits 25 to 0 must be 0xDA, OWN as TA, PEER as SA;
+  bits 28 to 26 (the priority) are not looked at.
+- `can_id_explicit tx=ID rx=ID bits=11|29 -> ok|INVALID_ARGUMENT`: the explicit pair of identifiers (4.8 Addressing): `ok` when each is within its format (at most 0x7FF, or 0x1FFFFFFF; the identifiers are 8 hex digits in both formats) and the two differ, else `INVALID_ARGUMENT`.
+- `can_max_packet u=N -> N`: the default own max_packet of a unit size U: U - 4.
+- `can_unit_size u=N peer=N -> N`: the largest unit this node sends: its packet size min(U - 4, the peer's max_packet) (4.2) plus the trailer, so min(U, peer + 4); 4096 and more uses the escape of the first frame.
+
+Where 4.8 refuses a setting out of its range (What a deployment configures), the result is the one word `INVALID_ARGUMENT` in place of the value: `can_fc` (STmin above 127, BS above 255), `can_id_fixed` (P above 7, TA or SA above 255), `can_id_pair` and `can_id_accept` (the same for their numbers, and own address equal to the peer's), `can_max_packet` and `can_unit_size` (U below 24 or above 65535).
+
+A runner of `can.linkvec` needs these thirteen functions and the words above. The state machine of 4.8 (the four timeouts, STmin as a delay, bus-off) needs time and frames
+and is not in the file.
 
 ## 3. How a harness runs a link case
 
@@ -313,7 +386,7 @@ library only; every file is at most 200 lines and every function has a docstring
 | `lk_jumps` | `JUMPS`: the clock jumps of spec 13 (2^31 ms, 25 days, 2^32 + 50 ms) as (name, ms, text) |
 | `lk_strm`, `lk_strm_check` | the packets of the five stream kinds, `Sender` and `Receiver` (the credit rules of 7.7), `SPair` (a Pair with a stream_window); `lk_strm_check.run()` asserts X8, section 15 and the HELLO byte 15 (called by `lk_selfcheck`) |
 | `gen_strm_sc`, `gen_strm_sc2`, `gen_strm_lib` | `Sc` and `Sx`, the script of one streaming call (seq, credit, CAN_SEND flag), `SVec`, `caller`, `callee`, `pay` |
-| `lk_x25519`, `lk_chacha`, `lk_noise`, `lk_noise_run`, `lk_noise_check`, `lk_noise_cmp` | X25519, ChaCha20-Poly1305 and the Noise handshake of 10.3 from RFC 7748, RFC 8439 and Noise revision 34, checked against the RFCs and one cacophony vector (`vectors/third_party/noise/`); `lk_noise_cmp` also against the `cryptography` package, outside the normal run. For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1). |
+| `lk_x25519`, `lk_chacha`, `lk_noise`, `lk_noise_run`, `lk_noise_check`, `lk_noise_cmp` | X25519, ChaCha20-Poly1305 and the Noise handshake of 10.3 from RFC 7748, RFC 8439 and Noise revision 34, checked against the RFCs and one cacophony vector (`vectors/third_party/noise/`; the same entry is in `vectors/noise/`, which `tools/check_noise_vectors.sh` guards by hash, see its README); `lk_noise_cmp` also against the `cryptography` package, outside the normal run. For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1). |
 | `lk_seal`, `lk_seal_flow`, `lk_seal_pair`, `lk_seal_check` | the protected session (3.7, 10.3): prologue, `Run` of one handshake, `seal`, `Flow` (sealed packets with the counters of both directions), `SPair`, and a check against 10.10. Crypto only through the `lk_noise*` modules. For test vectors only, never for a product: a runtime takes these primitives from a maintained library (spec 10.1). |
 | `gen_bad_lib` | `A` (default link), `Raw`, `pub`, `drop(...)`, `probe_ack`, `probe_be`, `probe_ping` |
 
@@ -322,7 +395,8 @@ library only; every file is at most 200 lines and every function has a docstring
 - **Width.** A byte string of 32 bytes or more can make a line longer than 120 columns (the 254 and 255 byte COBS rows of 4.4,
   the 1024-byte transfers of X6, the 40-byte publish of X4, and every publish, call, rx, tx or got line with such a payload). The files allow this for such lines and for nothing else
   (`check_vectors.sh` enforces it); the format has no continuation line. Such lines are in every file but crc_binding and sequence.
-- **Function cases** sit in `case` ... `end` blocks; the format did not say.
+- **Function cases** sit in `case` ... `end` blocks; the format did not say. The MQTT and CAN functions (above) are lines of hex that may pass 120 columns;
+  `check_vectors.sh` lets a line that begins with `mqtt_` or `can_` do so.
 - **`clock MS`** (added to "linkvec 1"): sets the time of the case without entering the core, so that a timer can be due at the time
   of the next step (spec 1: every entry runs the timers that are due first). `check_vectors.sh` also checks that `now` and `clock`
   never go back inside a case.
@@ -391,5 +465,8 @@ Not covered by any vector:
   default. The format would need "a key not given is not passed to the core", or a 0 for these keys.
 - An mtu above 65535 (4.2): INVALID_ARGUMENT in both APIs; no vector gives one (see `set_mtu`).
 - Streaming: no vector has a window above 15 (W is 4 bits).
+- A failure of the crypto interface at run time (10.3, "Failure of the crypto interface": UNSUPPORTED at the responder, a refusal at the initiator, the cause SECURITY
+  for a failed seal, AUTH for a failed open): the step `crypto_fail` (see "Protected sessions") is defined, but no runner implements it and no case uses it, so no
+  shared case checks these rules. Each runtime tests them itself (runtime-go: a provider that fails call number N, run for every N over a whole session at each side).
 - Format limits (not the spec): a `reply()` result other than those listed cannot be written; the format has no step that reads the
   codec of a direction (tx_codec, rx_codec of 9.2), so only its effects (NO_CODEC, NO_COMMON_CODEC) are checked.

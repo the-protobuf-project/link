@@ -74,7 +74,8 @@ message ConfigureReportingRequest {
 
 // The reporting interval the device uses after the change.
 message ConfigureReportingResponse {
-  // The interval now in use, which may be longer than asked if the device cannot sample that fast.
+  // The interval now in use, which is the one asked: the device never changes a value. A value outside the range of the
+  // request is refused with INVALID_ARGUMENT, and then there is no response.
   google.protobuf.Duration interval = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 

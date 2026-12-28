@@ -1,6 +1,7 @@
 //! The keys of link.yaml that belong to services and to the run: services[], table and removed_services (generator.md 2.4).
 
 use super::read::{keys, text};
+use super::{go, rust};
 use crate::keys::{ident, ident_as};
 use crate::names::is_ident;
 use crate::yaml::{Node, V};
@@ -20,6 +21,14 @@ pub struct ServiceRule {
     pub kotlin_name: Option<String>,
     /// The path without extension of the files NAME.link.h, NAME.link.c and NAME.link.hpp of this service.
     pub file_stem: Option<String>,
+    /// Go package of the generated file: the directory a/b/link, and after a semicolon the package name.
+    pub go_package: Option<String>,
+    /// Go name of the service object and of the file NAME.link.go (its snake case).
+    pub go_name: Option<String>,
+    /// Directory of the Rust file of this service below the output root.
+    pub rust_dir: Option<String>,
+    /// Rust name of the service type and, in snake case, of the file NAME_link.rs.
+    pub rust_name: Option<String>,
 }
 
 /// The table: key of link.yaml; each None is the default of 2.4, which the model fills in.
@@ -35,6 +44,10 @@ pub struct TableRule {
     pub kotlin_package: Option<String>,
     /// table.kotlin_name.
     pub kotlin_name: Option<String>,
+    /// table.go_package: the directory of the Go table unit, and after a semicolon the package name.
+    pub go_package: Option<String>,
+    /// table.rust_dir: the directory of the Rust table unit; empty is the output root.
+    pub rust_dir: Option<String>,
 }
 
 /// One entry of removed_services: a service full name and its line in link.yaml.
@@ -46,7 +59,8 @@ pub struct Removed {
     pub name: String,
 }
 
-const SERVICE_KEYS: [&str; 6] = ["match", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name", "file_stem"];
+const SERVICE_KEYS: [&str; 10] =
+    ["match", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name", "file_stem", "go_package", "go_name", "rust_dir", "rust_name"];
 const OUTPUT_ENDINGS: [&str; 7] = [".proto", ".h", ".c", ".hpp", ".kt", ".json", ".link"];
 
 fn file_stem(n: &Node) -> Result<Option<String>, String> {
@@ -78,6 +92,10 @@ pub fn services(list: &[Node]) -> Result<Vec<ServiceRule>, String> {
             kotlin_package: ident(s, "kotlin_package", true)?,
             kotlin_name: ident(s, "kotlin_name", false)?,
             file_stem: file_stem(s)?,
+            go_package: go::dir(s, "go_package", "services[].go_package")?,
+            go_name: go::name(s)?,
+            rust_dir: rust::dir(s, "rust_dir", "services[].rust_dir")?,
+            rust_name: rust::name(s)?,
         });
     }
     Ok(out)
@@ -109,13 +127,15 @@ fn snake_name(n: &Node) -> Result<Option<String>, String> {
 /// Reads the table key; None is the key absent.
 pub fn table(n: Option<&Node>) -> Result<TableRule, String> {
     let Some(n) = n else { return Ok(TableRule::default()) };
-    keys(n, &["name", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name"], "table")?;
+    keys(n, &["name", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name", "go_package", "rust_dir"], "table")?;
     Ok(TableRule {
         name: snake_name(n)?,
         c_prefix: ident_as(n, "c_prefix", false, "table.c_prefix")?,
         cpp_namespace: namespace(n, "cpp_namespace")?,
         kotlin_package: ident_as(n, "kotlin_package", true, "table.kotlin_package")?,
         kotlin_name: ident_as(n, "kotlin_name", false, "table.kotlin_name")?,
+        go_package: go::dir(n, "go_package", "table.go_package")?,
+        rust_dir: rust::dir(n, "rust_dir", "table.rust_dir")?,
     })
 }
 

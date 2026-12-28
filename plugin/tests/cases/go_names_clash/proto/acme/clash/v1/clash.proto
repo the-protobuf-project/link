@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package acme.clash.v1;
+
+option go_package = "example.test/gen/acme/clash/v1;clashv1";
+
+// A service with a method whose port type is the id constant of another.
+service Clash {
+  // Reads a value.
+  rpc Foo(FooRequest) returns (FooResponse);
+
+  // Reads another value; the id constant of Foo is ClashFooID, the port type of this one too.
+  rpc FooID(FooRequest) returns (FooResponse);
+}
+
+message FooRequest {
+  int32 value = 1;
+}
+
+message FooResponse {
+  int32 value = 1;
+}

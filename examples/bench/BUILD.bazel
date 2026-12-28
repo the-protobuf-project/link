@@ -1,0 +1,7 @@
+"""The bench example as a Bazel package: it only exports the serialized descriptor set of its proto, for the benchmark programs of other modules."""
+
+package(default_visibility = ["//visibility:public"])
+
+# The FileDescriptorSet of proto/tpp/bench/v1/bench.proto with its imports (README.md says which command writes it and
+# tools/check_bench_descriptor.sh checks it). Other modules read it as @tpp_link//examples/bench:bench.binpb.
+exports_files(["bench.binpb"])

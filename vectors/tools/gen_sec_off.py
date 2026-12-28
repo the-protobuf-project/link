@@ -21,7 +21,7 @@ def off_vs_required(v):
             steps += [p.rx(secure(0, p.run().payload(1))), p.tx(P.ack_final(0, 4, 0))]
             text = "the peer (B, required) sends message 1: UNSUPPORTED"
         v.case("off_%s_peer_required" % role.lower(), "10.2, 8.6: off, %s; no event; the SETUP is not acknowledged" % text, p,
-               steps + ["tx -", "now 2000", p.tx(setup), "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO",
+               steps + ["tx -", "now 2000", p.tx(setup), renew(p)[0], "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO",
                         noprot(), count(REFUSED_UNSUPPORTED=0 if p.second else 1)])
 
 
@@ -35,7 +35,8 @@ def required_vs_off(v):
     q = SPair("qa", role="A", peer=dict(secure=0))
     v.case("required_a_peer_off_responder", "8.2 step 3, 8.6: SECURITY_DIFFERS once; the plain SETUP is PLAIN; SETUP_TIMEOUT", q,
            [go(v, q, "estab"), q.rx(q.hello_pr(1, q.nonce)), "tx -", q.rx(P.data(0, P.SETUP, 0, q.setup_payload("pr"), True)),
-            "tx -", "now 2000", "tx -", "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO", noprot(PLAIN=1)])
+            "tx -", "now 2000", "tx -", renew(q)[0], "now 10000", "got event SESSION_LOST arg=SETUP_TIMEOUT", "state HELLO",
+            noprot(PLAIN=1)])
 
 
 def off_everywhere(v):

@@ -1,0 +1,1 @@
+target=go,config=link.yaml,api=service,role=device

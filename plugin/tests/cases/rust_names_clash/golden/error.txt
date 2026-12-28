@@ -1,0 +1,1 @@
+--link_out: acme.clash.v1.Clash.Foo_Bar and acme.clash.v1.Clash.Foo__Bar: both write the Rust member foo_bar (the member of the first, the member of the second); rename one of the methods in the proto

@@ -1,0 +1,12 @@
+version: v1
+max_message: 256
+methods:
+  - match: "acme.paths.v1.Paths.Loop"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.paths.v1.Paths.Type"
+    channel: 3
+# The messages of the application's prost-build live under crate::pb, and those of acme.shared.v1 in a crate of their own.
+rust_crate: crate::pb
+rust_paths:
+  acme.shared.v1: ::shared_protos::level

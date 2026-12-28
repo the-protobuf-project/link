@@ -1,0 +1,145 @@
+{
+  "channels_needed": 5,
+  "digests": [
+      "00000000",
+      "c6b7cf6a",
+      "ee10d199",
+      "f36a182f",
+      "c98774f5"
+  ],
+  "entries": [
+    {
+      "digest": "c6b7cf6a",
+      "hash": "07c350fa",
+      "id": 32,
+      "input": "tpp.bench.v1.EchoDataRequest",
+      "kind": "call",
+      "name": "tpp.bench.v1.Bench.EchoData",
+      "output": "tpp.bench.v1.EchoDataResponse",
+      "removed": false
+    },
+    {
+      "digest": "ee10d199",
+      "hash": "43773874",
+      "id": 33,
+      "input": "tpp.bench.v1.FeedItemsRequest",
+      "kind": "server_stream",
+      "name": "tpp.bench.v1.Bench.FeedItems",
+      "output": "tpp.bench.v1.FeedItemsResponse",
+      "removed": false
+    },
+    {
+      "digest": "f36a182f",
+      "hash": "5657603e",
+      "id": 34,
+      "input": "tpp.bench.v1.PublishReadingRequest",
+      "kind": "topic",
+      "name": "tpp.bench.v1.Bench.PublishReading",
+      "output": "tpp.bench.v1.PublishReadingResponse",
+      "removed": false
+    },
+    {
+      "digest": "c98774f5",
+      "hash": "dd0f99e2",
+      "id": 35,
+      "input": "tpp.bench.v1.SinkItemsRequest",
+      "kind": "client_stream",
+      "name": "tpp.bench.v1.Bench.SinkItems",
+      "output": "tpp.bench.v1.SinkItemsResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 1536,
+  "schema_digest": {"hex": "6784e700", "u32": 15172711},
+  "services": [
+    {
+      "c_prefix": "bench_link",
+      "cpp_namespace": "tpp::bench::v1::link",
+      "doc": "The service of the Link benchmarks (docs/benchmarks.md).",
+      "file": "tpp/bench/v1/bench.proto",
+      "full_name": "tpp.bench.v1.Bench",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 8000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Returns the bytes it was sent, unchanged.",
+          "full_name": "tpp.bench.v1.Bench.EchoData",
+          "id": 32,
+          "idempotent": true,
+          "input": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.EchoDataRequest", "max_size": 1027},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "echo_data",
+          "output": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.EchoDataResponse", "max_size": 1027},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 3,
+          "deadline_ms": 60000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sends count items, numbered from 0, each with data_len bytes of data.",
+          "full_name": "tpp.bench.v1.Bench.FeedItems",
+          "id": 33,
+          "idempotent": false,
+          "input": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.FeedItemsRequest", "max_size": 7},
+          "kind": "server_stream",
+          "method_class": "custom",
+          "name": "feed_items",
+          "output": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.FeedItemsResponse", "max_size": 1032},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 4,
+          "deadline_ms": 60000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Receives items and replies with how many it got and how many bytes of data they held.",
+          "full_name": "tpp.bench.v1.Bench.SinkItems",
+          "id": 35,
+          "idempotent": false,
+          "input": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.SinkItemsRequest", "max_size": 1032},
+          "kind": "client_stream",
+          "method_class": "custom",
+          "name": "sink_items",
+          "output": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.SinkItemsResponse", "max_size": 22},
+          "position": 4,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 1,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "Publishes one counter value.",
+          "full_name": "tpp.bench.v1.Bench.PublishReading",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "tpp/bench/v1/bench.proto", "fixed": false, "full_name": "tpp.bench.v1.PublishReadingRequest", "max_size": 9},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "publish_reading",
+          "output": {"file": "tpp/bench/v1/bench.proto", "fixed": true, "full_name": "tpp.bench.v1.PublishReadingResponse", "max_size": 0},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "bench",
+      "package": "tpp.bench.v1"
+    }
+  ],
+  "stream_window_needed": 1
+}

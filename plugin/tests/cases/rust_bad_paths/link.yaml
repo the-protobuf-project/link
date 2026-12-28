@@ -1,0 +1,4 @@
+version: v1
+max_message: 256
+rust_paths:
+  acme.shared.v1: "crate::type"

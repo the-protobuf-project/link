@@ -109,6 +109,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         schema,
         channels_needed,
         table,
+        go_types: Default::default(),
         max_message: cfg.max_message,
         warnings,
         lock_text,
@@ -119,5 +120,7 @@ pub fn build(req: &Request, opts: &Opts, cfg: &Config, facts: &Facts, old: Optio
         return Err(clashes);
     }
     super::kotlin::finish(&mut model, cfg, opts)?;
+    super::go::finish(&mut model, req, cfg, opts)?;
+    super::rust::finish(&mut model, cfg, opts)?;
     Ok(model)
 }

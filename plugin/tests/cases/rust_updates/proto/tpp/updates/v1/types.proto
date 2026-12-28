@@ -1,0 +1,162 @@
+syntax = "proto3";
+
+package tpp.updates.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "tpp/updates/v1/enums.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "TypesProto";
+option java_package = "dev.tpp.updates.v1";
+
+// A release version: the four numbers of MCUboot's own image version, ordered major, minor, revision, build.
+message Version {
+  // The major number.
+  int32 major = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 255}
+  ];
+
+  // The minor number.
+  int32 minor = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 255}
+  ];
+
+  // The revision number.
+  int32 revision = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 65535}
+  ];
+
+  // The build number. It is ordered after the revision: a build is not newer across a changed revision.
+  int64 build = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+}
+
+// A signed release description. The body is the fixed 108-byte binary manifest and travels as opaque bytes, so the bytes
+// that were signed are the bytes that are checked, with no re-encoding on either side.
+message SignedManifest {
+  // The signed bytes, as sent, byte for byte. Never re-encoded.
+  bytes body = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).bytes = {len: 108}
+  ];
+
+  // Which of the application's public keys verifies the signature. It is outside the signed bytes: a wrong id fails the
+  // check and cannot make a bad signature good.
+  int64 key_id = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The signature over the body, 64 bytes in version 1. The algorithm is named inside the body.
+  bytes signature = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).bytes = {max_len: 64}
+  ];
+}
+
+// The facts of a device that an updater needs before it offers a release.
+message DeviceInfo {
+  // The build family as one identifier chosen by the product: build name, board and chip.
+  bytes product_id = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes = {len: 16}
+  ];
+
+  // The hardware revision number of this board.
+  int32 hw_rev = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 31}
+  ];
+
+  // The version of the running image.
+  Version running_version = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The lowest security version the device accepts.
+  int64 security_floor = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // True when the running image is confirmed; false in a trial boot.
+  bool running_confirmed = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // A bit set of what the device can do: bit 0 resume at an offset, 1 trial boot, 2 rollback in a trial, 3 signature
+  // algorithm Ed25519, 4 signature algorithm ECDSA P-256, 5 host confirm mode, 6 self confirm mode. Other bits are zero.
+  int32 capabilities = 6 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 2147483647}
+  ];
+
+  // The largest chunk the device takes now, a multiple of 16, at most 240: the lesser of its staging buffer and the
+  // link's largest message (256) minus 16.
+  int32 max_chunk = 7 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 16, lte: 240}
+  ];
+
+  // The largest image in bytes that the target slot holds, trailer excluded.
+  int64 slot_capacity = 8 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The erase unit of the target slot in bytes. Durable offsets are multiples of it.
+  int64 erase_size = 9 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+}
+
+// The state of one update attempt on the device.
+message AttemptStatus {
+  // The attempt, chosen by the updater: a nonzero number picked at random for each decision to offer a release.
+  sfixed32 attempt_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The stage the attempt is in.
+  UpdateState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Why the attempt ended badly or an offer was refused; unspecified otherwise.
+  UpdateReason reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The bytes of the image the device holds: live while the device runs, the last durable offset after a restart.
+  int64 offset = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The image size in bytes, from the manifest.
+  int64 size = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // The version that ran when the attempt began.
+  Version previous_version = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The version that was offered.
+  Version target_version = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The SHA-256 of the image, from the manifest. The updater compares it with its own.
+  bytes image_digest = 8 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes = {len: 32}
+  ];
+
+  // The security version of the offered image, from the manifest.
+  int64 security_version = 9 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+  ];
+
+  // Why the boot that found a rollback happened, a platform code from 0 to 7; zero otherwise.
+  int32 reset_reason = 10 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 7}
+  ];
+}

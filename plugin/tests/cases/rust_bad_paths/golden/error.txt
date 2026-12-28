@@ -1,0 +1,1 @@
+--link_out: link.yaml line 4: rust_paths: the value for acme.shared.v1 must be a Rust module path (identifiers separated by ::, optionally starting with :: or with crate, self or super), found "crate::type"

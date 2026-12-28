@@ -1,0 +1,1 @@
+--link_out: acme.clash.v1.Clash.Foo and acme.clash.v1.Clash.FooID: both write the Go type ClashFooID (the id constant of the first, the port type of the second); rename one of the methods in the proto

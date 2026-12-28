@@ -1,0 +1,23 @@
+{
+ "format": "tpp-link-known-issues/1",
+ "issues": [
+  {
+   "id": "mqtt-stall-cdevice",
+   "status": "open",
+   "transport": "mqtt",
+   "device_runtimes": [
+    "c",
+    "cpp"
+   ],
+   "issue": "link#22",
+   "text": "about 1 % of the calls took 200 to 400 ms with a C or C++ device (sample text for the test)."
+  },
+  {
+   "id": "old-one",
+   "status": "fixed",
+   "transport": "udp",
+   "issue": "link#0",
+   "text": "a fixed issue is not printed."
+  }
+ ]
+}

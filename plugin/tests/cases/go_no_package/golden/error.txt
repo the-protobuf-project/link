@@ -1,0 +1,1 @@
+--link_out: acme/thermo/v1/thermo.proto: go: the payload types of this file have no Go package; set option go_package in the proto, or go_packages in link.yaml ("acme/thermo/v1/thermo.proto": "example.com/gen/pkg;name")

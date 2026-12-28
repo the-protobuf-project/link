@@ -108,10 +108,29 @@ cases!(kotlin_acked);
 cases!(kotlin_acme, kotlin_acme_device, kotlin_acme_host, kotlin_stream, kotlin_stream_device, kotlin_stream_host);
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter, nanopb_options, starter_nanopb);
+cases!(updates, updates_device, updates_host, updates_nanopb);
+cases!(bench, bench_device, bench_host, bench_nanopb, kotlin_bench_device, kotlin_bench_host);
+cases!(go_bench, go_bench_device, go_bench_host, rust_bench, rust_bench_device, rust_bench_host);
+cases!(go_updates, go_updates_device, go_updates_host, rust_updates, rust_updates_device, rust_updates_host);
 cases!(two_services_one_package, two_services_two_packages);
 cases!(starter_device, starter_host, two_services_one_package_device, two_services_one_package_host);
 cases!(two_services_two_packages_device, two_services_two_packages_host);
 cases!(subset_run, subset_run_check, imported_only, removed_service_ok, removed_service_live);
 cases!(clash_names, clash_macro, clash_cpp);
 cases!(clash_c_methods, clash_c_reserved, clash_table_c, clash_table_cpp, clash_constants, clash_cpp_members);
+cases!(go_starter, go_starter_device, go_starter_host, go_stream, go_acme, go_two_packages, go_acked);
+cases!(go_topics);
+cases!(go_no_package, go_keyword_package, go_table_clash, go_package_clash, go_names_clash);
+cases!(
+    rust_starter,
+    rust_starter_device,
+    rust_starter_host,
+    rust_stream,
+    rust_acme,
+    rust_two_packages,
+    rust_acked,
+    rust_topics,
+    rust_paths
+);
+cases!(rust_names_clash, rust_package_clash, rust_bad_paths, rust_payload_clash);
 cases!(cpp_acme, cpp_acme_device, cpp_acme_host, cpp_stream, cpp_stream_device, cpp_stream_host, cpp_member_clash);

@@ -1,0 +1,6 @@
+version: v1
+max_message: 64
+methods:
+  - match: "acme.topics.v1.Sensor.*"
+    kind: topic
+    direction: device_to_host

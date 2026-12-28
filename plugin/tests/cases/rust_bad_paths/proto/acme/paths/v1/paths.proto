@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package acme.paths.v1;
+
+import "acme/shared/v1/shared.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+
+// A service for the Rust names of the payloads and of the members: keywords, nested messages, a package that is mapped, and the
+// messages of google.protobuf.
+service Paths {
+  // Takes a nested message and answers nothing (an Empty reply is the unit type).
+  rpc Type(Outer.Inner) returns (google.protobuf.Empty);
+
+  // Takes a Duration and answers a message of another package.
+  rpc Match(google.protobuf.Duration) returns (acme.shared.v1.Level);
+
+  // Takes a message of another package and answers an outer message.
+  rpc Self(acme.shared.v1.Level) returns (Outer);
+
+  // Publishes a nested message.
+  rpc Loop(Outer.Inner) returns (LoopResponse);
+}
+
+message Outer {
+  int32 outer = 1;
+  message Inner {
+    int32 inner = 1;
+  }
+}
+
+message LoopResponse {}

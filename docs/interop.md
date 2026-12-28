@@ -1,9 +1,9 @@
 # Link interop test: the linkpeer 1 protocol
 
-Two Link runtimes (one in C, one in Kotlin, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
+Two Link runtimes (one in C, one in Kotlin, one in Go, or any mix) run in two processes. An orchestrator owns the clock, the bad link and the
 traffic; each peer holds one link and does only what a command line tells it. Everything is text on the peer's stdin and stdout, so a
 peer can be written from this page alone. There are two profiles: lockstep (sections 1 to 5: the orchestrator owns the clock) and real time over
-UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin (api.md sections 2 and 7 give the
+UDP (section 6: each peer owns its socket and clock). The C side is link/tests/interop in the runtime-cpp repository, the Kotlin side link/tests/interop in runtime-kotlin, the Go side link/internal/peer and link/cmd/linkpeer in runtime-go (section 9; api.md sections 2 and 7 give the
 API a peer wraps; spec.md section 7.6 gives the checks; section 8 adds streaming calls).
 
 <p align="center">
@@ -30,7 +30,7 @@ API a peer wraps; spec.md section 7.6 gives the checks; section 8 adds streaming
 
 | command | effect (C function; a Kotlin peer calls its equivalent) |
 |---|---|
-| init | builds a link in CLOSED, config below; calling it again builds a fresh one (the nonce count starts at 0); a refused one is described below |
+| init | builds a link in CLOSED, config below; calling it again builds a fresh one (the nonce count starts at 0); a refused one is described below; a peer started with a key makes the link a required side (section 10.3) |
 | up, down | transport_up with the next nonce (also when the link is not CLOSED and the core ignores it); transport_down |
 | close | tpp_link_close, reason 0 (open results end UNAVAILABLE, no LOST event) |
 | restart | a reboot: transport_down (its results and LOST are reported), discard the link, build a new one with the config of the last init, up. rc is that of the up |
@@ -69,7 +69,7 @@ Every command is answered by lines in this order, the last of them ending the an
 | request CALL CHANNEL ID DEADLINE_MS HEX | on_request ran with call id CALL. The handler returns OK and does not reply: the orchestrator does, later |
 | done TAG STATUS | the end of an acknowledged publish or a ping (on_result; STATUS 0..16 as in api.md section 6.1) |
 | result TAG STATUS HEX | the end of a call; HEX is the response (or the error detail, or '-') |
-| event NAME ARG | on_event: NAME is OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN, CALL_CANCELLED, CALL_EXPIRED, REQUEST_END or STREAM_FAILED (codes 1..12; the last two are in section 8.3); ARG is the signed number |
+| event NAME ARG | on_event: NAME is OPEN, LOST, CAN_SEND, NAMES_DIFFER, SCHEMAS_DIFFER, INCOMPATIBLE, NO_CODEC, NOT_OPEN, CALL_CANCELLED, CALL_EXPIRED, REQUEST_END, STREAM_FAILED, SECURITY_REFUSED or SECURITY_DIFFERS (codes 1..14; REQUEST_END and STREAM_FAILED are in section 8.3, the last two in section 10.4); ARG is the signed number |
 | unit HEX / none | answer of poll: the next unit, or none (none also when poll_send fails: the rc line then holds its negative code) |
 | deadline MS / none | answer of deadline |
 | counters V1 .. V10 | packets_in packets_out retransmits sessions_opened sessions_lost would_block calls_expired handler_bad_result refused_busy drop_no_slot |
@@ -241,6 +241,10 @@ Real-time profile (section 6), in addition to items 1 and 4 (the tag table also 
 11. quit (or the end of stdin): print counters (ten zeros before init) and bye, exit 0. Keep no state between processes: a restart is a kill and a fresh start.
 12. Try it: "interop --udp --a 'java -jar peer.jar' --b peer --profile none --seeds 3 --messages 500"; then --restarts 1, then --mtu 24; then --profile mild once your peer implements --bad.
 
+Protected peers (section 10, lockstep profile only):
+
+13. Take `--key HEX64`, `--key-id N` and `--wrong-key`, exit 2 before the banner for a bad option or a build with no crypto provider, make the link required after every init and restart, and print the lines SECURITY_REFUSED, SECURITY_DIFFERS and LOST 7 (section 10.7).
+
 ## 8. Streaming calls (lockstep profile)
 
 Streaming calls (spec.md section 7.7, C ABI 1.1) add one optional word to init, four commands, two answer lines and two events to the lockstep profile. They change nothing
@@ -342,8 +346,87 @@ A call that ends UNAVAILABLE is not a failure but it is not an item count either
 
 ### 8.7 The tests, and the Kotlin peer
 
-The tests are in link/tests/interop/BUILD.bazel and stream_tests.bzl of runtime-cpp: for each pairing cc, ck, kc and kk (c = the C peer, k = the Kotlin peer, the first letter is side A): the scenarios (`stream_scenarios_*_test`), the long runs mild (window 4,4), reorder-heavy (windows 1,15) and harsh (windows 15,2, calls of 60 items), and for the three pairings with a Kotlin peer the equality tests (`stream_equal_*_test`): the same run with the Kotlin peer on one side or both must write the same trace as two C peers, byte for byte. `stream_fault_dup_delivery_test` has the C peers deliver every item twice and expects the run to fail.
+The tests are in link/tests/interop/BUILD.bazel and stream_tests.bzl of runtime-cpp: for each pairing cc, ck, kc and kk (c = the C peer, k = the Kotlin peer, the first letter is side A; with the Go peer, g, also cg and gc): the scenarios (`stream_scenarios_*_test`), the long runs mild (window 4,4), reorder-heavy (windows 1,15) and harsh (windows 15,2, calls of 60 items), and for the three pairings with a Kotlin peer the equality tests (`stream_equal_*_test`): the same run with the Kotlin peer on one side or both must write the same trace as two C peers, byte for byte. `stream_fault_dup_delivery_test` has the C peers deliver every item twice and expects the run to fail.
 
 The tests of a pairing with a k run `run_cross.sh`. The Kotlin peer is a program of the other repository, so it must be built there before: `cd runtime-kotlin && bazelisk build //link/tests/interop:peer_deploy.jar --repo_env=ANDROID_HOME=...`. The script finds the jar at `TPP_KOTLIN_PEER_JAR`, or at ../runtime-kotlin/bazel-bin/link/tests/interop/peer_deploy.jar next to the repository, and java at `TPP_JAVA`, `JAVA_HOME`, or on the path. When the jar or java is missing the test **fails** and prints the command to build it; only with `TPP_INTEROP_KOTLIN=skip` in the test environment does it print SKIPPED and pass, and that run proves nothing about the Kotlin peer. The test log names both peers in its first line (`peers: A=k B=c (c = C peer ..., k = Kotlin peer ...peer_deploy.jar)`) and the header of the orchestrator prints the two command lines.
 
 The Kotlin side of the peer (runtime-kotlin/link/tests/interop) has the same commands, and its own tests (StreamTest in the peer test suite) run one pair of Kotlin peers through the grammar of this section, with no bad link.
+
+## 9. The peers, and how to build the Go one
+
+| peer | where | built with | profiles |
+|---|---|---|---|
+| C | link/tests/interop of runtime-cpp | `bazelisk build //link/tests/interop:peer` | lockstep, real time with `--bad`, streaming (section 8) |
+| Kotlin | link/tests/interop of runtime-kotlin | `bazelisk build //link/tests/interop:peer_deploy.jar`, run as `java -jar` (section 8.7) | lockstep, real time without `--bad`, streaming |
+| Go | link/cmd/linkpeer of runtime-go (the code is link/internal/peer) | `cd link && go build -o linkpeer ./cmd/linkpeer`: one static binary | lockstep, real time without `--bad`, streaming |
+
+The Go peer's lockstep profile drives `core.Core` alone, with the time of each command: no goroutine, no clock. Its real-time profile is one owner goroutine over the same
+core and a UDP socket on 127.0.0.1 (a reader goroutine for stdin and one for the socket only pass lines and datagrams on). Like the Kotlin peer it has no bad link of its own: it exits with 2 for
+`--bad` (section 6.1), so the orchestrator runs it with `--profile none` in real time; the bad link of a lockstep run is the orchestrator's.
+
+The tests of the C and Go pairings (cg: the C peer is side A and the Go peer side B; gc: the other way) are in link/tests/interop of runtime-cpp (go_tests.bzl and stream_tests.bzl). They run
+`run_cross.sh` with a g in the pairing, which finds the binary at `TPP_INTEROP_GO` or at ../runtime-go/link/linkpeer next to that repository. The binary is no input of Bazel: the tests are tagged `external`
+and `local`, and `bazelisk test --test_env=TPP_INTEROP_GO=PATH` hands the path over. With `TPP_INTEROP_GO=skip` every such test prints SKIPPED and passes, and counts for nothing. A missing binary
+fails the test and the message gives the go build command. A binary older than the newest non-test .go file of the packages it is built from (`cmd/linkpeer`, `internal/peer`, `core`, `wire`, and go.mod,
+go.sum) fails it too, naming that file; those files are looked for in the folder named by `TPP_GO_SOURCES`, else in the nearest parent folder of the binary that holds go.mod and cmd/linkpeer.
+
+## 10. Protected peers (lockstep profile)
+
+A peer is a *required* side (spec.md section 10.2) when it is started with a pre-shared key. The protocol does not change: the banner is still "linkpeer 1", the commands and answers of sections 1 to 3 and 8 keep their grammar, and the key is given on the command line of the peer, never by a line. The options and lines below are those of the C peer (link/tests/interop of runtime-cpp, the section "Protected peers" of its README); the Go, Rust and Kotlin peers take them from this section. Today only the C peer has them, and only in the lockstep profile.
+
+### 10.1 Options
+
+| option | meaning |
+|---|---|
+| `--key HEX64` | The 32-byte pre-shared key: exactly 64 hex digits, uppercase or lowercase, no '-' and no spaces; the first two digits are byte 0. After every `init` and every `restart` the peer makes its new link a required side with this key, before the first `up` (C: `tpp_link_security_enable`; a peer in another language calls its equivalent). The key lookup of the link has one entry: the key of `--key-id`; any other key_id is not found, and the link answers UNKNOWN_ID (status 3) to a SECURE message that names it. |
+| `--key-id N` | The key_id of that key and of the peer's own SECURE message when it starts the handshake: decimal digits only, 0..255, default 0. The peer has no other key. Without `--key` it is accepted and does nothing. |
+| `--wrong-key` | Flips one bit of the key, for the runs that must be refused: byte 0 is XORed with 01 (so `00` becomes `01`), after all options are read, so the order of the options does not matter. It needs `--key`. |
+
+The options may come in any order, each value is the next argument, and the C peer also takes `--fault F` (section 5) among them. A repeated option: the last one counts (the orchestrator never repeats one). The orchestrator adds nothing to a command line that did not ask for a key, and it gives both peers the same key and key_id except in the runs that must be refused. The test key of the C tests is `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` with key_id 7; it protects nothing.
+
+### 10.2 Start, and the exit code 2
+
+The peer reads its command line before it prints anything. The exit code is **2**, with one line of free text on stderr, no banner and nothing on stdout, for each of these: an argument that is not an option of this section (or of section 5 or 6.1); an option without its value; a `--key` value that is not 64 hex digits; a `--key-id` value that is not a decimal number from 0 to 255; `--wrong-key` without `--key`; any of the options with `--udp` (the real-time profile of section 6 does not take them: its command line is exactly that of 6.1); and **`--key` given to a peer whose build has no crypto provider**, which is a build without the security feature of the core, or without the library that does X25519, ChaCha20-Poly1305, SHA-256 and HMAC (the C peer takes it from the host test provider of runtime-cpp, Mbed TLS). A peer that cannot be protected must not start unprotected and must not ignore the option: a peer that ignores `--key` would pass a run it never protected.
+
+A harness that gets exit code 2 and no banner from a command line with `--key` may print SKIPPED for that peer and count the run for nothing; it never counts it as passed. A peer without `--key` starts as before on every build.
+
+### 10.3 init and restart of a protected peer
+
+`init` has the grammar of section 2, and the link it builds is the same plus the protection. If the link cannot be built protected, `init` answers `rc N` (N negative, the code of the failed call: C result of the enable call, for example -13 UNSUPPORTED) and `ok`, with no event, and **no link exists**: unlike a refused plain `init` (section 2), which changes nothing, the link of an earlier `init` is gone too, the nonce count is 0 as after a good `init`, and every command but `init` and `quit` answers `err not initialised` until a good `init`. `restart` does the same: the new link is protected before `up`, a failure answers its `rc` without `up`, and no link remains. A restart loses the keys and the counters with the link: the next session runs a new handshake (spec.md section 10.3). The nonce series of section 2 does not change.
+
+A protected link needs no new command. The handshake runs inside `up`, `rx`, `tick` and `poll`: two SECURE messages and their ACKs, then the SETUP messages sealed. The session is OPEN some round trips later than for a plain peer, so a harness waits for `event OPEN` and never counts steps. The units on the bad link are opaque bytes to the orchestrator, as before (a SEALED unit has control byte 30).
+
+### 10.4 Lines
+
+All three are `event` lines of section 3: three words, printed in the order the callbacks ran, before the `rc` line of the command that ran them.
+
+| line | event | meaning |
+|---|---|---|
+| `event SECURITY_REFUSED STATUS` | 13 | A handshake was refused, given or received (spec.md sections 8.6 and 10.3). STATUS is the final ACK status of spec.md section 3.3: 2 TOO_LARGE, 3 UNKNOWN_ID, 4 UNSUPPORTED, 7 MALFORMED or 8 AUTH. Once in a session, for the first refusal. The session stays ESTABLISHED and never becomes OPEN (no `event OPEN`, publish, call and ping answer rc -6 NOT_OPEN); setup_timeout (default 10000 ms) still runs, and its end is `event LOST 5` and a new session with a new handshake, which may print the line again |
+| `event SECURITY_DIFFERS 0` | 14 | This side is required and the peer's HELLO says SECURE bit 0 (spec.md section 8.2 step 3). Once in a session, at ESTABLISHED, and only a hint (the HELLO is not authenticated). The core gives no argument; the line writes 0 so that it has three words |
+| `event LOST 7` | 2, cause 7 | The session was lost with the cause SECURITY: the counter of the sender would reach FFFFFFFF, or the crypto interface failed when a packet was sealed (spec.md sections 3.7, 8.7; `TPP_LINK_LOST_SECURITY` in runtime-cpp). Everything in flight ends UNAVAILABLE (14) as for any other cause. No run provokes it |
+
+A peer that is not protected never prints the first two and never prints LOST 7 (spec.md section 10.2). The orchestrator counts the causes 1 to 5 of LOST and ignores the others (6 MTU, 7 SECURITY). Over a run of several setup timeouts a protected peer prints each of the first two lines once for each session, so a harness expects at least one, never exactly one.
+
+### 10.5 The unit floor
+
+A protected session needs a usable packet size of 41 (spec.md section 4.2): UNIT - 4 when the CRC trailer is present (the FLAGS of section 2 lack INTEGRITY or ORDERED), else UNIT. So **UNIT is at least 45 with the trailer** (at least 41 without it), and the C tests use `--mtu 64`; the default sizes 24 and 40 of the soak are below the floor. Below it `init` is not refused by the C peer: by spec.md section 10.3 each protected peer reports `event SECURITY_REFUSED 2` (TOO_LARGE) at ESTABLISHED and the session never opens. The C harness does not run that case.
+
+### 10.6 What the orchestrator runs
+
+- Two protected peers with the same key and key_id pass every run of sections 4, 5 and 8 that the plain peers pass, with restarts and the three bad-link profiles, at `--mtu` 45 or more (C tests `lockstep_*_sec_test`, `stream_scenarios_sec_test`, `stream_mild_sec_test`). As of 2026-12-28 the interop harness of runtime-cpp also runs protected process pairs for all twelve pairings of the C, Go, Rust and Kotlin peers. Not run: a protected run over UDP. Nothing of this has had an independent review (spec.md section 10). The C provider draws the private keys of each handshake from the operating system, so two runs with the same seed do not give the same trace byte for byte: there is no trace equality test (section 8.7) for protected peers.
+- Two scenarios (section 8.5), run by name only (`--scenario sec-wrong-key`; `--scenario all` leaves them out). Both start the peers with stream window 0 and no bad link, let 30000 ms of virtual time pass, and check:
+
+| scenario | peers | checks, for both sides unless said |
+|---|---|---|
+| `sec-wrong-key` | A with the key, B with `--wrong-key` | no `event OPEN`, no `message` and no `request` line, V4 (sessions_opened) of `counters` is 0; at least one `event SECURITY_REFUSED 8`; no SECURITY_REFUSED with another status |
+| `sec-one-side-off` | one side with the key, the other without `--key` (A and B in turn) | the same first check; at least one `event SECURITY_DIFFERS 0`, and not from both sides; every SECURITY_REFUSED line has status 4 (it comes from the protected side when that side started the handshake); the unprotected side prints no line whose event name starts with SECURITY_ |
+
+- A lockstep run (section 5) with a wrong key or one side off must fail the way a failed check does: nothing opens, the run reaches its bound, and the orchestrator exits 1 with a FAIL line and the replay command.
+
+### 10.7 Checklist for a peer in another language
+
+1. Take the three options of 10.1 and the exit code 2 of 10.2 before the banner; refuse `--key` if the build has no crypto provider.
+2. After every `init` and `restart`, make the new link required with the key and the key_id; on failure answer the negative `rc` and leave no link (10.3).
+3. Map the events 13 and 14 and the LOST cause 7 of your API to the lines of 10.4 (STATUS and the cause as numbers).
+4. Check the unit floor (10.5), then try it: `interop --a 'peer --key K --key-id 7' --b 'yourpeer --key K --key-id 7' --seeds 3 --messages 500 --profile mild --mtu 64`, then the two scenarios with `--a` and `--b` as in 10.6, then `--restarts 1`.

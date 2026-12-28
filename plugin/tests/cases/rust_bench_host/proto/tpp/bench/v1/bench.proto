@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package tpp.bench.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "BenchProto";
+option java_package = "dev.tpp.bench.v1";
+
+// The service of the Link benchmarks (docs/benchmarks.md). It has one call that returns the bytes it got, one server stream,
+// one client stream and one topic from the device, so that every shape of the generated layer is measured with the same
+// payload sizes. Over Link the four methods are a call (EchoData), a server stream (FeedItems), a client stream (SinkItems) and a topic
+// (PublishReading, device to host, acknowledged); link.yaml says which. The google.api.http bindings exist for the API rules only:
+// nothing serves HTTP.
+service Bench {
+  // Returns the bytes it was sent, unchanged.
+  rpc EchoData(EchoDataRequest) returns (EchoDataResponse) {
+    option (google.api.http) = {
+      post: "/v1/bench:echoData"
+      body: "*"
+    };
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Sends count items, numbered from 0, each with data_len bytes of data.
+  rpc FeedItems(FeedItemsRequest) returns (stream FeedItemsResponse) {
+    option (google.api.http) = {
+      post: "/v1/bench:feedItems"
+      body: "*"
+    };
+  }
+
+  // Receives items and replies with how many it got and how many bytes of data they held.
+  rpc SinkItems(stream SinkItemsRequest) returns (SinkItemsResponse) {
+    option (google.api.http) = {
+      post: "/v1/bench:sinkItems"
+      body: "*"
+    };
+  }
+
+  // Publishes one counter value. The device sends it, acknowledged; the host gets no answer.
+  rpc PublishReading(PublishReadingRequest) returns (PublishReadingResponse) {
+    option (google.api.http) = {
+      post: "/v1/bench:publishReading"
+      body: "*"
+    };
+  }
+}
+
+// The request of EchoData.
+message EchoDataRequest {
+  // The bytes to return, from none to 1024.
+  bytes data = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).bytes = {max_len: 1024}
+  ];
+}
+
+// The reply of EchoData.
+message EchoDataResponse {
+  // The bytes that were sent, unchanged.
+  bytes data = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes = {max_len: 1024}
+  ];
+}
+
+// The request of FeedItems.
+message FeedItemsRequest {
+  // How many items to send, from 1 to 100000.
+  int32 count = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 100000}
+  ];
+
+  // How many bytes of data each item holds, from 0 to 1024.
+  int32 data_len = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 1024}
+  ];
+}
+
+// One item of a FeedItems stream.
+message FeedItemsResponse {
+  // The place of the item in the stream, from 0.
+  sfixed32 seq = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The bytes of the item, as many as the request asked for.
+  bytes data = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes = {max_len: 1024}
+  ];
+}
+
+// One item of a SinkItems stream.
+message SinkItemsRequest {
+  // The place of the item in the stream, from 0.
+  sfixed32 seq = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The bytes of the item, from none to 1024.
+  bytes data = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).bytes = {max_len: 1024}
+  ];
+}
+
+// The reply of SinkItems.
+message SinkItemsResponse {
+  // How many items the device got.
+  int32 count = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // How many bytes of data those items held in all.
+  int64 bytes = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to publish a reading.
+message PublishReadingRequest {
+  // A counter that the device raises by one for each reading.
+  sfixed64 counter = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The reply of PublishReading. It has no fields and is never sent: a topic has no reply on the wire.
+message PublishReadingResponse {}

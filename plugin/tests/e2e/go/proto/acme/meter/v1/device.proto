@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package acme.meter.v1;
+
+option go_package = "example.test/gen/pb;pb";
+
+// The second service of the link, in the same package as the meter.
+service Device {
+  // A call to the device.
+  rpc ReportUptime(ReportUptimeRequest) returns (ReportUptimeResponse);
+}
+
+message ReportUptimeRequest {
+  int32 value = 1;
+}
+
+message ReportUptimeResponse {
+  int32 value = 1;
+}

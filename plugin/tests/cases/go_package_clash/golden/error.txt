@@ -1,0 +1,1 @@
+--link_out: acme.a.v1.Thermometer and acme.b.v1.Thermometer: both write the Go name Thermometer in the package acme/link; set services[].go_package or services[].go_name in link.yaml

@@ -1,0 +1,58 @@
+# Link rules for the Updates service. See docs/generator.md section 2.4 for every key, and docs/updates/service.md for
+# what each call and topic does.
+version: v1
+max_message: 256
+services:
+  - match: "tpp.updates.v1.Updates"
+    c_prefix: updates_link
+methods:
+  # The calls of the control channel. Deadlines are those of docs/updates/service.md section 1.
+  - match: "tpp.updates.v1.Updates.InspectUpdateStatus"
+    kind: call
+    channel: 1
+    deadline_ms: 2000
+  - match: "tpp.updates.v1.Updates.OfferUpdate"
+    kind: call
+    channel: 1
+    deadline_ms: 5000
+  - match: "tpp.updates.v1.Updates.ApplyUpdate"
+    kind: call
+    channel: 1
+    deadline_ms: 60000
+  - match: "tpp.updates.v1.Updates.ConfirmUpdate"
+    kind: call
+    channel: 1
+    deadline_ms: 5000
+  - match: "tpp.updates.v1.Updates.RevertUpdate"
+    kind: call
+    channel: 1
+    deadline_ms: 5000
+  - match: "tpp.updates.v1.Updates.CancelUpdate"
+    kind: call
+    channel: 1
+    deadline_ms: 5000
+  # A client stream on a channel of its own, so that a status read or a cancel does not wait for a chunk. One call is one
+  # segment of the transfer: its deadline is 600 s and may be raised up to 2097151 ms (docs/updates/transfer.md section 1).
+  - match: "tpp.updates.v1.Updates.UploadImage"
+    channel: 2
+    deadline_ms: 600000
+  # A server stream on a channel of its own (docs/generator.md 12.3 rule 5).
+  - match: "tpp.updates.v1.Updates.ReplayUpdateAttempts"
+    channel: 3
+    deadline_ms: 10000
+  # The two topics, from the device to the updater, on the control channel.
+  - match: "tpp.updates.v1.Updates.PublishUpdateProgress"
+    kind: topic
+    direction: device_to_host
+    channel: 1
+    delivery: best_effort
+  - match: "tpp.updates.v1.Updates.PublishUpdateEvent"
+    kind: topic
+    direction: device_to_host
+    channel: 1
+    delivery: acknowledged
+
+# The payload types are the messages of protoc-gen-go: their Go packages (docs/generator.md 12.15).
+go_packages:
+  tpp/updates/v1/calls.proto: example.test/gen/tpp/updates/v1;updatesv1
+  tpp/updates/v1/transfer.proto: example.test/gen/tpp/updates/v1;updatesv1
