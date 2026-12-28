@@ -1,6 +1,6 @@
 # Updates: open questions for the owner, and the work packages
 
-Status on 2026-12-28: the C device, the C host and the C++ face are built and their tests ran on the host; the Kotlin host and rollout function are built and tested against a scripted device; nothing ran on a board. Section 2a has the state of each work package. The rest of this file is the design as it stood before the build; every recommendation in it is mine and none is a decision. Where the build showed a document wrong, the file concerned says so (states.md section 2, What may block, is one).
+Status on 2026-12-28: the C device, the C host and the C++ face are built and their tests ran on the host; the Kotlin host and rollout function are built, tested against a scripted device and run against the C device over UDP on loopback (section 2a, WP8); nothing ran on a board. Section 2a has the state of each work package. The rest of this file is the design as it stood before the build; every recommendation in it is mine and none is a decision. Where the build showed a document wrong, the file concerned says so (states.md section 2, What may block, is one).
 
 ## 1. Questions for the owner, each with a recommendation
 
@@ -52,11 +52,11 @@ Each package ends with the checks of the repositories it touches (line limit of 
 | 5 | Built in C, tests ran on the host: the power-cut line is "27118 runs, cuts tried 35546, restores 35546, invariant failures 0". Core 7,021 bytes of text and 820 bytes of stack; the service glue 5,046 and 240. |
 | 6 | Built in C, tests ran on the host: host and device "98 runs, 0 disagreements"; a two-process test over UDP on loopback. The host is 5,622 bytes of text and 1,584 of stack. |
 | 7 | Built in C++ over the C core; its tests ran on the host. |
-| 8 | The Kotlin host and the rollout function are built (manifest.vec 314, rollout.vec 194) and tested against a scripted device. The run of the Kotlin host against the C device is in progress: no result yet. |
+| 8 | The Kotlin host and the rollout function are built (manifest.vec 314, rollout.vec 194) and tested against a scripted device. The Kotlin host also ran against the C device program over UDP on 127.0.0.1 with the fake platform, and these scenarios pass: a plain update with trial and confirm; a host killed in the middle and a resume from the device's offset; an unconfirmed trial rolled back; three refusals (bad signature, same image, downgrade); the same record from the C host and the Kotlin host. Not run: a power cut against the device program (it saves its state at exit, so a kill loses the run), CONFIRM_TIMEOUT (the device program cannot reach it), a cancel in the middle, other carriers, any board or phone. The run found that apply read the slot back inside its call (states.md section 2) and that a repeated offer after an end started a new attempt (service.md section 5); both are asked of the C build below. |
 | 9 | Source for ESP-IDF and Zephyr, syntax-checked and never linked or run. |
 | 10 | Go and Rust: not started. |
 
-Asked of the C build by these documents and not yet done: ApplyUpdate answers ACCEPTED with state READY and the read-back of the slot moves into the poll (tpp_updates_apply and tpp_updates_poll, states.md section 2); the power-cut suite and the scenarios must follow.
+Asked of the C build by these documents and not yet done: ApplyUpdate answers ACCEPTED with state READY and the read-back of the slot moves into the poll (tpp_updates_apply and tpp_updates_poll, states.md section 2); the power-cut suite and the scenarios must follow. Also asked and not done: an OfferUpdate with the id and the manifest of an attempt that has ended is answered ALREADY_ACCEPTED, not taken as a new offer (same_offer in src/offer.c, service.md section 5).
 
 Working defaults taken on 2026-12-28 so that code can start; each stays changeable: Q3, Q7, Q11, Q12, Q13 as recommended; Q10: OpenSSL 3 of the machine as the test provider of Ed25519 and SHA-256, found through a setting, outside the repository; Q14: the ESP adaptor reports no trial boot until the owner decides; nothing is flashed.
 
