@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: tpp.bench.v1.Bench.EchoData
+    input: tpp.bench.v1.EchoDataRequest
+    output: tpp.bench.v1.EchoDataResponse
+    hash: 07c350fa
+    digest: c6b7cf6a
+  - id: 33
+    kind: server_stream
+    name: tpp.bench.v1.Bench.FeedItems
+    input: tpp.bench.v1.FeedItemsRequest
+    output: tpp.bench.v1.FeedItemsResponse
+    hash: 43773874
+    digest: ee10d199
+  - id: 34
+    kind: topic
+    name: tpp.bench.v1.Bench.PublishReading
+    input: tpp.bench.v1.PublishReadingRequest
+    output: tpp.bench.v1.PublishReadingResponse
+    hash: 5657603e
+    digest: f36a182f
+  - id: 35
+    kind: client_stream
+    name: tpp.bench.v1.Bench.SinkItems
+    input: tpp.bench.v1.SinkItemsRequest
+    output: tpp.bench.v1.SinkItemsResponse
+    hash: dd0f99e2
+    digest: c98774f5

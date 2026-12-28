@@ -109,6 +109,8 @@ cases!(kotlin_acme, kotlin_acme_device, kotlin_acme_host, kotlin_stream, kotlin_
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter, nanopb_options, starter_nanopb);
 cases!(updates, updates_device, updates_host, updates_nanopb);
+cases!(bench, bench_device, bench_host, bench_nanopb, kotlin_bench_device, kotlin_bench_host);
+cases!(go_bench, go_bench_device, go_bench_host, rust_bench, rust_bench_device, rust_bench_host);
 cases!(go_updates, go_updates_device, go_updates_host, rust_updates, rust_updates_device, rust_updates_host);
 cases!(two_services_one_package, two_services_two_packages);
 cases!(starter_device, starter_host, two_services_one_package_device, two_services_one_package_host);
