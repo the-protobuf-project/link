@@ -7,9 +7,9 @@ use std::process::Command;
 use std::{env, fs};
 
 /// The cases whose Kotlin golden files runtime-kotlin does not compile yet: a later package lists each in
-/// link/tests/generated/BUILD.bazel and takes it out of this list. The list only shrinks, but for a new case: "updates" is here until
-/// runtime-kotlin lists its Kotlin files (updates/link/LinkTable.kt and tpp/updates/v1/link/UpdatesLink.kt); that repository is not written from here.
-const WAITING: &[&str] = &["updates"];
+/// link/tests/generated/BUILD.bazel and takes it out of this list. The list only shrinks, but for a new case. It is empty since
+/// runtime-kotlin listed the Kotlin files of "updates" (link/LinkTable.kt and tpp/updates/v1/link/UpdatesLink.kt) there, in its commit 6ea3c23.
+const WAITING: &[&str] = &[];
 
 fn tests() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests")
