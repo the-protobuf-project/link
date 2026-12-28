@@ -1,6 +1,6 @@
 # Link call tracing, level 1: one hook, no change on the wire
 
-Status: design, written before any code exists (2026-12-28). Nothing here is built, compiled or measured; the figures marked "budget" are targets to be checked, not results. Level 1 changes no byte on the wire and no rule of spec.md. Level 2 (carrying a W3C trace context across the link) is only a proposal and is in [tracing-wire.md](tracing-wire.md); the user decides it.
+Status: design, written before any code exists (2026-12-28). Nothing here is built, compiled or measured; the figures marked "budget" are targets to be checked, not results. Level 1 changes no byte on the wire and no rule of spec.md. Level 1 as designed was approved by the project owner on 2026-12-28 (section 5, item 1). Level 2 (carrying a W3C trace context across the link) is only a proposal and is in [tracing-wire.md](tracing-wire.md): the owner approved its option 0 (the phone or gateway stamps the context when it exports the device's records, no byte on the wire) and none of the wire options.
 
 The aim: a call or a publish can be followed through both ends and through the packets in between, from one hook in each runtime, so that a backend, a phone and a device can each record what they saw and the records can be joined afterwards. An Android debugger app shows the packets and the time line of a call from the same hook.
 
@@ -61,7 +61,7 @@ The benchmark carries the check: the cases of benchmarks.md run with `variant` `
 
 ## 5. Open for the user
 
-1. Level 2: which option, and the spec question about which DATA flag bit is free (tracing-wire.md).
+1. **Closed on 2026-12-28 by the project owner.** Level 1 as designed is approved. Level 2: option 0 of tracing-wire.md is approved; nothing on the wire (options A, B, C, D) is. The question of which DATA flag bit is free is no longer needed for a decision (it was an editorial error in spec.md 7.1; tracing-wire.md, section 4, item 1).
 2. Whether the event list should be written into spec.md section 8.7 as an informative list (the advisor suggested it). Level 1 does not touch the spec.
 3. Whether the debugger app needs a payload preview.
 4. The C budgets of section 3: they are proposals, and the 1024 bytes are an estimate from the count of emission sites, not a measurement.

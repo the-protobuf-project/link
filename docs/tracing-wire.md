@@ -1,6 +1,8 @@
 # Link call tracing, level 2: the trace context on the wire (proposal only)
 
-**The user decides this. Nothing here is accepted, built or put into spec.md; there is no code and no spec change. Level 1 (tracing.md) needs none of it.** Written 2026-12-28, before any code. Figures are computed from spec.md sections 3.2, 3.4, 4.2, 7.1 and 8.4 by hand, not measured.
+**Decided by the project owner on 2026-12-28:** level 1 as designed (tracing.md) and option 0 of section 1 (the phone or gateway stamps the trace context when it exports the device's records) are approved. Nothing on the wire is approved: options A, B, C and D of section 2 are not. This file stays a proposal for the wire options, and level 2 is closed unless the owner opens it again.
+
+**Apart from option 0, nothing here is accepted, built or put into spec.md; there is no code and no spec change. Level 1 (tracing.md) needs none of it.** Written 2026-12-28, before any code. Figures are computed from spec.md sections 3.2, 3.4, 4.2, 7.1 and 8.4 by hand, not measured.
 
 ## 1. What level 2 would add, and whether it is needed
 
