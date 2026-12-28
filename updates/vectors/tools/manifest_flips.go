@@ -8,7 +8,7 @@ func (g *mgen) flipWant(i int, bit uint) string {
 	switch {
 	case i <= 8, i >= 104: // magic, layout, flags: step 2
 		return "BAD_MANIFEST"
-	case i == 10: // 1 changed by one bit is never 2, so the algorithm is one the device lacks: step 3
+	case i == 9 || i == 10: // 1 changed by one bit is never 1 (digest_alg) or 2 (sig_alg), so the algorithm is one the device lacks: step 3
 		return "UNSUPPORTED_ALG"
 	case i == 11: // target 0 becomes a nonzero value: step 3
 		return "UNSUPPORTED_TARGET"
@@ -31,13 +31,10 @@ func (g *mgen) flipWant(i int, bit uint) string {
 }
 
 // flips writes the change of one bit in every byte of the body (the bit is the byte number modulo 8, so that every bit
-// position is used) and of the signature. Byte 9, digest_alg, is left out: the document does not say which step refuses it.
+// position is used) and of the signature.
 func (g *mgen) flips() {
 	body, sig := g.signed(g.bm)
 	for i := 0; i < bodyLen; i++ {
-		if i == 9 {
-			continue
-		}
 		g.flipBody(fmt.Sprintf("flip_body_%03d_b%d", i, i%8), i, uint(i%8), body, sig)
 	}
 	for j := range sig {

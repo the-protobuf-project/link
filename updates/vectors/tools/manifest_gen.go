@@ -20,12 +20,14 @@ func genManifest() *vecfile {
 	last := sum256("tpp updates vector image 0")
 	g.bm = manifest{magic: "TPPUMNF1", layout: 1, digestAlg: 1, sigAlg: 1, imageSize: 70000, digest: sum256("tpp updates vector image 1"),
 		ver: version{1, 3, 0, 0}, minCur: version{1, 2, 0, 0}, secVer: 6, hwMask: 0x0A, product: prod}
-	g.bd = device{product: prod, hwRev: 3, slotCap: 1 << 20, floor: 5, running: version{1, 2, 3, 4}, last: &last,
+	g.bd = device{product: prod, hwRev: 3, slotCap: 1 << 20, floor: 5, running: version{1, 2, 3, 4}, last: &last, lastVer: version{1, 2, 3, 4},
 		algs: "1", trial: true, attempt: "none", confirmed: true, precheck: "OK"}
 	g.header()
 	g.accepted()
 	g.reasons()
 	g.order()
+	g.closed()
+	g.versions()
 	g.flips()
 	g.extraFlips()
 	g.fieldCases()

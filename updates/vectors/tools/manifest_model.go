@@ -11,7 +11,8 @@ type device struct {
 	hwRev             int
 	slotCap, floor    uint32
 	running           version
-	last              *[32]byte // the digest of the last confirmed attempt; nil for none
+	last              *[32]byte // the image digest of the last confirmed attempt; nil for none
+	lastVer           version   // the to_version of that attempt; its digest counts only when this is the running version
 	algs              string    // the signature algorithms of its crypto, joined by commas
 	trial             bool      // the platform can boot a slot once on trial
 	attempt           string    // none, or active
@@ -28,7 +29,7 @@ func (d device) kvs() []kv {
 	}
 	return []kv{{"product", hexU(d.product[:])}, {"hw_rev", num(d.hwRev)}, {"audience", hexU(d.audience[:])},
 		{"slot_capacity", num(d.slotCap)}, {"running", d.running.String()}, {"floor", num(d.floor)},
-		{"last_digest", last}, {"algs", d.algs}, {"trial", flag01(d.trial)}, {"attempt", d.attempt},
+		{"last_digest", last}, {"last_version", d.lastVer.String()}, {"algs", d.algs}, {"trial", flag01(d.trial)}, {"attempt", d.attempt},
 		{"confirmed", flag01(d.confirmed)}, {"failures", num(d.failures)}, {"precheck", d.precheck}}
 }
 
@@ -43,11 +44,10 @@ func (d device) diff(base device) (out []kv) {
 	return out
 }
 
-// lastDigest is the digest of the last confirmed attempt. The document does not say what an equal version means when there is
-// none, so no vector has that case.
-func (d device) lastDigest() [32]byte {
-	must(d.last != nil, "no vector has an equal version and no last confirmed digest")
-	return *d.last
+// sameImage is step 7's SAME_IMAGE for an equal version: the digest equals that of the last confirmed attempt, or there is no
+// such digest to compare (none, or an attempt whose to_version is not the running version): manifest.md section 3.
+func (d device) sameImage(digest [32]byte) bool {
+	return d.last == nil || d.lastVer != d.running || *d.last == digest
 }
 
 // parseBody reads a body by the table of fields. It is false when the length is not 108, or the magic, the layout, a flag or
@@ -66,7 +66,7 @@ func parseBody(b []byte) (m manifest, ok bool) {
 }
 
 // check is the order of manifest.md section 3: the first step that fails gives its reason; the answer is ACCEPTED when none does.
-// Within a step it tests in the order of the listing of that step; no vector depends on that order.
+// Within a step it tests in the order in which the row of that step lists the reasons (manifest.md section 3).
 func (d device) check(body, sig []byte, keyID uint32, keys map[uint32]ed25519.PublicKey) string {
 	switch { // step 1
 	case d.attempt != "none":
@@ -82,9 +82,8 @@ func (d device) check(body, sig []byte, keyID uint32, keys map[uint32]ed25519.Pu
 	if !ok {
 		return "BAD_MANIFEST"
 	}
-	must(m.digestAlg == 1, "no vector has a digest_alg other than 1 (the document does not say which step refuses it)")
-	switch { // step 3
-	case !strings.Contains(","+d.algs+",", ","+num(m.sigAlg)+","):
+	switch { // step 3, in the order of the reasons of the row
+	case m.digestAlg != 1, !strings.Contains(","+d.algs+",", ","+num(m.sigAlg)+","):
 		return "UNSUPPORTED_ALG"
 	case m.tgt != 0:
 		return "UNSUPPORTED_TARGET"
@@ -112,7 +111,7 @@ func (d device) check(body, sig []byte, keyID uint32, keys map[uint32]ed25519.Pu
 	switch { // step 7
 	case m.ver.less(d.running):
 		return "DOWNGRADE"
-	case m.ver == d.running && m.digest == d.lastDigest():
+	case m.ver == d.running && d.sameImage(m.digest):
 		return "SAME_IMAGE"
 	case m.secVer < d.floor:
 		return "SECURITY_VERSION_LOW"

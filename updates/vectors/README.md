@@ -6,7 +6,7 @@ compares its answer with the one after the arrow; the expected values are never 
 
 | File | Cases | What it holds |
 | --- | --- | --- |
-| [`manifest.vec`](manifest.vec) | 269 | 263 offers of a manifest to a device (the valid one, one or more cases for every reason of manifest.md section 3 in the order of the checks, cases with two faults, a changed bit in every byte of the body and of the signature), 3 readings of a body by its fields, 3 Ed25519 verifications of RFC 8032 |
+| [`manifest.vec`](manifest.vec) | 314 | 306 offers of a manifest to a device (the valid one, one or more cases for every reason of manifest.md section 3 in the order of the checks, cases with two faults in one step and in two, the comparison of versions as four unsigned fields, a changed bit in every byte of the body and of the signature), 5 readings of a body by its fields, 3 Ed25519 verifications of RFC 8032 |
 | [`rollout.vec`](rollout.vec) | 194 | 52 buckets (SHA-256) and 142 decisions of the policy function: every rule of rollout.md section 4, the limits of every input of section 2, the percentage edges, the groups, pause and stop |
 | [`journal.vec`](journal.vec) | 222 | 8 CRC-32 values (the check value first), 207 readings of a 96-byte record (every valid state, every byte changed, every cut length, cells with no record), 7 comparisons of seq |
 
@@ -39,7 +39,7 @@ section 7.1, TEST 1; key 4294967281 is a second pair made for this file, whose s
 | `audience` | the device's audience id, 16 bytes, all zero for none |
 | `slot_capacity` | the largest image the slot holds |
 | `running`, `floor` | the running version and the security floor |
-| `last_digest` | the image digest of the last confirmed attempt; no vector has an equal version with `-` here (see the left-out list) |
+| `last_digest`, `last_version` | the image digest and the to_version of the last confirmed attempt (manifest.md section 3); `-` is none. The digest counts only when last_version is the running version; with an equal version and no digest that counts, the answer is SAME_IMAGE |
 | `algs` | the signature algorithms of the device's crypto, joined by commas (1 Ed25519, 2 ECDSA P-256); the digest algorithm 1 is always there |
 | `trial` | 1 when the platform can boot a slot once on trial |
 | `attempt` | none, or active (an attempt that has not ended) |
@@ -62,13 +62,14 @@ revision of 2 bytes, build of 4 bytes), each little endian, which is also the la
 
 The body is signed, and the device checks the cheap claims of the body before it checks the signature (manifest.md section 3: step 6 is after steps 2 to 5). So a
 changed bit gives the signature reason only when no earlier step sees the change; otherwise it gives the reason of that earlier step, and the file says which. The cases
-`flip_body_III_bK` change bit K = III mod 8 of byte III of the body (107 cases; byte 9 is left out), `flip_sig_JJ_bK` the same in the signature (64 cases, all BAD_SIGNATURE: R, bytes 0 to 31, or S, bytes 32 to 63, no longer fits the
+`flip_body_III_bK` change bit K = III mod 8 of byte III of the body (108 cases), `flip_sig_JJ_bK` the same in the signature (64 cases, all BAD_SIGNATURE: R, bytes 0 to 31, or S, bytes 32 to 63, no longer fits the
 body), `flip_image_size_*`, `flip_hw_mask_*` more bits of the two fields whose answer depends on the bit, and `flip_key_id_*` bits of the key_id, which is outside the signed bytes. The signature
 is always the one of the unchanged body.
 
 | Bytes of the body | Field | Answer, and why |
 | --- | --- | --- |
 | 0 to 7, 8 | magic, layout | BAD_MANIFEST: step 2 checks them |
+| 9 | digest_alg | UNSUPPORTED_ALG: step 3; 1 changed by one bit is never 1 |
 | 10 | sig_alg | UNSUPPORTED_ALG: step 3; 1 changed by one bit is never 2, so the algorithm is one the device lacks |
 | 11 | target | UNSUPPORTED_TARGET: step 3; 0 becomes a value other than 0 |
 | 12 to 15 | image_size | TOO_LARGE (step 5) when the new size is above slot_capacity (bits 20 and up of 70000 against 1 MiB), else BAD_SIGNATURE; the size never becomes 0 |
@@ -150,18 +151,9 @@ its output, then runs `tools/crosscheck.py` (skipped with a message when python3
 
 No case depends on any of these sentences. Each is a place where the design should say more.
 
-- manifest.md section 1, digest_alg: "1 = SHA-256" says nothing of another value, and the fixed fields are checked in step 2 (BAD_MANIFEST) while step 3 names UNSUPPORTED_ALG for a digest algorithm the crypto lacks.
-  No case has digest_alg other than 1, and byte 9 is left out of the changed-bit cases.
-- manifest.md section 3: inside one step, the order in which the conditions are tested is not said (step 1: the five reasons; step 3: algorithm, target, platform; step 4: product, hardware, audience; step 7:
-  the four reasons). Every case has one fault inside its step; the cases with two faults have them in different steps.
-- manifest.md section 3, step 7: "equal is allowed when the digest differs from that of the last confirmed attempt" does not say what happens when there is no confirmed attempt. No case has an equal version and `last_digest=-`.
-- manifest.md section 1: the 8-byte version is read as four fields in the order of the table (see `fields`), not as one u64; the text says "the layout of MCUboot's image version" and "little endian" and the vectors follow the fields.
-- manifest.md section 3 and tests.md section 5 (changed bits): tests.md says each changed bit gives "BAD_SIGNATURE or BAD_MANIFEST (172 cases)"; this is not so, because the steps before the signature give their own reasons
-  (the table above). The vectors follow manifest.md section 3.
 - rollout.md, group names: whether a name is compared by bytes or without case is not said; no case has two names that differ only in case.
 - journal.md section 2: seq is compared "modulo 2^32 with half the range as the window", which does not say what two equal numbers or a difference of exactly 2^31 are. No `newer` case has them.
 - journal.md section 2, evolution: a cell with the right magic and CRC and a layout other than 1, or a state number the reader does not know, is "read as an end state with reason STORE_ERROR" or "by the fields above"; whether the cell reading calls it valid
   is not said. No case has one.
-
 - rollout.md section 2, now_s, last_failure_s: both are u64, and the sum of last_failure_s and retry_backoff_s can wrap in a language that has no checked arithmetic (Kotlin has no unsigned 64-bit Long). The text does not give a limit. No case has a value above 2^62.
 - rollout.md section 2, lengths in bytes: the sentence says bytes, but the vector files are ASCII, so no decision case has a device_id or a group name of multi-byte letters (the bucket cases have one).

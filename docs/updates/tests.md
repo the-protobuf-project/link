@@ -64,10 +64,10 @@ The scenarios: (1) a plain update of 16 KiB; (2) an image of one byte; (3) one o
 | An image that the digest accepts and that the fake platform refuses at finish | FAILED (PLATFORM_REJECTED). |
 | An END before the last byte | The REPLY has stored_offset below size; the attempt stays DOWNLOADING. |
 | A chunk beyond size, of length 0, misaligned, of another attempt_id, a second upload call | The status of service.md section 3 for each; the stored bytes unchanged. |
-| Each of the 108 bytes of the body and the 64 of the signature changed by one bit | Never ACCEPTED: BAD_SIGNATURE, or the reason of the earlier step of manifest.md section 3 that sees the change (BAD_MANIFEST, UNSUPPORTED_ALG, UNSUPPORTED_TARGET, WRONG_PRODUCT, WRONG_HARDWARE, WRONG_AUDIENCE, TOO_LARGE). `updates/vectors/manifest.vec` gives the reason for each byte (107 body bytes and 64 signature bytes; the digest_alg byte is left out, and its README says why). |
+| Each of the 108 bytes of the body and the 64 of the signature changed by one bit | Never ACCEPTED: BAD_SIGNATURE, or the reason of the earlier step of manifest.md section 3 that sees the change (BAD_MANIFEST, UNSUPPORTED_ALG, UNSUPPORTED_TARGET, WRONG_PRODUCT, WRONG_HARDWARE, WRONG_AUDIENCE, TOO_LARGE). `updates/vectors/manifest.vec` gives the reason for each byte (108 body bytes and 64 signature bytes). |
 | key_id unknown; sig_alg swapped; a test key id in a build configured as a product | UNKNOWN_KEY, UNSUPPORTED_ALG or BAD_SIGNATURE, UNKNOWN_KEY. |
 | Product, hardware, audience, target wrong; size above the slot; flags bit set; layout 2 | The reason of messages.md section 2 for each. |
-| Version lower; equal with the same digest; equal with another digest; security_version below the floor; running below min_current_version | DOWNGRADE; SAME_IMAGE; accepted; SECURITY_VERSION_LOW; MIN_VERSION. |
+| Version lower; equal with the same digest; equal with another digest; equal with no digest of a confirmed attempt to compare; security_version below the floor; running below min_current_version | DOWNGRADE; SAME_IMAGE; accepted; SAME_IMAGE; SECURITY_VERSION_LOW; MIN_VERSION. |
 | The floor after a confirm, then the journal erased | The history still holds it (I7). |
 | A signature that verifies at the offer and the stored manifest changed before apply | SIGNATURE_RECHECK at apply. |
 
