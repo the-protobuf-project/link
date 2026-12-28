@@ -3,7 +3,7 @@
 #ifndef TPP_UPDATES_V1_UPDATES_SERVICE_H
 #define TPP_UPDATES_V1_UPDATES_SERVICE_H
 #ifdef TPP_UPDATES_V1_UPDATES_LINK_H
-#error "include Updates.service.h or Updates.link.h, not both: they declare the same names"
+#error "include updates.service.h or updates.link.h, not both: they declare the same names"
 #endif
 #include <stdint.h>
 #include <tpp/link.h>

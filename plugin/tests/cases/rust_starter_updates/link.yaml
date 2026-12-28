@@ -8,6 +8,9 @@ services:
     c_prefix: thermo_link
   - match: "tpp.updates.v1.Updates"
     c_prefix: updates_link
+    # The files keep the names of the updates-only run (tpp/updates/v1/updates.service.h): the library includes them by that name, and with
+    # two services in the run the default would be Updates.service.h (docs/generator.md 2.4, file_stem).
+    file_stem: tpp/updates/v1/updates
 methods:
   # A topic: the device publishes a reading and nobody answers it.
   - match: "acme.thermo.v1.Thermometer.PublishReading"
