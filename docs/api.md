@@ -2114,6 +2114,8 @@ spec.md section 4.7 is the contract: topics `<prefix>/<device_id>/from-device` a
 
 The Go driver departs from the plan in the table of clients below: it runs paho without autopaho, one client for each connection with a session of its own that dies with it, so no PUBLISH can wait in an outbox or an offline queue. Names are provisional (section 11).
 
+The wildcard of spec.md 4.7 (Subscriptions, transport up): the Kotlin build reads Wildcard Subscription Available, sends no SUBSCRIBE when it is 0 and tells the application 0xA2, as 4.7 now says. The Go build does not read that flag itself: paho.golang reads it and refuses a wildcard filter with an error (paho/client.go, in Subscribe), so no SUBSCRIBE is sent and the DISCONNECT is 0x00, as in 4.7; but the binding then reports the refusal with reason code 0 (none) and the error text, not 0xA2. So the Go build must change in one place: report 0xA2 when the CONNACK allows no wildcard (a SUBACK refusal already reports the code of the SUBACK); the C build is not built.
+
 What the driver states (section 1.4): BOUNDARIES, INTEGRITY and ORDERED; RELIABLE is not set, so a caller that requires RELIABLE gets UNSUPPORTED. It adds no CRC trailer and no frame, and Link uses progress ACKs (spec.md section 4.2). It is a driver like UDP: a Connect that dials and owns the MQTT connection, and a Use that borrows a client the caller has already connected, which it never closes (Use is not built in Go). A device makes one link on one connection. A host makes one connection and one subscription and many links (one for each device it hears or is told of), so its factory is a listener that gives out links; a link of a host that is closed ends that link and not the connection.
 
 | Option | Meaning | Default |
