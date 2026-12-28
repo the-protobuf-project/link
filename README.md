@@ -33,6 +33,7 @@ runtime must pass, and the plugin. The code that runs is in the runtimes.
 | [`docs/interop.md`](docs/interop.md) | The test that runs two runtimes against each other. |
 | [`docs/nanopb.md`](docs/nanopb.md) | From a proto to nanopb's messages and Link's codecs: the commands, the files, the builds and the sizes. |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | What is measured to see how good the generated code is, on which transports and with which method: the bench service, the cases, the JSON result format, the board programs (six files, `benchmarks-*.md`). A definition; nothing has been run. |
+| [`docs/tracing.md`](docs/tracing.md) | How a call or a publish is followed through both ends: one hook per runtime that receives typed events, how the records of the two ends are joined, what is never traced, the tests each runtime owes (six files, `tracing-*.md`); level 2, the trace context on the wire, is a proposal in `tracing-wire.md` that the user decides. A design; nothing has been built. |
 | [`docs/updates/`](docs/updates/README.md) | Design of a firmware update capability above Link: the service, the device state machine, the platform interfaces, rollout, threats, tests. Design; the proto is in `updates/`. |
 | [`updates/`](updates/README.md) | The proto, Link rules and lock of the firmware update service (`tpp.updates.v1.Updates`), and the vectors of its manifest, rollout and journal. No runtime code yet. |
 | [`plugin/`](plugin) | `protoc-gen-link`, in Rust. |
