@@ -163,6 +163,46 @@ has the sizes, the commands to generate the C files again, and what to change fo
 The devices need the folder of a nanopb checkout (`TPP_NANOPB_DIR`: `common --repo_env=TPP_NANOPB_DIR=...` in the ignored `user.bazelrc` of runtime-cpp, or the variable for the board's script); without it Bazel skips them and says so. [`docs/nanopb.md`](../../docs/nanopb.md)
 has every command from this proto to the nanopb files and the sizes, and the licence (zlib, nanopb 0.4.9.3 tested).
 
+## What the Thermometer does with a value outside the contract
+
+Decided on 2026-12-28: the device **refuses** a value outside the contract and never changes it. It does not raise it to a minimum, lower
+it to a maximum or round it, and it changes nothing: not the interval, not the readings, not the ring.
+
+| Call | The contract (bounds in the proto) | Outside it | Inside it, limits included |
+| --- | --- | --- | --- |
+| `ConfigureReporting` | `interval` from 100 ms to 60 s | below 100 ms or above 60 s, a missing or negative interval too: the call ends with status INVALID_ARGUMENT (3), no response, the interval in use stays | accepted: the response holds the interval asked, to the nanosecond |
+| `ReplayReadings` | `count` from 1 to 60 | 0, a negative count, or above 60: the call ends with status INVALID_ARGUMENT (3), no item is sent | accepted: the `count` most recent stored readings (all of them when fewer are stored), oldest first |
+
+The status is the one of a REPLY from the handler (spec.md 7.5: the numbers of google.rpc.Code), not a refusal at the link: the unit
+is delivered and acknowledged, and the host sees INVALID_ARGUMENT as the result of the call. The generator does not write this check
+from the bounds of the proto (docs/generator.md 8 uses them for sizes only), so each device writes it by hand, as the table says.
+
+## The one cross-language case: `bounds`
+
+Every runtime's worker (device and host, in C, C++, Go, Kotlin and Rust) builds this case the same way, so that any host can be run
+against any device. The device is the one of the starter: it publishes a reading every interval (1 s at the start) and keeps the last
+60. The host runs the steps in order; a step that does not give the answer in the third column fails the case.
+
+| Step | The host | The answer |
+| --- | --- | --- |
+| 1 | `ConfigureReporting` interval 1 s | OK, response interval 1 s |
+| 2 | `ConfigureReporting` 60 s (the upper limit) | OK, response 60 s |
+| 3 | `ConfigureReporting` 100 ms (the lower limit) | OK, response 100 ms |
+| 4 | `ConfigureReporting` 99 ms | INVALID_ARGUMENT, no response |
+| 5 | `ConfigureReporting` 60 s and 1 ms | INVALID_ARGUMENT, no response |
+| 6 | `ConfigureReporting` with no interval (0), then with -1 s | INVALID_ARGUMENT each time |
+| 7 | wait for readings | at least 3 readings within 1 s after step 6: the interval in use is still 100 ms |
+| 8 | wait until 60 readings have arrived since step 3 (at most 10 s) | the ring holds 60 |
+| 9 | `ReplayReadings` count 1 | 1 item, status OK |
+| 10 | `ReplayReadings` count 60 (the upper limit) | 60 items, uptime strictly rising, status OK |
+| 11 | `ReplayReadings` count 0, then -1, then 61 | INVALID_ARGUMENT each time, 0 items |
+| 12 | `ReplayReadings` count 10 | 10 items, status OK: a refusal left no state behind |
+
+The device prints `device: interval N ms` for every accepted `ConfigureReporting` (steps 1 to 3, and no other) and `device: refused
+CALL` for every refusal (CALL is `ConfigureReporting` or `ReplayReadings`; 4 refusals of the first and 3 of the second). The host prints
+`host: bounds STEP: ok` after each step and `host: bounds passed` at the end, exit code 0; a failed step prints `host: FAILED in bounds
+step N: ...` and exits 1, as the phases above do. The whole case takes about 8 s. Nothing in it needs a clock other than the host's.
+
 ## The starter over MQTT
 
 Status: Go built (`TestStarterOverMQTT` in runtime-go runs all 8 phases through the test broker, link#8); C and Kotlin not built. The Go
