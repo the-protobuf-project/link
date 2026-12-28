@@ -50,7 +50,7 @@ The offset in a record is the number of bytes of the image that are on flash and
 - A checkpoint is written when a write crosses a multiple of erase_size, after slot sync, and at the end of the image. Not at every chunk: 1 MiB at 4096 bytes is 256 records, about six fills of a unit of 42 records; with a ring of two units about three erases of each per MiB. At 100,000 cycles that is tens of thousands of MiB (an estimate; the part's data sheet has the real figure).
 - A resume starts at the durable offset. The adaptor erases from there on, so no byte is ever programmed twice without an erase (platform.md section 4, slot begin). At most erase_size bytes plus the staged chunks are sent again. On parts with large sectors (some STM32 at 128 KiB) that is more airtime; the cost is the price of never trusting a half-written sector.
 - While the device runs, its live offset (bytes written, any multiple of 16) is what it reports; after a restart it reports the durable one.
-- When the slot cannot resume (capability bit 0 clear, platform-map.md section 2), the core writes no checkpoint: every restart begins at 0.
+- When the slot cannot resume (TPP_UPDATES_SLOT_CAP_RESUME clear in the capabilities of the slot table, platform.md section 4; platform-map.md section 2 says which platforms), the core writes no checkpoint: every restart begins at 0.
 - A cut inside a slot write leaves bytes above the durable offset in any state. Nothing reads them: the next begin erases them.
 
 ## 4. The slot at the end of an attempt

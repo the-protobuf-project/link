@@ -102,6 +102,9 @@ typedef struct tpp_updates_boot_ops {
 ## 4. slot: the area that receives the new image
 
 ```c
+/** Bit of the capabilities of the slot table: begin continues at resume_at. Clear: the core writes no checkpoint and every restart begins at 0 (journal.md section 3). */
+#define TPP_UPDATES_SLOT_CAP_RESUME 1u
+
 /** The geometry of the slot that receives the image. */
 typedef struct tpp_updates_slot_info {
     uint32_t struct_size, abi_version;  /**< the caller's sizeof and TPP_UPDATES_ABI_VERSION */
@@ -110,6 +113,7 @@ typedef struct tpp_updates_slot_info {
     uint32_t write_unit;                /**< bytes of the smallest program unit that sync can make durable; at least 16 */
     uint8_t slot;                       /**< index of this slot, the target_slot of the boot interface */
     uint8_t reserved[3];                /**< zero */
+    uint32_t capabilities;              /**< TPP_UPDATES_SLOT_CAP_RESUME; the others zero. The core zeroes the struct before the call, so an adaptor that does not set it says "cannot resume" (the safe reading); bit 0 becomes bit 0 of DeviceInfo.capabilities */
 } tpp_updates_slot_info;
 
 /** The slot that receives the new image. Writes are sequential: each starts where the last ended. */
