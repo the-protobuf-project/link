@@ -44,12 +44,14 @@ Statuses are those of google.rpc.Code as spec.md 7.5 lists them. The ones a devi
 | NOT_FOUND | The attempt_id is in neither the journal nor the history. |
 | ALREADY_EXISTS | The attempt_id exists with a different manifest. |
 | FAILED_PRECONDITION | The state does not allow the call (apply when not READY, confirm when not in a trial), or an upload call is already open. |
-| OUT_OF_RANGE | A chunk starts beyond the stored offset: a gap. The call ends; the updater reads the status. |
+| OUT_OF_RANGE | A chunk starts beyond the stored offset: a gap. The call ends; the updater reads the status. The glue answers it, not the core (below). |
 | ABORTED | The attempt ended while the call ran (CancelUpdate during an upload). |
 | DATA_LOSS | The slot or the journal failed during this call, or the digest check at apply failed. The attempt is FAILED with the matching reason. |
 | UNAVAILABLE | An UploadImage call arrives while chunks of an earlier call are still being written: a pause; the updater reads the status until the offset stops rising and tries again (transfer.md section 3). |
 | UNIMPLEMENTED | Not sent by the handler: Link answers it for an id the device does not have (spec.md 7.5). |
 | INTERNAL | The core met a state that cannot happen. The attempt is FAILED with STORE_ERROR and the device logs a counter. |
+
+Which layer answers what. The core returns its own results (platform.md section 1), not statuses, and for a chunk it cannot take it returns one result, INVALID_ARGUMENT, whatever the fault: a gap, a chunk that is too long, one beyond the image, one that is not 16-aligned. The service glue (the layer that holds the call, and the only one that knows the offset it expects) turns the results into the statuses above and checks the gap itself, before it gives the chunk to the core: the expected offset is the stored offset plus the chunks staged for the call, and a chunk that starts beyond it ends the call with OUT_OF_RANGE. Every other fault of a chunk stays INVALID_ARGUMENT. A runtime that leaves the gap to the core would answer INVALID_ARGUMENT for it, which the table above does not allow; the glue's check comes first and the core's is a second line of defence.
 
 At the updater, Link adds DEADLINE_EXCEEDED, CANCELLED, UNAVAILABLE, RESOURCE_EXHAUSTED and INVALID_ARGUMENT from its own final ACKs (spec.md 7.5). UNAVAILABLE and DEADLINE_EXCEEDED mean "the device may or may not have acted": the updater reads the status before it repeats anything.
 
