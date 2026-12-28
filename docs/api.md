@@ -1782,9 +1782,23 @@ has both; memory has a wait and a wake only when the application gives a wake_si
   as before (no source: INVALID_ARGUMENT; 0: IO, the event stays for the next step and *next_ms is now_ms + 100), then
   tpp_link_set_mtu(unit), then tpp_link_transport_up. DOWN: tpp_link_transport_down. UNIT: tpp_link_set_mtu. Then the
   pump (receive, tick, send), then events again; a further event starts another round, at most 16 per step (then next_ms
-  = now_ms). An event of another kind is an error that the step returns when it ends. A driver that keeps events and
-  units in one queue stops events at a unit and receive at an event: order by construction. C++: Connection::pump does
-  the same (events.hpp).
+  = now_ms). An event of another kind is an error that the step returns when it ends.
+- **A pump is the last call of a step** (rule of 2026-12-28; it replaces the sentence "order by construction" of this
+  place). After an events call that gave no event the step runs one more pump, and only then returns: an events hook may
+  read its port (the MQTT hook reads the socket and puts the PUBLISH that arrived into its hand-over ring; Bluetooth reads
+  its record queue), and only the pump hands that unit to the link and sends its PUBACK or ACK. A step that ended on an
+  events call left the unit waiting for the next timer: over MQTT every call whose request arrived 25 us behind the
+  previous ACK waited for the sender's resend, 400 ms (link#22). A driver that keeps events and units in one queue and
+  stops events at a unit and receive at an event keeps their order; nothing else makes it "by construction".
+- **A wait must not sleep on a unit in hand.** A driver whose wait can sleep (the MQTT port's, a socket's) must not sleep
+  while a unit waits in its hand-over ring, or while an up or a down event does: its wait returns at once then (as the
+  minimal MQTT client's own wait does for a packet in its buffer). The loop below sleeps on whatever the step returned in
+  next_ms, so this is the driver's duty and not the application's.
+- At the time of writing the step in link/drivers/conn/step.c and its C++ twin in events.hpp still break out after an
+  events call that gave no event, with no pump behind it, and the MQTT wait does not look at its ring; another session
+  changes the code, and this text is the rule that change is checked against. C++: Connection::pump follows the same
+  rule (events.hpp). Spec.md needs no rule for it (section 4.7 is followed as it stands: the unit is acknowledged
+  after it was given to the link, and the resend timer of 6.5 ends the stall as written); this is about latency.
 - wait may return early, never late, and now_ms must come from tpp_os_now_ms(). The loop is the same on every board
   (UINT64_MAX in next_ms waits for ever): for (;;) { uint64_t next; tpp_link_conn_step(&conn, tpp_os_now_ms(), &next);
   tpp_link_conn_wait(&conn, next); } and in C++ for (;;) c.wait(c.pump(tpp_os_now_ms())); Sockets wait in poll (lwip_poll on
