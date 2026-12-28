@@ -41,7 +41,7 @@ inline constexpr std::chrono::milliseconds kOfferUpdateDeadline{5000};  ///< The
 inline constexpr tpp::link::RequestStreamMethod<::tpp::updates::v1::UploadImageRequest, ::tpp::updates::v1::UploadImageResponse> kUploadImage{.id = 41, .channel = 2};
 inline constexpr std::chrono::milliseconds kUploadImageDeadline{600000};  ///< The default deadline of UploadImage: the whole call, the stream included.
 /// Call ApplyUpdate: host to device, channel 1, acknowledged.
-/// Verifies again, marks the slot for one trial boot, replies and restarts.
+/// Checks the stored manifest and its signature again and replies accepted with the state ready.
 inline constexpr tpp::link::Method<::tpp::updates::v1::ApplyUpdateRequest, ::tpp::updates::v1::ApplyUpdateResponse> kApplyUpdate{.id = 32, .channel = 1};
 inline constexpr std::chrono::milliseconds kApplyUpdateDeadline{60000};  ///< The default deadline of ApplyUpdate.
 /// Call ConfirmUpdate: host to device, channel 1, acknowledged.
@@ -120,7 +120,7 @@ class Updates {
     return {bound_, kUploadImage, kUploadImageDeadline};
   }
   /// The call ApplyUpdate: Call on the host, Serve on the device.
-  /// Verifies again, marks the slot for one trial boot, replies and restarts.
+  /// Checks the stored manifest and its signature again and replies accepted with the state ready.
   tpp::link::UnaryPort<::tpp::updates::v1::ApplyUpdateRequest, ::tpp::updates::v1::ApplyUpdateResponse> ApplyUpdate() const {
     return {bound_, kApplyUpdate, kApplyUpdateDeadline};
   }

@@ -189,7 +189,7 @@
           "delivery": "acknowledged",
           "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
           "direction": "host_to_device",
-          "doc": "Verifies again, marks the slot for one trial boot, replies and restarts.",
+          "doc": "Checks the stored manifest and its signature again and replies accepted with the state ready.",
           "full_name": "tpp.updates.v1.Updates.ApplyUpdate",
           "id": 32,
           "idempotent": true,

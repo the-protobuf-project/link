@@ -27,13 +27,14 @@ message InspectUpdateStatusResponse {
   AttemptStatus attempt = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// The request to verify again, mark the slot for one trial boot and restart.
+// The request to apply a ready attempt: the device checks the manifest again and replies; then, in its polls, it reads
+// the image back, marks the slot for one trial boot and restarts.
 message ApplyUpdateRequest {
   // The attempt.
   sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
 
-  // The wait between the reply and the restart, from 200 ms to 60 s, so that the reply is acknowledged. Zero means the
-  // device default of one second.
+  // The wait between the trial mark and the restart, from 200 ms to 60 s, so that the switching event and the last
+  // acknowledgements are sent. Zero means the device default of one second.
   google.protobuf.Duration reboot_delay = 2 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).duration = {gte: {}, lte: {seconds: 60}}
@@ -48,7 +49,9 @@ message ApplyUpdateResponse {
   // The refusal: busy, battery low or trial pending; unspecified otherwise.
   UpdateReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The state of the attempt; switching when the apply was taken.
+  // The state of the attempt: ready when the apply was taken, and for a repeat while the read-back runs; switching,
+  // trial or confirmed for a repeat after the switch began. Not the outcome: that comes by PublishUpdateEvent or
+  // InspectUpdateStatus.
   UpdateState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 

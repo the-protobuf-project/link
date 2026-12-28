@@ -108,7 +108,7 @@ type Updates struct {
 	// UploadImage is Client stream UploadImage: host to device, channel 2, acknowledged. Sends the chunks of the image, each with its offset.
 	UploadImage UpdatesUploadImage
 
-	// ApplyUpdate is Call ApplyUpdate: host to device, channel 1, acknowledged. Verifies again, marks the slot for one trial boot, replies and restarts.
+	// ApplyUpdate is Call ApplyUpdate: host to device, channel 1, acknowledged. Checks the stored manifest and its signature again and replies accepted with the state ready.
 	ApplyUpdate UpdatesApplyUpdate
 
 	// ConfirmUpdate is Call ConfirmUpdate: host to device, channel 1, acknowledged. Confirms a trial boot from the updater's side.
@@ -185,7 +185,7 @@ func (p UpdatesUploadImage) method() link.Method {
 	return link.Method{ID: UpdatesUploadImageID, Channel: UpdatesUploadImageChannel, Deadline: UpdatesUploadImageDeadline}
 }
 
-// UpdatesApplyUpdate is the member ApplyUpdate of Updates: Call ApplyUpdate: host to device, channel 1, acknowledged. Verifies again, marks the slot for one trial boot, replies and restarts.
+// UpdatesApplyUpdate is the member ApplyUpdate of Updates: Call ApplyUpdate: host to device, channel 1, acknowledged. Checks the stored manifest and its signature again and replies accepted with the state ready.
 type UpdatesApplyUpdate struct{ l link.Link }
 
 // Serve installs h as the handler of ApplyUpdate; stop removes it (link.Serve).

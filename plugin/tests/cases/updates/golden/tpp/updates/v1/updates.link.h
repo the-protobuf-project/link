@@ -183,7 +183,7 @@ static inline int32_t updates_link_call_offer_update(
 
 /**
  * Call ApplyUpdate: host to device, channel 1, acknowledged.
- * Verifies again, marks the slot for one trial boot, replies and restarts.
+ * Checks the stored manifest and its signature again and replies accepted with the state ready.
  * The result payload is decoded by the caller with c->apply_update_response.decode.
  */
 static inline int32_t updates_link_call_apply_update(

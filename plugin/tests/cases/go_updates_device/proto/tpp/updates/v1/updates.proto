@@ -21,7 +21,9 @@ service Updates {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Hands over a signed manifest. The device checks it and answers accepted, already accepted or refused.
+  // Hands over a signed manifest. The device checks it and answers accepted, already accepted or refused. The same
+  // attempt_id with the same manifest is a repeat, also after the attempt ended: already accepted, with the state it
+  // has now. The same attempt_id with another manifest is already exists.
   rpc OfferUpdate(OfferUpdateRequest) returns (OfferUpdateResponse) {
     option (google.api.http) = {post: "/v1/updates:offer" body: "*"};
     option idempotency_level = IDEMPOTENT;
@@ -33,7 +35,9 @@ service Updates {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // Verifies again, marks the slot for one trial boot, replies and restarts.
+  // Checks the stored manifest and its signature again and replies accepted with the state ready. Then, in the device's
+  // polls, it reads the image back, marks the slot for one trial boot and restarts. The outcome comes by
+  // PublishUpdateEvent or InspectUpdateStatus, not by the reply.
   rpc ApplyUpdate(ApplyUpdateRequest) returns (ApplyUpdateResponse) {
     option (google.api.http) = {post: "/v1/updates:apply" body: "*"};
     option idempotency_level = IDEMPOTENT;

@@ -14,7 +14,7 @@ option java_package = "dev.tpp.updates.v1";
 
 // The request to hand a signed release to the device.
 message OfferUpdateRequest {
-  // The attempt, a nonzero number chosen by the updater.
+  // The attempt, a nonzero number chosen by the updater. The same number again is a repeat, a new number a new attempt.
   sfixed32 attempt_id = 1 [(google.api.field_behavior) = REQUIRED];
 
   // The signed manifest of the release.
@@ -30,23 +30,23 @@ message OfferUpdateRequest {
 
 // The answer of the device to an offer.
 message OfferUpdateResponse {
-  // Whether the offer was taken, taken before, or refused.
+  // Whether the offer was taken, taken before (also when that attempt has ended since), or refused.
   Decision decision = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // Why the offer was refused; unspecified otherwise.
   UpdateReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The state of the attempt after the call.
+  // The state of the attempt after the call; for a repeat, the state the attempt has now.
   UpdateState state = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 
-  // The offset at which the updater continues; zero for a fresh attempt.
+  // The offset at which the updater continues; zero for a fresh attempt, and the last durable one for an ended attempt.
   int64 offset = 4 [
     (google.api.field_behavior) = OUTPUT_ONLY,
     (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
   ];
 
   // The chunk size in bytes that the updater uses until this attempt ends: a multiple of 16, at most 240, and zero when the
-  // offer is refused.
+  // offer is refused or the attempt has ended.
   int32 chunk_size = 5 [
     (google.api.field_behavior) = OUTPUT_ONLY,
     (buf.validate.field).int32 = {gte: 0, lte: 240}

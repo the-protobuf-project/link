@@ -223,8 +223,8 @@ pub struct Updates<C> {
     /// Sends the chunks of the image, each with its offset.
     pub upload_image: UpdatesUploadImage<C>,
 
-    /// The member ApplyUpdate: Call ApplyUpdate: host to device, channel 1, acknowledged. Verifies
-    /// again, marks the slot for one trial boot, replies and restarts.
+    /// The member ApplyUpdate: Call ApplyUpdate: host to device, channel 1, acknowledged. Checks
+    /// the stored manifest and its signature again and replies accepted with the state ready.
     pub apply_update: UpdatesApplyUpdate<C>,
 
     /// The member ConfirmUpdate: Call ConfirmUpdate: host to device, channel 1, acknowledged.
@@ -400,7 +400,7 @@ where
 }
 
 /// The member apply_update of Updates: Call ApplyUpdate: host to device, channel 1, acknowledged.
-/// Verifies again, marks the slot for one trial boot, replies and restarts.
+/// Checks the stored manifest and its signature again and replies accepted with the state ready.
 #[derive(Clone)]
 pub struct UpdatesApplyUpdate<C> {
     link: Arc<dyn Link>,

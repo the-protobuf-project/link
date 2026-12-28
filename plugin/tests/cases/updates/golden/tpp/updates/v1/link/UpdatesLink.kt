@@ -62,8 +62,8 @@ public object UpdatesLink {
     public const val UPLOAD_IMAGE_DEADLINE_MS: Int = 600000
 
     /**
-     * Call ApplyUpdate: host to device, channel 1, acknowledged. Verifies again, marks the slot for one
-     * trial boot, replies and restarts.
+     * Call ApplyUpdate: host to device, channel 1, acknowledged. Checks the stored manifest and its
+     * signature again and replies accepted with the state ready.
      */
     public const val APPLY_UPDATE_ID: Int = 32
 

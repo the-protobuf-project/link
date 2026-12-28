@@ -21,7 +21,7 @@ enum UpdateState {
   UPDATE_STATE_DOWNLOADING = 3;
   // All bytes are in the slot; the digest is being checked.
   UPDATE_STATE_VERIFYING = 4;
-  // Verified; waiting for apply.
+  // Verified; waiting for apply, and still while the read-back after an apply runs.
   UPDATE_STATE_READY = 5;
   // The device is marking the slot for one trial boot and restarting.
   UPDATE_STATE_SWITCHING = 6;
@@ -112,7 +112,8 @@ enum Decision {
   DECISION_UNSPECIFIED = 0;
   // The offer or apply was taken now.
   DECISION_ACCEPTED = 1;
-  // The same attempt and manifest were taken before; the answer is the same as then plus the live state.
+  // The same attempt and manifest were taken before, and the attempt may have ended since; nothing starts, and the
+  // answer carries the state the attempt has now.
   DECISION_ALREADY_ACCEPTED = 2;
   // A policy refusal; the reason says which. The status of the reply is still OK.
   DECISION_REFUSED = 3;
