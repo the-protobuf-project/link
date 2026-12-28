@@ -1,6 +1,6 @@
 # Updates: open questions for the owner, and the work packages
 
-Status: design, stopped for review. Every recommendation here is mine; none is a decision. Work package 1 is done with the working defaults of Q12 and Q13 (the folder updates/, package tpp.updates.v1, service Updates, C prefix updates_link); the rest has not been built or run.
+Status: design, stopped for review. Every recommendation here is mine; none is a decision. Work package 1 is done with the working defaults of Q12 and Q13 (the folder updates/, package tpp.updates.v1, service Updates, C prefix updates_link); the rest has not been built or run, except the vectors of work packages 2, 3 and 8, which are written before any code (`updates/vectors`: manifest.vec, rollout.vec and journal.vec, with their generator and a cross-check by other tools; no codec or function passes them yet).
 
 ## 1. Questions for the owner, each with a recommendation
 

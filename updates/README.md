@@ -19,6 +19,7 @@ the package `tpp.updates.v1`, the service `Updates`, the C prefix `updates_link`
 | `link.lock` | The ids of the ten methods, 32 to 41, appended by the generator (committed, never edited by hand) |
 | `updates.binpb` | The serialized descriptor set of the protos with their imports; `tools/check_updates_descriptor.sh` checks it, `--write` rewrites it |
 | `BUILD.bazel` | Exports `updates.binpb` as `@tpp_link//updates:updates.binpb` |
+| `vectors/` | The vectors of the manifest checks, the rollout policy function and the journal record (`manifest.vec`, `rollout.vec`, `journal.vec`), their generator and a cross-check by other tools; `tools/check_updates_vectors.sh` runs both. No codec passes them yet |
 
 ## The service
 

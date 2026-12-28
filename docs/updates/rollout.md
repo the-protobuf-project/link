@@ -91,7 +91,7 @@ No fleet service, no storage back end, no registry of devices or groups, no sche
 
 | Test | Checks |
 | --- | --- |
-| Vector file | One case per rule of section 4 and the five buckets above; text format like the .linkvec files (vectors.md); each runtime must give the same answer. |
+| Vector file | One case per rule of section 4 and the five buckets above; one line for each case, as the function cases of the .linkvec files (vectors.md); each runtime must give the same answer. Written: `updates/vectors/rollout.vec`, 52 buckets and 94 decisions; no runtime has passed it yet. |
 | Determinism | The same input twice gives the same output. |
 | Monotone | For percent_bp p to q with q above p, the devices offered at p are offered at q (checked over 10000 generated ids). |
 | Edges | percent_bp 0 offers nobody and 10000 offers everybody; bucket 9999 is excluded at 9999 and included at 10000. |
