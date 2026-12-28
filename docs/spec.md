@@ -777,7 +777,7 @@ REQUEST, REPLY, CANCEL, ITEM, END, RITEM, GRANT and RGRANT MUST be sent with ACK
 
 An item has no header beyond call_id: an ITEM or RITEM packet has 5 header bytes, so 15 payload bytes fit a 20-byte packet; an END has 5 header bytes and no payload, a GRANT or RGRANT 6.
 
-Why five kinds and not one: each side numbers its own calls from 1 and keeps two tables (section 7.4), so a call_id alone does not say which table is meant when items go both ways. A kind for each direction costs no byte per item, where a direction byte would cost one on every item; DATA flag bit 2, the last free flag, stays free. REQUEST, REPLY and CANCEL keep their bytes and their meaning. Streaming calls are section 7.7.
+Why five kinds and not one: each side numbers its own calls from 1 and keeps two tables (section 7.4), so a call_id alone does not say which table is meant when items go both ways. A kind for each direction costs no byte per item, where a direction byte would cost one on every item; DATA flag bits 2 and 3 stay reserved (section 3.2). REQUEST, REPLY and CANCEL keep their bytes and their meaning. Streaming calls are section 7.7.
 
 ### 7.2 Topics and ids
 
