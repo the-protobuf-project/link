@@ -119,10 +119,10 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | | reason | UpdateReason | | UNSPECIFIED, or BUSY or BATTERY_LOW when the precheck refused the call at its first item; stored_offset is then unchanged. |
 | | retry_delay | Duration | 0..86400 s | A hint with that reason. |
 | ApplyUpdateRequest | attempt_id | sfixed32 | | |
-| | reboot_delay | Duration | 0, or 200 ms..60 s | Wait between the reply and the restart, so that the reply is acknowledged. 0 means the device default (1 s). It was reboot_delay_ms (AIP-142). The proto bounds it at 60 s; the 200 ms floor is the device's check. |
+| | reboot_delay | Duration | 0, or 200 ms..60 s | Wait between the trial mark and the restart, which come in the polls after the read-back (the reply came long before), so that the SWITCHING event and the last ACKs are sent. 0 means the device default (1 s). It was reboot_delay_ms (AIP-142). The proto bounds it at 60 s; the 200 ms floor is the device's check. |
 | ApplyUpdateResponse | decision | Decision | | ACCEPTED, ALREADY_ACCEPTED or REFUSED (reason BUSY, BATTERY_LOW, TRIAL_PENDING). |
 | | reason | UpdateReason | | |
-| | state | UpdateState | | SWITCHING when accepted. |
+| | state | UpdateState | | READY, for ACCEPTED and for ALREADY_ACCEPTED while the read-back runs: ACCEPTED means that the cheap checks passed, not that the slot is switched. The outcome (SWITCHING and a restart, or FAILED) is learned from PublishUpdateEvent or InspectUpdateStatus, never from this reply (states.md section 2, What may block). A repeat after the switch has begun carries SWITCHING, TRIAL or CONFIRMED. |
 | ConfirmUpdateRequest | attempt_id | sfixed32 | | |
 | ConfirmUpdateResponse | state | UpdateState | | TRIAL when the device still waits for its health check, CONFIRMED when done. |
 | RevertUpdateRequest | attempt_id | sfixed32 | | |
