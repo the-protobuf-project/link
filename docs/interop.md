@@ -414,7 +414,7 @@ A protected session needs a usable packet size of 41 (spec.md section 4.2): UNIT
 
 ### 10.6 What the orchestrator runs
 
-- Two protected peers with the same key and key_id pass every run of sections 4, 5 and 8 that the plain peers pass, with restarts and the three bad-link profiles, at `--mtu` 45 or more (C tests `lockstep_*_sec_test`, `stream_scenarios_sec_test`, `stream_mild_sec_test`). Not run: a protected run against the Go, Rust or Kotlin peer, and over UDP. The C provider draws the private keys of each handshake from the operating system, so two runs with the same seed do not give the same trace byte for byte: there is no trace equality test (section 8.7) for protected peers.
+- Two protected peers with the same key and key_id pass every run of sections 4, 5 and 8 that the plain peers pass, with restarts and the three bad-link profiles, at `--mtu` 45 or more (C tests `lockstep_*_sec_test`, `stream_scenarios_sec_test`, `stream_mild_sec_test`). As of 2026-12-28 the interop harness of runtime-cpp also runs protected process pairs for all twelve pairings of the C, Go, Rust and Kotlin peers. Not run: a protected run over UDP. Nothing of this has had an independent review (spec.md section 10). The C provider draws the private keys of each handshake from the operating system, so two runs with the same seed do not give the same trace byte for byte: there is no trace equality test (section 8.7) for protected peers.
 - Two scenarios (section 8.5), run by name only (`--scenario sec-wrong-key`; `--scenario all` leaves them out). Both start the peers with stream window 0 and no bad link, let 30000 ms of virtual time pass, and check:
 
 | scenario | peers | checks, for both sides unless said |
