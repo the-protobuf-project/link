@@ -1082,7 +1082,7 @@ Link's own protection is optional at compile time and, in a build that has it, a
 | AEAD | ChaCha20-Poly1305, nonce = 4 zero bytes, then n as 64 bits little-endian | RFC 8439; Noise section 12.3 |
 | Hash, key derivation | SHA-256; HMAC-SHA-256 inside Noise's HKDF | Noise sections 4.3 and 12.5 |
 | Pre-shared key | 32 bytes, chosen by key_id (section 10.4) | Noise section 9 |
-| Replay window | 64 counters | RFC 4303 section 3.4.3; RFC 6479 |
+| Replay window | the highest counter accepted and the 64 below it | RFC 4303 section 3.4.3; RFC 6479 |
 
 Both handshake messages are 48 bytes (e 32, tag 16). The suite number of the SECURE message is 1.
 
@@ -1333,7 +1333,7 @@ Every size has a compile-time maximum. Three limits are kept apart:
 | stream_window (HELLO capabilities bits 7-4) | 4 with streaming, 0 without; part of the configuration given when the link is created: 0 to the compile-time maximum of the build, a larger value is an invalid argument | 15 |
 | usable size of a protected session | at least 41 (20 + the 21 of a SEALED packet) | section 4.2 |
 | pre-shared key, key_id | 32 bytes, 0..255 | fixed in v1 |
-| replay window (counters) | 64 | fixed in v1 |
+| replay window | the highest counter accepted and the 64 counters below it | fixed in v1 |
 | best-effort stale window (BE_STALE_WINDOW) | 16 | fixed in v1 |
 | call deadline | | 2097151 ms |
 | CAN binding unit size (trailer included; section 4.8) | 244 | 65535 (4096 and more uses the escape of the first frame) |
