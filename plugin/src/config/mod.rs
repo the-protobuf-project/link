@@ -4,6 +4,7 @@ mod go;
 mod read;
 mod rust;
 mod service;
+mod swift;
 
 pub use service::{Removed, ServiceRule, TableRule};
 

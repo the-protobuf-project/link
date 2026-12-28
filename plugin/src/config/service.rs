@@ -1,7 +1,7 @@
 //! The keys of link.yaml that belong to services and to the run: services[], table and removed_services (generator.md 2.4).
 
 use super::read::{keys, text};
-use super::{go, rust};
+use super::{go, rust, swift};
 use crate::keys::{ident, ident_as};
 use crate::names::is_ident;
 use crate::yaml::{Node, V};
@@ -25,6 +25,8 @@ pub struct ServiceRule {
     pub go_package: Option<String>,
     /// Go name of the service object and of the file NAME.link.go (its snake case).
     pub go_name: Option<String>,
+    /// The stem of the Swift names of the service: the default is the service name as written.
+    pub swift_name: Option<String>,
     /// Directory of the Rust file of this service below the output root.
     pub rust_dir: Option<String>,
     /// Rust name of the service type and, in snake case, of the file NAME_link.rs.
@@ -59,8 +61,19 @@ pub struct Removed {
     pub name: String,
 }
 
-const SERVICE_KEYS: [&str; 10] =
-    ["match", "c_prefix", "cpp_namespace", "kotlin_package", "kotlin_name", "file_stem", "go_package", "go_name", "rust_dir", "rust_name"];
+const SERVICE_KEYS: [&str; 11] = [
+    "match",
+    "c_prefix",
+    "cpp_namespace",
+    "kotlin_package",
+    "kotlin_name",
+    "file_stem",
+    "go_package",
+    "go_name",
+    "rust_dir",
+    "rust_name",
+    "swift_name",
+];
 const OUTPUT_ENDINGS: [&str; 7] = [".proto", ".h", ".c", ".hpp", ".kt", ".json", ".link"];
 
 fn file_stem(n: &Node) -> Result<Option<String>, String> {
@@ -94,6 +107,7 @@ pub fn services(list: &[Node]) -> Result<Vec<ServiceRule>, String> {
             file_stem: file_stem(s)?,
             go_package: go::dir(s, "go_package", "services[].go_package")?,
             go_name: go::name(s)?,
+            swift_name: swift::name(s)?,
             rust_dir: rust::dir(s, "rust_dir", "services[].rust_dir")?,
             rust_name: rust::name(s)?,
         });

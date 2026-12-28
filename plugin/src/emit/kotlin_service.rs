@@ -10,7 +10,7 @@ use crate::model::Item;
 use crate::names::upper;
 
 /// The largest payload one side sends: requests and topics of its direction, replies of the calls the other side makes.
-fn largest(items: &[Item], from: &str) -> u64 {
+pub fn largest(items: &[Item], from: &str) -> u64 {
     let size = |i: &Item| match (i.direction == from, i.kind != "topic") {
         (true, _) => i.input.max_size,
         (false, true) => i.output.max_size,

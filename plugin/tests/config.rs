@@ -64,8 +64,8 @@ fn kotlin_is_a_target() {
     assert_eq!(opts::parse("target=c+kotlin+contract").unwrap().targets, ["c", "kotlin", "contract"]);
     assert_eq!(opts::parse("target=kotlin,config=x.yaml").unwrap().targets, ["kotlin"]);
     assert_eq!(opts::parse("target=c+nanopb").unwrap().targets, ["c", "nanopb"]);
-    assert_eq!(opts::parse("target=java").unwrap_err(), "unknown target \"java\" (c, cpp, contract, kotlin, go, rust, nanopb)");
-    assert!(opts::parse("config=x").unwrap_err().contains("(c, cpp, contract, kotlin, go, rust, nanopb)"));
+    assert_eq!(opts::parse("target=java").unwrap_err(), "unknown target \"java\" (c, cpp, contract, kotlin, go, rust, swift, nanopb)");
+    assert!(opts::parse("config=x").unwrap_err().contains("(c, cpp, contract, kotlin, go, rust, swift, nanopb)"));
     assert_eq!(opts::parse("target=go+rust").unwrap().targets, ["go", "rust"]);
     assert!(opts::parse("target=rust,api=flat").unwrap_err().contains("target rust has only the service API"));
 }

@@ -15,6 +15,7 @@ pub mod schema;
 pub mod services;
 pub mod shape;
 pub mod sizes;
+pub mod swift;
 pub mod table;
 mod unit_names;
 
@@ -132,6 +133,8 @@ pub struct Service {
     pub go_pkg: String,
     /// Go name of the service object, and of the file as snake case (set when the target go is on).
     pub go_name: String,
+    /// The stem of the Swift names: PumpLink, PumpLinkCodecs, PumpService and the ports PumpPing (set when the target swift is on).
+    pub swift_name: String,
     /// The names of the Rust output (set when the target rust is on).
     pub rust: rust::RustService,
     /// Live methods in file order.

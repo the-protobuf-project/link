@@ -34,11 +34,15 @@ pub mod rust_service;
 pub mod rust_service_fmt;
 pub mod rust_service_lines;
 pub mod rust_service_port;
+pub mod swift;
+pub mod swift_link;
+pub mod swift_ports;
 pub mod table_c;
 pub mod table_cpp;
 pub mod table_go;
 pub mod table_kotlin;
 pub mod table_rust;
+pub mod table_swift;
 
 use crate::model::{Item, MessageRef, Service};
 use crate::opts::{Opts, Role};

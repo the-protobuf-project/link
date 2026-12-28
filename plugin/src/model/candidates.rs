@@ -89,6 +89,7 @@ pub fn candidates(req: &Request, cfg: &Config, facts: &Facts, errs: &mut Vec<Str
             go_package: String::new(),
             go_pkg: String::new(),
             go_name: String::new(),
+            swift_name: String::new(),
             rust: Default::default(),
             items: vec![],
         });

@@ -35,7 +35,7 @@ pub const DEFAULT_API: Api = Api::Service;
 /// The parsed parameters.
 #[derive(Clone, Debug)]
 pub struct Opts {
-    /// Targets: c, cpp, contract, kotlin, go, rust, nanopb.
+    /// Targets: c, cpp, contract, kotlin, go, rust, swift, nanopb.
     pub targets: Vec<String>,
     /// Path of link.yaml.
     pub config: Option<String>,
@@ -108,16 +108,19 @@ pub fn parse(s: &str) -> Result<Opts, String> {
         }
     }
     if o.targets.is_empty() {
-        return Err("parameter target is required (c, cpp, contract, kotlin, go, rust, nanopb)".into());
+        return Err("parameter target is required (c, cpp, contract, kotlin, go, rust, swift, nanopb)".into());
     }
-    if let Some(t) = o.targets.iter().find(|t| !["c", "cpp", "contract", "kotlin", "go", "rust", "nanopb"].contains(&t.as_str())) {
-        return Err(format!("unknown target \"{t}\" (c, cpp, contract, kotlin, go, rust, nanopb)"));
+    if let Some(t) = o.targets.iter().find(|t| !["c", "cpp", "contract", "kotlin", "go", "rust", "swift", "nanopb"].contains(&t.as_str())) {
+        return Err(format!("unknown target \"{t}\" (c, cpp, contract, kotlin, go, rust, swift, nanopb)"));
     }
     if o.api == Api::Flat && o.targets.iter().any(|t| t == "go") {
         return Err("target go has only the service API (generator.md 12.15): drop api=flat".into());
     }
     if o.api == Api::Flat && o.targets.iter().any(|t| t == "rust") {
         return Err("target rust has only the service API (generator.md 12.16): drop api=flat".into());
+    }
+    if o.api == Api::Flat && o.targets.iter().any(|t| t == "swift") {
+        return Err("target swift has only the service API (generator.md 12.17): drop api=flat".into());
     }
     if o.lock.is_none() {
         o.lock = o.config.as_ref().map(|c| match c.rfind('/') {

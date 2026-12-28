@@ -50,6 +50,12 @@ pub fn is_kt_keyword(s: &str) -> bool {
     HARD.split(' ').any(|k| k == s)
 }
 
+/// True when the name is a keyword of Swift that cannot be a member name without backticks (or that would be confusing with them).
+pub fn is_swift_keyword(s: &str) -> bool {
+    const WORDS: &str = "Any Protocol Self Type as associatedtype break case catch class continue default defer deinit do else enum extension fallthrough false fileprivate for func guard if import in init inout internal is let nil open operator private precedencegroup public repeat rethrows return self static struct subscript super switch throw throws true try typealias var where while";
+    WORDS.split(' ').any(|k| k == s)
+}
+
 /// The name of a method or message as a Kotlin member: the first letter in lower case (SetInterval is setInterval).
 pub fn lower_camel(s: &str) -> String {
     let mut c = s.chars();
