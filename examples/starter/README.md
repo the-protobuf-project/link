@@ -115,6 +115,59 @@ The lint rules ask for a web API; Link has none. These are the shapes that follo
 
 No `link.lock` is committed: the lock is written by the first run of the generator (see "Generate code").
 
+## Walk: generate again, compare, run
+
+The runtimes keep copies of the files the plugin writes for this service. Generate them again, here, and compare. Build the plugin first (`cd ../../plugin && cargo build --release`).
+
+```sh
+cd examples/starter
+PLUGIN=../../plugin/target/release/protoc-gen-link
+mkdir -p gen/device gen/host
+protoc --plugin=protoc-gen-link=$PLUGIN -I proto -I ../../plugin/tests/common --link_out=gen/device \
+  --link_opt=target=c,api=service,role=device,config=link.yaml proto/acme/thermo/v1/thermo.proto
+protoc --plugin=protoc-gen-link=$PLUGIN -I proto -I ../../plugin/tests/common --link_out=gen/host \
+  --link_opt=target=rust,api=service,role=host,config=link.yaml proto/acme/thermo/v1/thermo.proto
+cmp gen/device/acme/thermo/v1/thermo.service.c ../../../runtime-cpp/link/examples/starter/golden/starter_device/acme/thermo/v1/thermo.service.c.golden
+cmp gen/host/acme/thermo/v1/thermometer_link.rs ../../../runtime-rs/link/examples/starter/generated/host/acme/thermo/v1/thermometer_link.rs
+```
+
+`cmp` prints nothing when the files are byte for byte the same. They were the same for the six C device files (against the golden files of runtime-cpp), the two Go host files (runtime-go, `link/examples/starter/generated/host`) and the two Rust host files (runtime-rs, `link/examples/starter/generated/host`). Then run a device and a host, in two terminals, with the ports crossed:
+
+```sh
+# the C device: Bazel, with a nanopb checkout named in user.bazelrc (see "Run it" below)
+cd runtime-cpp && bazelisk run //link/examples/starter:starter_device -- 4000 4001      # LOCAL_PORT REMOTE_PORT
+
+# the Go host
+cd runtime-go/link/examples && go build -o starter_host ./starter/cmd/starter_host && ./starter_host 4001 4000
+
+# or the Rust host
+cd runtime-rs && cargo run -p tpp-link --features program,udp,protobuf --example starter_host -- 4001 4000
+```
+
+The first lines of the device, and of the Go host (the middle is the eight phases):
+
+```text
+device: starter_device (C, runtime-cpp), UDP 127.0.0.1:4000 to 127.0.0.1:4001
+device: table: 3 names, names digest 0xf96d1da9, schema digest 0x2dd3c53d
+device: listening
+device: session open: names agreed 3, schemas equal true
+```
+
+```text
+host: starter_host (Go, runtime-go), UDP 127.0.0.1:4001 to 127.0.0.1:4000
+host: table: 3 names, names digest 0xf96d1da9, schema digest 0x2dd3c53d
+host: session open: names agreed 3, schemas equal true
+...
+host: all 8 phases passed
+```
+
+The Rust host prints `host: starter_host (Rust, runtime-rs), ...` first and the same last line; both exit with code 0.
+
+| You see | Why and what to do |
+| --- | --- |
+| `host: FAILED in phase 0: no session within 10s: context deadline exceeded` | The host found no device. Start the device first, and cross the ports: device `4000 4001`, host `4001 4000`. |
+| `device: cannot bind the port` | The device's UDP port is taken, often by an earlier device. Stop it, or pick other ports. |
+
 ## Run it
 
 The device of this service, in C, is in the repository runtime-cpp, next to this one: [`link/examples/starter`](https://github.com/the-protobuf-project/runtime-cpp/tree/main/link/examples/starter). It compiles copies of the
