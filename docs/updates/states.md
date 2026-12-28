@@ -66,7 +66,7 @@ The invariants that the tests check after every cut (tests.md section 2): the st
 
 ## 4. What a start does (restore)
 
-At start the core reads the latest valid journal record and asks boot for its info (platform.md section 3), then follows the first row that matches. Trial states of the platform are NONE (nothing pending, a confirmed image runs), PENDING (marked, not yet booted), RUNNING_UNCONFIRMED (a first boot on trial), REVERTED (a trial failed and the old image runs; only platforms that can tell). "The running image is the attempt's" means running_image_tag equals image_tag of the record when both are not 0, else the running version equals to_version; it never means "the slot index is the target", because after a swap MCUboot runs the new image from the primary slot.
+In this table a record whose state is not 2 to 10 is FAILED (journal.md section 2, Evolution), and a damaged log is "none". At start the core reads the latest valid journal record and asks boot for its info (platform.md section 3), then follows the first row that matches. Trial states of the platform are NONE (nothing pending, a confirmed image runs), PENDING (marked, not yet booted), RUNNING_UNCONFIRMED (a first boot on trial), REVERTED (a trial failed and the old image runs; only platforms that can tell). "The running image is the attempt's" means running_image_tag equals image_tag of the record when both are not 0, else the running version equals to_version; it never means "the slot index is the target", because after a swap MCUboot runs the new image from the primary slot.
 
 | # | Journal | Platform | Action |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ At start the core reads the latest valid journal record and asks boot for its in
 | 11 | VERIFYING | any | Read the digest again. |
 | 12 | READY | any | Stay. The slot is checked again at apply, not here. |
 | 13 | ROLLED_BACK or FAILED | RUNNING_UNCONFIRMED, the running image is the attempt's | The end was written and the platform step was not done (a cut, or a restart without a reset): request rollback, restart; counted. |
-| 14 | ROLLED_BACK or FAILED | PENDING | The end was written and the mark is still on (a failed mark_trial, or a cut before the rollback): boot cancel trial; counted. |
+| 14 | none, CONFIRMED, ROLLED_BACK or FAILED | PENDING | The mark is still on and no record announces it: after an end state, a failed mark_trial or a cut before the rollback; after none or CONFIRMED, a lost SWITCHING record or a log that is damaged or locked (journal.md section 2, Evolution). Boot cancel trial; counted. |
 | 15 | none, CONFIRMED, or an end state | RUNNING_UNCONFIRMED, the running image is no attempt's | An unknown image: the core confirms nothing and the application decides; counted. |
 
 ## 5. Confirm: who, when, and the timeout

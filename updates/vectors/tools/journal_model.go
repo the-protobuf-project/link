@@ -64,13 +64,14 @@ func seal(b []byte) []byte {
 }
 
 // read is the reading of a cell: "empty" when the magic is not UPJR (an erased cell, or any other value: no record here),
-// "torn" when the magic is right and the CRC is not, else "valid" with the fields.
+// "torn" when the magic is right and the CRC is not or the layout is 0 (no version wrote it), else "valid" with the fields,
+// whatever the layout above 1, the state and the reason (journal.md section 2, Evolution).
 func read(cell []byte) (string, []kv) {
 	must(len(cell) == cellLen, "a cell of %d bytes", len(cell))
 	if string(cell[:4]) != "UPJR" {
 		return "empty", nil
 	}
-	if crc(cell[:92]) != le.Uint32(cell[92:]) {
+	if crc(cell[:92]) != le.Uint32(cell[92:]) || cell[12] == 0 {
 		return "torn", nil
 	}
 	return "valid", []kv{{"seq", num(le.Uint32(cell[4:]))}, {"attempt_id", num(le.Uint32(cell[8:]))}, {"layout", num(cell[12])},
@@ -81,12 +82,13 @@ func read(cell []byte) (string, []kv) {
 		{"image_tag", hexU(cell[88:92])}}
 }
 
-// newer says which of two sequence numbers is newer: a is when a - b, modulo 2^32, is 1 to 2^31 - 1. A difference of exactly
-// 2^31 and equal numbers are not decided by the document, so no vector has them.
+// newer says which of two sequence numbers is newer: a is when a - b, modulo 2^32, is 1 to 2^31 - 1, b when b - a is. For equal
+// numbers and for a difference of exactly 2^31 neither is newer (journal.md section 2): NEITHER.
 func newer(a, b uint32) string {
-	d := a - b
-	must(d != 0 && d != 1<<31, "seq %d and %d: the document does not decide", a, b)
-	if d < 1<<31 {
+	switch d := a - b; {
+	case d == 0 || d == 1<<31:
+		return "NEITHER"
+	case d < 1<<31:
 		return "A"
 	}
 	return "B"

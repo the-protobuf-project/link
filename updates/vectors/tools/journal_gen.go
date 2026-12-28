@@ -26,6 +26,7 @@ func genJournal() *vecfile {
 	f.add("crc", "crc_record_body", []kv{{"data", hexU(good[:92])}}, fmt.Sprintf("%08X", crc(good[:92])))
 	genRecords(f, base)
 	genDamage(f, good)
+	genClosed(f, base)
 	for i, n := range [][3]uint32{{5, 4, 0}, {4, 5, 1}, {0, 4294967295, 0}, {4294967295, 0, 1}, {2147483647, 0, 0}, {2147483649, 0, 1}, {1, 4294967290, 0}} {
 		f.note(fmt.Sprintf("seq %d against %d.", n[0], n[1]))
 		f.add("newer", fmt.Sprintf("newer_%02d", i+1), []kv{{"a", num(n[0])}, {"b", num(n[1])}}, newer(n[0], n[1]))

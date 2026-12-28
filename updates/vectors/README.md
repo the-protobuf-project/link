@@ -8,7 +8,7 @@ compares its answer with the one after the arrow; the expected values are never 
 | --- | --- | --- |
 | [`manifest.vec`](manifest.vec) | 314 | 306 offers of a manifest to a device (the valid one, one or more cases for every reason of manifest.md section 3 in the order of the checks, cases with two faults in one step and in two, the comparison of versions as four unsigned fields, a changed bit in every byte of the body and of the signature), 5 readings of a body by its fields, 3 Ed25519 verifications of RFC 8032 |
 | [`rollout.vec`](rollout.vec) | 194 | 52 buckets (SHA-256) and 142 decisions of the policy function: every rule of rollout.md section 4, the limits of every input of section 2, the percentage edges, the groups, pause and stop |
-| [`journal.vec`](journal.vec) | 222 | 8 CRC-32 values (the check value first), 207 readings of a 96-byte record (every valid state, every byte changed, every cut length, cells with no record), 7 comparisons of seq |
+| [`journal.vec`](journal.vec) | 271 | 8 CRC-32 values (the check value first), 215 readings of a 96-byte record (every valid state, every byte changed, every cut length, cells with no record, a layout or a state that the reader does not know), 12 states that the core works with, 16 comparisons of seq (equal numbers and a difference of 2^31 too), 20 newest records of a log (identical, equal, wrapped and cyclic seq) |
 
 The files are written by the generator in [`tools/`](tools) and checked by `tools/check_updates_vectors.sh` of this repository. Do not edit them by hand.
 
@@ -117,9 +117,13 @@ A stage is open when now_s is at least its open_at_s.
 `read NAME cell=HEX -> empty|torn|valid [fields]`: a cell of 96 bytes read as journal.md section 2 says. `empty`: the first four bytes are not the magic UPJR (an erased cell, any other value: "no
 record here"). `torn`: the magic is right and the CRC-32 of bytes 0 to 91 is not the one in bytes 92 to 95 (little endian). `valid` is followed by the fields in the order of the table:
 seq attempt_id layout state reason slot offset size image_digest to_version from_version security_version uptime_s flags security_floor image_tag (4 bytes as hex, in the order of the record).
-A cut at length L is the first L bytes of a valid record and FF for the rest, as erased flash is. The flipped-byte cases change bit (byte number mod 8) of one byte of one valid record.
+A cell with the right magic and CRC is valid whatever its layout (above 1: read by the same fields), state and reason, except layout 0, which no version wrote: that cell is `torn`. A cut at length L is the first L bytes of a valid record and FF for the rest, as erased flash is. The flipped-byte cases change bit (byte number mod 8) of one byte of one valid record.
 
-`newer NAME a=N b=N -> A|B`: which seq is the newer, compared modulo 2^32 with half the range as the window: a is newer when a - b modulo 2^32 is 1 to 2^31 - 1.
+`effective NAME cell=HEX -> state=N reason=N`: for a valid cell, the state and the reason the core works with: a state outside 2 to 10 is FAILED (10) with STORE_ERROR (25), every other as written.
+
+`newer NAME a=N b=N -> A|B|NEITHER`: which seq is the newer, compared modulo 2^32 with half the range as the window: a is newer when a - b modulo 2^32 is 1 to 2^31 - 1, b when b - a is; equal numbers and a difference of exactly 2^31 are NEITHER.
+
+`newest NAME cells=HEX,HEX,... -> seq=N|none|damaged`: the cells of one log in ring order. The newest is the valid cell that is newer than every other valid cell (two cells of identical bytes count as one): its seq. `none` when no cell is valid, `damaged` when no cell is newer than all the others (equal seq and other bytes, a difference of exactly 2^31, a cycle of three): the log is then read as having no record (journal.md section 2).
 
 ## Where the values come from, and what did what
 
@@ -152,8 +156,5 @@ its output, then runs `tools/crosscheck.py` (skipped with a message when python3
 No case depends on any of these sentences. Each is a place where the design should say more.
 
 - rollout.md, group names: whether a name is compared by bytes or without case is not said; no case has two names that differ only in case.
-- journal.md section 2: seq is compared "modulo 2^32 with half the range as the window", which does not say what two equal numbers or a difference of exactly 2^31 are. No `newer` case has them.
-- journal.md section 2, evolution: a cell with the right magic and CRC and a layout other than 1, or a state number the reader does not know, is "read as an end state with reason STORE_ERROR" or "by the fields above"; whether the cell reading calls it valid
-  is not said. No case has one.
 - rollout.md section 2, now_s, last_failure_s: both are u64, and the sum of last_failure_s and retry_backoff_s can wrap in a language that has no checked arithmetic (Kotlin has no unsigned 64-bit Long). The text does not give a limit. No case has a value above 2^62.
 - rollout.md section 2, lengths in bytes: the sentence says bytes, but the vector files are ASCII, so no decision case has a device_id or a group name of multi-byte letters (the bucket cases have one).

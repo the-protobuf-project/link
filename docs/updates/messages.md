@@ -77,7 +77,7 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | SIGNATURE_RECHECK | 22 | failure | The signature failed again at apply (journal.md section 5). |
 | SLOT_ERROR | 23 | failure | A write, read or erase of the slot failed. |
 | PLATFORM_REJECTED | 24 | failure | The platform's own image check refused the slot (for example esp_ota_end, ESP_ERR_OTA_VALIDATE_FAILED). |
-| STORE_ERROR | 25 | failure | The journal could not be written. |
+| STORE_ERROR | 25 | failure | The journal could not be written, or a record of an unknown state was read, or a log is damaged and every offer is refused (journal.md section 2, Evolution). |
 | BOOT_ERROR | 26 | failure | The boot interface refused to mark the slot. |
 | TRIAL_RESET | 30 | rollback | A reset before the confirm: power, watchdog, panic, brownout or any other. |
 | HEALTH_FAILED | 31 | rollback | The application's health hook said no. |
