@@ -64,4 +64,4 @@ Streaming must be usable in the session: both peers send stream_window of at lea
 | 3 | runtime-go/updates, runtime-rs/updates: hosts | The same host, from the same vectors. | A backend on a Mac or a server needs them, and they cost little once the vectors of manifest, journal and rollout exist. |
 | Later | Adaptors for further boards; the Android Intents idea; a fleet service | Not designed here. | The owner marks them "Later". |
 
-Shared files live beside the specification: the proto, `link.yaml` and the vectors of manifest, journal and rollout (plan.md, question Q12).
+Shared files live beside the specification: the proto, `link.yaml` and the vectors of manifest, journal and rollout.

@@ -1,10 +1,10 @@
 # updates: a firmware update capability above Link
 
-Status: design, stopped for review. The proto and its link.yaml exist since work package 1 (the folder `updates/` at the root of this repository, working defaults of plan.md Q12 and Q13, issue link#24); there is no runtime code, and nothing was run or flashed on a device. Issue link#25 (the design), under link#24.
+Status: built. The device runs in C with a C++ face; hosts are in C, Kotlin, Swift, Go and Rust. They ran against each other on a computer, with a fake flash and bootloader. Nothing has run on a board.
 
 **What it is.** A generic updater for a device: the updater offers a signed release, the device downloads it into the slot that is not running, checks it, switches once on trial, and keeps the new image only when it is confirmed; if it is not, the old image comes back. Every attempt is recorded on the device and by the updater. It is a service that runs on Link: defined in a proto, generated like any other (generator.md section 12), and Link itself does not change. It lives in a folder of its own, `updates`, in each runtime, which depends on `link` and never the reverse.
 
-**First code (not in this change).** For ONE device: offer, download with resume, digest and signature check before the switch, confirm after the boot, roll back, progress, and the history of each attempt. The slot and the boot are platform interfaces (ESP-IDF `esp_ota_*`, Zephyr with MCUboot, and a fake with a power cut at every step). The signature check is an interface, the key is the application's, and the tests use the published RFC 8032 test keys. A rollout to a test group or a share of devices is designed here and is, in code, one pure function.
+**What is built.** For ONE device: offer, download with resume, digest and signature check before the switch, confirm after the boot, roll back, progress, and the history of each attempt. The slot and the boot are platform interfaces (ESP-IDF `esp_ota_*`, Zephyr with MCUboot, and a fake with a power cut at every step). The signature check is an interface, the key is the application's, and the tests use the published RFC 8032 test keys. A rollout to a test group or a share of devices is one pure function; no fleet service exists.
 
 **Not decided here.** A production signing scheme (the options and a recommendation are in [signing.md](signing.md)), and anything that touches a key, an eFuse, secure boot or a partition table.
 
@@ -27,7 +27,6 @@ Status: design, stopped for review. The proto and its link.yaml exist since work
 | [threats.md](threats.md) | What each layer protects, attackers, downgrade, limits, what is out of scope | 7 |
 | [signing.md](signing.md) | Four signing options and a recommendation for the owner | 7 |
 | [tests.md](tests.md) | The fakes, the invariants, power cuts at every step, faults, content cases, what needs a board | 8 |
-| [plan.md](plan.md) | Questions for the owner with a recommendation each, work packages with acceptance checks | 9 |
 
 ## The service in one table
 
@@ -67,11 +66,19 @@ IDLE (derived, not stored), OFFERED, DOWNLOADING (with a durable offset), VERIFY
 | Rollback after a confirm is a new release at a higher version | manifest.md section 4 | One rule, not two. |
 | The rollout is a pure function of facts, release and policy, with a SHA-256 bucket | rollout.md | Deterministic, testable, the same in every language. |
 | The restore reads the platform by an image tag, never by slot index; one restart after the switch, then the attempt ends; staging belongs to the attempt, not to the call | states.md section 4, transfer.md section 3 | After a swap MCUboot runs the new image from the primary slot; a pending mark must never be left unclaimed or loop. |
-| Order of runtimes: C device with a C++ face and a C host first, then Kotlin, then Go and Rust | layering.md section 6 | The device is where a power cut can brick a product. |
+| Order of runtimes: C device with a C++ face and a C host first, then Kotlin, Go, Rust and Swift | layering.md section 6 | The device is where a power cut can brick a product. |
 
-## Left to the owner (plan.md section 1)
+## Open questions
 
-The signing algorithm and the key's custody (Q1, Q2), the confirm defaults (Q3), the pull model (Q4), rollback after a confirm (Q5), the battery threshold (Q6), the version scheme (Q7), eFuse and secure boot (Q9), a provider of Ed25519 for the C tests, which is a download (Q10), where the proto lives (Q12), and the ESP-IDF bootloader option for a trial boot, which needs a bootloader flash by cable (Q14).
+| Question | Recommendation |
+| --- | --- |
+| Which signature algorithm does a product use? | ECDSA P-256 through a key service, or Ed25519 with an offline key. The hosts sign Ed25519 today. See [signing.md](signing.md) |
+| Who may sign, and who approves a large jump of the security version? | Never the updater, the device or a repository; a second person for the jump |
+| When does a trial count as confirmed? | The updater or the device itself, after 10 minutes, and back to the old image after 30. These are the defaults |
+| May the device ask for an offer by itself? | Later. Devices behind a broker need it |
+| From which battery level is an update refused? | The product decides, in the precheck hook |
+| Are eFuses, secure boot or flash encryption used? | Not until there is a plan for keys and for recovery: a burnt fuse cannot be undone |
+| Is `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` on in the ESP-IDF bootloader of the board? | It must be, for a trial. Turning it on is one flash of the bootloader by cable |
 
 ## Numbers worth knowing
 
@@ -87,4 +94,4 @@ The signing algorithm and the key's custody (Q1, Q2), the confirm defaults (Q3),
 
 ## How it was checked
 
-Read from Link's own documents, and from the headers and sources of ESP-IDF 6.1.0 and Zephyr 4.5.1 on this machine (platform-map.md names each file). MCUboot's bootloader tree is not on this machine, and RFC 8032 was not downloaded: what depends on them is marked in plan.md section 3. The design had a read-only second opinion from an advisor agent on three choices (the transfer, the order of durable steps around the switch, the public contract). It kept all three and found holes that are now closed: staging that outlives a call, restore rows that assumed a slot index, a restart that could loop, an unclaimed pending mark after a failed mark, an upload refusal that was a status instead of an answer, and a key that was not tied to its algorithm. It is not an independent review of the whole.
+Read from Link's own documents, and from the headers and sources of ESP-IDF 6.1.0 and Zephyr 4.5.1 on this machine (platform-map.md names each file). MCUboot's bootloader tree is not on this machine, and RFC 8032 was not downloaded: what depends on them is marked where it stands. The design had a read-only second opinion from an advisor agent on three choices (the transfer, the order of durable steps around the switch, the public contract). It kept all three and found holes that are now closed: staging that outlives a call, restore rows that assumed a slot index, a restart that could loop, an unclaimed pending mark after a failed mark, an upload refusal that was a status instead of an answer, and a key that was not tied to its algorithm. It is not an independent review of the whole.

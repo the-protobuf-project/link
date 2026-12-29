@@ -32,7 +32,7 @@ The two protections are different things. Link's encryption says who may talk to
 - version may not fall, and security_version may not fall below the floor (manifest.md section 4); the floor only rises, at CONFIRMED.
 - A repeat of the running image is SAME_IMAGE: the device remembers the digest of its last confirmed attempt, so a replayed manifest cannot be used to wear the flash. An attempt of the same version with another digest is a repair and is allowed.
 - A manifest is replayable for as long as its version passes. The updater must stop offering a release that should not install any more; the device cannot know. A release that must never install again is replaced by one with a higher security_version, which raises the floor on every device that confirms it.
-- The floor is a ratchet that a stolen signing key can push to the top and so lock every later honest release out (signing.md section 4). The floor is a number in the store: whoever can write the store can lower it (A5). ESP-IDF's anti-rollback keeps it in eFuse; that is not used (plan.md, Q9).
+- The floor is a ratchet that a stolen signing key can push to the top and so lock every later honest release out (signing.md section 4). The floor is a number in the store: whoever can write the store can lower it (A5). ESP-IDF's anti-rollback keeps it in eFuse; that is not used.
 - A downgrade that is wanted (a bad release in the field) is a new release with a higher version that carries the old code (manifest.md section 4).
 
 ## 4. Limits on what a peer can make the device do

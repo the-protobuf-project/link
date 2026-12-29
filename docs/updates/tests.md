@@ -1,6 +1,6 @@
 # Updates: the test plan
 
-Status: design, and the suites of sections 2 to 4 are built in C and ran on the host with fakes; nothing ran on a board. The tests are for the code of plan.md; what only a board can show is listed in section 9. Sizes and counts below are estimates; plan.md has the counts that a run gave.
+Status: the suites of sections 2 to 4 are built in C and ran on the host with fakes; nothing ran on a board. What only a board can show is listed in section 9. Sizes and counts below are estimates.
 
 ## 1. The setup
 
@@ -102,7 +102,7 @@ The manifest vectors (manifest.md section 5) in C and Kotlin; the rollout vector
 | The real bootloader: ESP-IDF's rollback with its option, MCUboot's swap, revert and trailer | The headers and the ESP-IDF sources were read; MCUboot's tree is not on this machine; nothing ran. |
 | Reset reasons after a brownout or a watchdog in a trial | They come from the chip. |
 | Throughput over Bluetooth, serial and UDP, and the best chunk size | Radio and stack; all figures in transfer.md are estimates. |
-| The time of a signature check and of a hash of the whole image, the stack, the code size, the RAM | Compiler, chip, library. They get budgets when measured (plan.md, WP5). |
+| The time of a signature check and of a hash of the whole image, the stack, the code size, the RAM | Compiler, chip, library. They get budgets when measured. |
 | Deep sleep and keep awake in a trial, and what a wake does to the trial (CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP, an open point of the firmware design) | Needs the chip and its bootloader. |
 | Flash encryption with 16-byte writes | Needs the eFuse that is not burned. |
 | The platform's own signature and secure boot | Never turned on here. |

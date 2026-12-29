@@ -1,6 +1,6 @@
 # Vectors of the updates capability
 
-Test data for the three pure parts of the firmware update design, written before any code (docs/updates/plan.md, work packages 2, 3 and 8): the
+Test data for the three pure parts of the firmware update design: the
 checks of a device on an offered manifest, the rollout policy function, and the journal record. A codec or a function in any language reads a file and
 compares its answer with the one after the arrow; the expected values are never recomputed in a test (docs/updates/manifest.md section 5).
 

@@ -17,7 +17,7 @@ Status: design. Read from the headers on this machine, and where it is said, fro
 | cancel_trial | esp_ota_set_boot_partition(running partition): the next boot is the running slot again (my reading; not run). | boot_erase_img_bank(target area id): erasing the pending image takes its pending mark with it (reasoned from the header; MCUboot's own handling was not read). | Neither was run; the fake does it by rule, and a bench must show the real effect. |
 | reboot | esp_restart. | sys_reboot(SYS_REBOOT_COLD) (sys/reboot.h). | |
 
-The bootloader of ESP-IDF marks a PENDING_VERIFY otadata entry ABORTED at the next boot (bootloader_utility.c lines 393 to 402), and its help text says: if the power goes out or the watchdog fires during the first boot, the roll back happens. That is the one-boot trial that states.md section 5 relies on. The same text says rollback is possible only between apps with the same security version when anti-rollback is on: another reason that the owner's choice on eFuse stays open (plan.md, Q9).
+The bootloader of ESP-IDF marks a PENDING_VERIFY otadata entry ABORTED at the next boot (bootloader_utility.c lines 393 to 402), and its help text says: if the power goes out or the watchdog fires during the first boot, the roll back happens. That is the one-boot trial that states.md section 5 relies on. The same text says rollback is possible only between apps with the same security version when anti-rollback is on: another reason that the owner's choice on eFuse stays open.
 
 ## 2. slot
 

@@ -23,7 +23,7 @@ D is how a key is kept, not a different format: it is combined with A or B.
 ## 3. Recommendation (for the owner to accept or change)
 
 1. For a product: B (ECDSA P-256 with SHA-256), signed through D (a key in a key-management service or an offline module), with C turned on besides it where the platform allows it. Why: P-256 exists in every library and on several chips' hardware, in common key services, and is the family MCUboot uses; the one cost is that its test vectors are not RFC 8032.
-2. For the tests of the first code: A (Ed25519, the keys of RFC 8032 section 7.1, which are public). They are test keys only. A product build must not contain them: the test key_ids are 4294967280 and above (0xFFFFFFF0 to 0xFFFFFFFF), the application's key lookup in a product has no such id, and a check of the product build fails when its key table holds one (plan.md, WP9).
+2. For the tests of the first code: A (Ed25519, the keys of RFC 8032 section 7.1, which are public). They are test keys only. A product build must not contain them: the test key_ids are 4294967280 and above (0xFFFFFFF0 to 0xFFFFFFFF), the application's key lookup in a product has no such id, and a check of the product build fails when its key table holds one.
 3. Keep both algorithm numbers in the interface from the start, so that the move from tests to a product is a key and a provider, not a redesign. The C core never contains an algorithm; the provider of the application does.
 4. If the owner prefers A for the product, nothing in the design changes except the provider on each platform (and the question of a library for ESP-IDF and Zephyr); B is recommended only because a library for it is already there.
 

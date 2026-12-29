@@ -1508,7 +1508,7 @@ BLE central: the stacks and the completion report of a write (spec.md section 4.
 | Central stack | Completion report of a write without response | RELIABLE | Runtime and state |
 |---|---|---|---|
 | Android (android.bluetooth.BluetoothGatt) | onCharacteristicWrite, one write open at a time; it is "taken" (the Writer of the gatt package) | set | Kotlin, android/bluetooth: built, with tests over a fake stack (not run again for this section; no word of the legend is claimed for it here) |
-| iOS (CoreBluetooth) | none; the stack says only when it can accept the next write (canSendWriteWithoutResponse, peripheralIsReady(toSendWriteWithoutResponse:)), which is flow control of the phone's own queue | clear until a test on real devices (a phone and a board) shows no loss; a caller that requires RELIABLE gets UNSUPPORTED until then | Swift (runtime-swift, link/docs/design-bluetooth.md and design-bluetooth-ios.md): not built (designed 2026-12-28). The statements about CoreBluetooth are from the SDK headers as read for the Swift design, not run on a phone |
+| iOS (CoreBluetooth) | none; the stack says only when it can accept the next write (canSendWriteWithoutResponse, peripheralIsReady(toSendWriteWithoutResponse:)), which is flow control of the phone's own queue | clear until a test on real devices (a phone and a board) shows no loss; a caller that requires RELIABLE gets UNSUPPORTED until then | Swift (runtime-swift, `LinkBluetooth`): built and tested over a fake peripheral. The statements about CoreBluetooth are from the SDK headers, not run on a phone |
 
 On iOS the session therefore runs with progress ACKs and the fragment window (spec.md section 4.2), because the HELLO of the central has RELIABLE = 0; the peripheral (C) keeps RELIABLE set.
 

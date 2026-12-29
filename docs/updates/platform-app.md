@@ -74,7 +74,7 @@ typedef struct tpp_updates_crypto_ops {
 } tpp_updates_crypto_ops;
 ```
 
-The tests use Ed25519 with the published test keys of RFC 8032 section 7.1; no key of a product appears in the repository (signing.md). The host provider of Link's tests (Mbed TLS 3.6 files listed in its README) has no Ed25519 source, so the C tests need another provider: a question for the owner, since it is a download (plan.md, Q10).
+The tests use Ed25519 with the published test keys of RFC 8032 section 7.1; no key of a product appears in the repository (signing.md). The host provider of Link's tests (Mbed TLS 3.6 files listed in its README) has no Ed25519 source, so the C tests use the OpenSSL of the machine, found through a setting.
 
 ## 3. The clock
 
@@ -125,4 +125,4 @@ uint64_t tpp_updates_poll(tpp_updates *u);
 int32_t tpp_updates_attach(tpp_updates *u, tpp_link_hub *hub);
 ```
 
-The C++ face is a class over the same calls, with the ports as concepts and the hooks as callables; it adds no behaviour (generator.md 12.6 is the model). The state of the core, with S = 2 and a chunk of 192, is estimated at about 1 KiB: the staging 384 bytes, a hash context of 108 bytes, a record of 96, a manifest of 184, the attempt and the counters. It is estimated, not measured, and it has a budget when measured (plan.md, WP5).
+The C++ face is a class over the same calls, with the ports as concepts and the hooks as callables; it adds no behaviour (generator.md 12.6 is the model). The state of the core, with S = 2 and a chunk of 192, is estimated at about 1 KiB: the staging 384 bytes, a hash context of 108 bytes, a record of 96, a manifest of 184, the attempt and the counters. It is estimated, not measured.
