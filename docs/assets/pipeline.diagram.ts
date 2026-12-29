@@ -1,58 +1,34 @@
-// The hero: one .proto becomes typed code in five languages, and every runtime, Swift too, carries it over Link.
+// The hero: one .proto becomes typed code for both sides, and Link carries the messages between them over any wire.
 
 import { box, boxWidth, INK, line, SOURCE, svg } from "./kit/diagram.ts";
 
-type Item = [name: string, note: string];
+const wires = "Bluetooth, USB, Wi-Fi, MQTT or CAN";
+const proto = boxWidth("lamp.proto", "the service you write");
+const gen = boxWidth("protoc-gen-link", "typed code for both");
+const side = Math.max(boxWidth("your device", "C or C++"), boxWidth("your app or backend", "Kotlin, Swift, Go or Rust"), boxWidth("link", wires));
+const gx = 20 + proto + 60;
+const sx = gx + gen + 110;
+const top = 20;
+const mid = 140;
+const low = 260;
+const out = gx + gen;
+const cx = sx + side / 2;
 
-/** Languages that protoc-gen-link writes code for, with the runtime that runs it. */
-const written: Item[] = [
-  ["C", "runtime-cpp"],
-  ["C++", "runtime-cpp"],
-  ["Kotlin", "runtime-kotlin"],
-  ["Go", "runtime-go"],
-  ["Rust", "runtime-rs"],
-];
-/** The one runtime with no generator target: its descriptors are written by hand. */
-const swift: Item = ["Swift", "runtime-swift, by hand"];
-const langs: Item[] = [...written, swift];
-/** The transports of the specification, section 4. */
-const transports: Item[] = [
-  ["udp", "datagrams"],
-  ["serial", "UART and USB CDC"],
-  ["bluetooth", "BLE GATT"],
-  ["mqtt", "MQTT 5, via a broker"],
-  ["can", "classic and FD"],
-];
-
-const gap = 40;
-const widest = (items: Item[]) => Math.max(...items.map(([n, o]) => boxWidth(n, o)));
-const proto = boxWidth("thermo.proto", "the schema you author");
-const gen = boxWidth("protoc-gen-link", "reads the schema");
-const lw = widest(langs);
-const lk = boxWidth("link", "packets, retries, calls");
-const tw = widest(transports);
-const gx = 20 + proto + gap;
-const lx = gx + gen + gap;
-const kx = lx + lw + gap;
-const tx = kx + lk + gap;
-const mid = 238;
-const ly = langs.map((_, i) => mid - 175 + i * 70);
-const ty = transports.map((_, i) => mid - 140 + i * 70);
+/** Two arrows down the column, one each way: a link carries messages both ways. */
+const both = (y1: number, y2: number): string => line(cx - 8, y1, cx - 8, y2 - 2) + line(cx + 8, y2, cx + 8, y1 + 2);
 
 export default svg(
-  tx + tw + 20,
-  mid + 175 + 28 + 20,
-  "A .proto goes through protoc-gen-link into typed code for C, C++, Kotlin, Go and Rust; the Swift runtime has no generator target yet. Link carries the messages over UDP, serial, Bluetooth, MQTT or CAN.",
-  box(20, mid - 28, proto, SOURCE, "thermo.proto", "the schema you author") +
-    line(20 + proto, mid, gx - 2, mid) +
-    box(gx, mid - 28, gen, INK, "protoc-gen-link", "reads the schema") +
-    langs
-      .map(([n, o], i) =>
-        (i < written.length ? line(gx + gen, mid, lx - 2, ly[i]) : "") +
-        box(lx, ly[i] - 28, lw, INK, n, o) +
-        line(lx + lw, ly[i], kx - 2, mid, undefined, i < written.length ? undefined : { dash: true })
-      )
-      .join("") +
-    box(kx, mid - 28, lk, SOURCE, "link", "packets, retries, calls") +
-    transports.map(([n, o], i) => line(kx + lk, mid, tx - 2, ty[i]) + box(tx, ty[i] - 28, tw, INK, n, o)).join(""),
+  sx + side + 20,
+  low + 76,
+  "A .proto goes through protoc-gen-link into typed code for the device in C or C++ and for the app or backend in Kotlin, Swift, Go or Rust. Link carries the messages between them over Bluetooth, USB, Wi-Fi, MQTT or CAN.",
+  box(20, mid, proto, SOURCE, "lamp.proto", "the service you write") +
+    line(20 + proto, mid + 28, gx - 2, mid + 28) +
+    box(gx, mid, gen, INK, "protoc-gen-link", "typed code for both") +
+    line(out, mid + 28, sx - 2, top + 28) +
+    line(out, mid + 28, sx - 2, low + 28) +
+    box(sx, top, side, INK, "your device", "C or C++") +
+    both(top + 56, mid) +
+    box(sx, mid, side, SOURCE, "link", wires) +
+    both(mid + 56, low) +
+    box(sx, low, side, INK, "your app or backend", "Kotlin, Swift, Go or Rust"),
 );

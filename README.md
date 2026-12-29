@@ -26,7 +26,7 @@
 
 Write a `.proto`. Link generates the code for both sides and carries the messages over Bluetooth, USB, Wi-Fi, MQTT or CAN.
 
-<p align="center"><img src="docs/assets/pipeline.svg" width="900" alt="A .proto becomes typed code for the device and for the app, and Link carries the messages between them."></p>
+<p align="center"><img src="docs/assets/pipeline.svg" width="814" alt="A .proto becomes typed code for the device and for the app or backend, and Link carries the messages between them over Bluetooth, USB, Wi-Fi, MQTT or CAN."></p>
 
 ## Install
 
