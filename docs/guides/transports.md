@@ -102,6 +102,7 @@ Two links in one process, for tests. The wire can drop, repeat, reorder and dela
 - C and C++ are the device side. Bluetooth there is the peripheral. In Kotlin and Swift it is the central: Kotlin on Android only, Swift for iOS and macOS.
 - The CAN driver has no C++ wrapper yet: C++ calls the C functions.
 - Kotlin updates are the host side only. The device side is C.
+- Go and Rust are for macOS, Linux and Windows, serial ports included (`COM3` on Windows). Only macOS has run the tests: the Windows code is compiled.
 - Not tried by anyone: Linux, Windows, an iPhone, a real CAN bus, TLS.
 
 See also: [Calls and streams](calls.md), [Encryption](encryption.md), [the runtime libraries](../../README.md#install).
