@@ -128,7 +128,7 @@ dependencies: [.package(path: "../runtime-swift")],
 // LinkUDP, LinkMemory, LinkBluetooth (LinkSecurity for encryption)
 ```
 
-The package needs iOS 18 or macOS 15 and Swift tools 6.4. The plugin has no Swift target: write the ids by hand until it does.
+The package needs iOS 18 or macOS 15 and Swift tools 6.4. `target=swift` writes the typed calls; the [quick start of runtime-swift](https://github.com/the-protobuf-project/runtime-swift/blob/main/docs/guides/getting-started.md) shows them.
 
 ### Go
 

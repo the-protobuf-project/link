@@ -17,7 +17,6 @@ The texts below are real. Each was printed by a program, except the rows that sa
 | `event: securityRefused(status: "auth")`, and the state stays `established` (Swift) | The two ends have different keys, or one has none. | Give both the same 32-byte key and key id. |
 | `Error: Elapsed(())` from a `timeout` around `wait_open` (Rust) | The peer is not there, or a protected link was refused. | Start the peer. Compare the keys. Read the events. |
 | `protoc-gen-link: program not found or is not executable` | `protoc` cannot find the plugin. | Pass `--plugin=protoc-gen-link=PATH`, or put `target/release` on `PATH`. |
-| `unknown target "swift" (c, cpp, contract, kotlin, go, rust, nanopb)` | The generator has no Swift target. | Write the ids by hand (see the runtime-swift README), or use another target. |
 | `go: the payload types of this file have no Go package; set option go_package in the proto, or go_packages in link.yaml` | The Go target cannot name the package of the messages. | Add `option go_package`, or `go_packages:` in `link.yaml`. |
 | `protoc-gen-link: warning: ... returns google.protobuf.Empty and no rule of link.yaml names it: it became an acknowledged call, host to device` | A method that returns `Empty` is a call by default. | Add the rule with `kind: topic` and `direction: device_to_host` that the warning prints. |
 | `replacement directory ../../nowhere/runtime-go/link does not exist` | The `replace` in `go.mod` points at no checkout. | Fix the path, or clone the runtime next to your project. |

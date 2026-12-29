@@ -136,6 +136,13 @@ The golden cases are `go_starter` (and `_device`, `_host`), `go_stream` (every s
 
 The golden cases are `rust_starter` (and `_device`, `_host`), `rust_stream` (every stream shape), `rust_acme` (two services, the table acme), `rust_two_packages`, `rust_acked`, `rust_topics` and `rust_paths` (keywords as member names, nested and well-known payloads, `rust_crate` and `rust_paths`).
 
+## The swift target
+
+`target=swift` writes the service API for runtime-swift (the package product `Link`, generator.md 12.17), all at the output root: `STEMLink.swift` for each service (STEM is `services[].swift_name`, default the service name) and once for the run the table unit `LinkTable.swift` (named from `table.name`). There is no flat layer.
+
+- Make the link with `LinkTable.config()`, then `ThermometerLink.use(link, codecs:)` gives the service with one member for each method. The payload types are type parameters and the caller gives a codec for each, so the files need no protobuf library. The [quick start of runtime-swift](https://github.com/the-protobuf-project/runtime-swift/blob/main/docs/guides/getting-started.md) shows it with swift-protobuf.
+- With `LINK_SWIFT_RUNTIME` set to a checkout of runtime-swift (`LINK_SWIFT_REQUIRE=1` makes it a failure not to) tests/swift_e2e.rs compiles the goldens with warnings as errors and runs a device and a host over the memory transport.
+
 ## The C service API
 
 Under `api=service` the c target also writes, for each service, `STEM.service.h` and `STEM.service.c` (STEM is the `file_stem` of the service), next to the flat `STEM.link.h` and `.link.c`, which stay as they are. The header says `#error` when the flat guard `STEM_LINK_H` is defined, since both files declare the same names. A program includes one of them. Every name of the flat headers `STEM.link.h` and `STEM.link.hpp` has a doc comment (`/** */` before a name, `/**<` after a struct member, `///` in C++), as the service headers do, so that the doc-comment check of runtime-cpp passes on them. (generator.md 12.7 states this rule and the file names; `SERVICE_SUFFIX` in src/emit/c_service.rs is the one place that names the infix.)
@@ -192,7 +199,7 @@ Names of one service that meet (generator.md 12.4, 12.13.4 item 5), for role=bot
 
 | Parameter | Values | Default |
 | --- | --- | --- |
-| target | c, cpp, contract, kotlin, go, rust, nanopb, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
+| target | c, cpp, contract, kotlin, go, rust, swift, nanopb, joined with + (only + is promised; the plugin also reads a comma before a token without = and ; as separators) | required |
 | config | path of link.yaml | none |
 | lock | path of link.lock | link.lock next to config, else none |
 | lock_mode | update, check | update |
@@ -212,6 +219,7 @@ The service API is the default (`api=service`); `api=flat` is the lower layer, s
 | kotlin | one file for each service (`PACKAGE/NAME.kt`) | one file for each service, with the same name and the service API in it; once for the run the table unit `PACKAGE/OBJECT.kt` |
 | go | not written: `api=flat` with the target go is an error | one file for each service (`DIR/NAME.link.go`); once for the run the table unit `DIR/NAME.table.go` |
 | rust | not written: `api=flat` with the target rust is an error | one file for each service (`DIR/NAME_link.rs`); once for the run the table unit `DIR/NAME_table.rs` |
+| swift | not written: `api=flat` with the target swift is an error | one file for each service (`STEMLink.swift`); once for the run the table unit `NAMETable.swift` |
 | contract | the contract file `*.link.json` of the run | the same file, with `stream_window_needed` |
 | nanopb | `PATH.options` for each proto file that declares a message the link carries | the same files (the target does not depend on `api` or `role`) |
 
