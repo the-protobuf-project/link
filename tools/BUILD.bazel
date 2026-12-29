@@ -52,7 +52,10 @@ sh_test(
     size = "small",
     srcs = ["check_noise_vectors.sh"],
     args = ["$(rootpaths //vectors:noise_json)"],
-    data = ["//vectors:noise"],
+    data = [
+        "//vectors:noise",
+        "//vectors:noise_json",
+    ],
 )
 
 # The table script of the benchmarks against its sample files (docs/benchmarks-format.md, section 5; needs python3 on the host).
