@@ -23,9 +23,9 @@ The aim of the project owner is "an idea of how good the generated code is". The
 | Go (runtime-go `link`) | `target=go` (12.15) | google.golang.org/protobuf | the Go of go.work |
 | Kotlin (runtime-kotlin `link`) | `target=kotlin` | protobuf-java through `link/adapters/protobuf` | local JDK, Bazel |
 | Rust (runtime-rs `link`, crate tpp-link) | `target=rust` (12.16) | prost | rustc of the workspace |
-| Swift (runtime-swift `link`) | none: **the plugin has no Swift target** (plugin README, generator.md 2.3), so there is no generated layer to measure | none in the package | swift of Package.swift |
+| Swift (runtime-swift `link`) | `target=swift` (12.17) | none in the package: the bench program brings a small codec of its own for the bench messages, and its README says so | swift of Package.swift |
 
-Swift is therefore measured at the raw layer only (section 4); its generated column is "n/a, no generator", never 0. The Swift runtime vendors the C core and builds it itself (Package.swift), so its core numbers follow the C core's code with SwiftPM's flags, which the result records.
+The Swift runtime vendors the C core and builds it itself (Package.swift), so its core numbers follow the C core's code with SwiftPM's flags, which the result records.
 
 ## 2. The bench service
 
@@ -123,7 +123,7 @@ Allocations: the C core allocates nothing (runtime-cpp `tools/check_no_alloc.sh`
 - Latency under overload: every case is a closed loop (the next call starts when one ends, or a fixed number are in flight), so p99 under a rate that the system cannot serve is not measured; case R is the one open-loop part, and only for the reading.
 - Other message sizes than the `--sizes` list, other unit sizes than those named, and hubs with several services on one link.
 - A measured one-way time (section 3.1), and any figure of another project in a column of ours: public numbers live in benchmarks-references.md and are never merged with ours.
-- Swift's generated layer (there is none), and the existing core benchmark of runtime-cpp (`link/benches`: a publish loop on the core in one thread, one Markdown table). That program stays as it is; it is not comparable with these numbers and writes no JSON until someone changes it.
+- The existing core benchmark of runtime-cpp (`link/benches`: a publish loop on the core in one thread, one Markdown table). That program stays as it is; it is not comparable with these numbers and writes no JSON until someone changes it.
 
 ## 6. What every number carries
 

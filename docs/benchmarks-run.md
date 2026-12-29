@@ -13,7 +13,7 @@ Every program is one executable with the same switches (section 2) that can be t
 | Go | runtime-go `link/examples/bench/cmd/linkbench` (the module `link/examples`, next to the starter's `cmd/starter_host`) | `(cd link/examples && go run ./bench/cmd/linkbench ARGS)` |
 | Kotlin | runtime-kotlin `link/examples/bench`, target `linkbench`; the Android app for the phone in `android/bench` | `bazelisk run -c opt //link/examples/bench:linkbench -- ARGS` (JVM flags in benchmarks-method.md, section 1) |
 | Rust | runtime-rs `link/examples/linkbench.rs` with the generated code in `link/examples/bench/` | `cargo run --release -p tpp-link --example linkbench --features "program memory udp serial protobuf" -- ARGS` |
-| Swift | runtime-swift `link/bench/`, executable target `linkbench` (raw layer and codec only: Swift has no generated layer) | `swift run -c release linkbench ARGS` |
+| Swift | runtime-swift `link/bench/`, executable target `linkbench` | `swift run -c release linkbench ARGS` |
 
 The C programs need nanopb: `--repo_env=TPP_NANOPB_DIR=PATH` on the command line or in the ignored `user.bazelrc` (docs/nanopb.md, section 5); nothing is downloaded. The MQTT broker is built from runtime-go as its README says, into a folder of the benchmark's own and not `/tmp`:
 
