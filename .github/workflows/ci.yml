@@ -73,6 +73,9 @@ jobs:
       cancel-in-progress: true
     env:
       RUST_VERSION: "1.100.1"
+      # The protoc of Ubuntu is 3.21, which knows no editions.
+      PROTOC_VERSION: "37.0"
+      PROTOC_SHA256: afa8f4004b4c8f446c03359258f6819d57bf061e6a92d5d52b42949a28c6ba88
       # The e2e test reads the runtime from here (default: the checkout beside link).
       LINK_RUNTIME_CPP: ${{ github.workspace }}/runtime-cpp
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -99,8 +102,13 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
           rustup default "$RUST_VERSION"
           sudo apt-get update
-          sudo apt-get install -y protobuf-compiler clang
-          echo "PROTOC=$(command -v protoc)" >> "$GITHUB_ENV"
+          sudo apt-get install -y clang
+          zip="$RUNNER_TEMP/protoc.zip"
+          curl -fsSL -o "$zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC_VERSION/protoc-$PROTOC_VERSION-linux-x86_64.zip"
+          echo "$PROTOC_SHA256  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP/protoc"
+          echo "PROTOC=$RUNNER_TEMP/protoc/bin/protoc" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - name: Test (unit, golden, end to end)
