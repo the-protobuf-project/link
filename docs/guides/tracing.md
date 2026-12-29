@@ -40,8 +40,8 @@ A mask picks the groups of events: session, calls, items and packets. The defaul
 
 - **Kotlin.** `LinkOptions(tracer = ..., traceMask = ...)`, and the same two options in `UdpOptions`, `MqttOptions` and `BluetoothOptions`. `CallRecorder` makes the records, and `Link.traceFlow` gives a `SharedFlow` for a debugger. The page [tracing.md](https://github.com/the-protobuf-project/runtime-kotlin/blob/HEAD/docs/tracing.md) of runtime-kotlin has an example. Not run here.
 - **Rust.** The cargo feature `trace`, off by default. `Options::trace(sink, mask)` gives the events to a `TraceSink`, and `Recorder` makes the records. Committed with tests. Not run here.
-- **C and C++.** In progress: the trace of the C core is written in the working tree of runtime-cpp and is not committed. The C++ layer has no hook yet.
-- **Swift.** No hook yet.
+- **C and C++.** The build option `--//link:trace=true` (`TPP_LINK_TRACE`), off by default. The hook and its mask are fields of the configuration (`tpp/link/trace.h`, and `Config` in C++), and `tpp/link/trace_ring.h` is a ring to keep the events in. Committed with tests.
+- **Swift.** The package trait `Trace`, off by default. `LinkConfig.trace` and `traceMask` take the tracer, and `LinkTraceRecorder` makes the records. Committed with tests.
 
 Not tried: a trace over a real wire, between two runtimes, or on a board.
 

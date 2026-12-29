@@ -130,8 +130,8 @@ The `.proto` and `link.yaml` are shared and each side generates its own code. If
 | C, C++ | [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) | A device | UDP, serial, Bluetooth (peripheral), MQTT, CAN, memory |
 | Kotlin | [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) | An Android app, a backend | UDP, MQTT, memory, Bluetooth (central, Android) |
 | Swift | runtime-swift | An iPhone or Mac app | UDP, memory, Bluetooth (central) |
-| Go | [runtime-go](https://github.com/the-protobuf-project/runtime-go) | A backend, a tool | UDP, serial, MQTT, CAN, memory |
-| Rust | [runtime-rs](https://github.com/the-protobuf-project/runtime-rs) | A backend, a tool | UDP, serial, memory |
+| Go | [runtime-go](https://github.com/the-protobuf-project/runtime-go) | A backend, a tool | UDP, serial, MQTT, CAN, memory, Bluetooth (with your own client) |
+| Rust | [runtime-rs](https://github.com/the-protobuf-project/runtime-rs) | A backend, a tool | UDP, serial, MQTT, memory |
 
 ## Protocols
 

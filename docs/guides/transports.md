@@ -85,18 +85,19 @@ Two links in one process, for tests. The wire can drop, repeat, reorder and dela
 
 | | C | C++ | Kotlin | Swift | Go | Rust | Tried |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Bluetooth | yes | yes | yes | yes | no | no | Board, once (C++ device, Android phone). Swift: simulated |
+| Bluetooth | yes | yes | yes | yes | with your own client | no | Board, once (C++ device, Android phone). Swift and Go: simulated |
 | USB and serial | yes | yes | no | no | yes | yes | Board (C++ device). Computer, through a pty |
 | UDP over Wi-Fi | yes | yes | yes | yes | yes | yes | Board (C++ device, the board's own network). Computer |
-| MQTT | yes | yes | yes | no | yes | no | Board (C++ device, test broker). Computer |
+| MQTT | yes | yes | yes | no | yes | yes | Board (C++ device, test broker). Computer |
 | CAN | yes | yes (C functions) | no | no | yes | no | Simulated. No real adapter or bus |
 | Memory (tests) | yes | yes | yes | yes | yes | yes | Computer |
 | Streams | yes | yes | yes | yes | yes | yes | Computer |
 | Encryption | yes | yes | yes | yes | yes | yes | Computer |
 | Firmware updates | yes | yes | host only | no | no | no | Computer, fake flash. No board |
-| Call tracing | in progress | in progress | yes | no | yes | yes | Computer |
+| Call tracing | yes | yes | yes | yes | yes | yes | Computer |
 
-- **yes**: committed, with tests. **in progress**: only in a working tree, not committed. **no**: not built.
+- **yes**: committed, with tests. **no**: not built.
+- Bluetooth in Go has no Bluetooth stack of its own: the program gives Link a connected client.
 - **Tried** says the furthest a wire went. *Board* is an ESP32-S3 run in the [record](https://github.com/the-protobuf-project/runtime-cpp/blob/HEAD/link/examples/esp32s3/README.md). *Computer* is a run on one Mac. *Simulated* is a bus or radio that is software.
 - C and C++ are the device side. Bluetooth there is the peripheral. In Kotlin and Swift it is the central: Kotlin on Android only, Swift for iOS and macOS.
 - The CAN driver has no C++ wrapper yet: C++ calls the C functions.
