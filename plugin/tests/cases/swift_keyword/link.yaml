@@ -1,0 +1,5 @@
+version: v1
+methods:
+  - match: "acme.keyword.v1.Gauge.Init"
+    kind: topic
+    direction: device_to_host

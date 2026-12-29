@@ -1,0 +1,94 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.thermo.v1.Thermometer.ConfigureReporting
+    input: acme.thermo.v1.ConfigureReportingRequest
+    output: acme.thermo.v1.ConfigureReportingResponse
+    hash: 5015d47b
+    digest: 3526f6df
+  - id: 33
+    kind: topic
+    name: acme.thermo.v1.Thermometer.PublishReading
+    input: acme.thermo.v1.PublishReadingRequest
+    output: acme.thermo.v1.PublishReadingResponse
+    hash: 85d90d91
+    digest: 03f21461
+  - id: 34
+    kind: server_stream
+    name: acme.thermo.v1.Thermometer.ReplayReadings
+    input: acme.thermo.v1.ReplayReadingsRequest
+    output: acme.thermo.v1.ReplayReadingsResponse
+    hash: e6781c2a
+    digest: a91d6df9
+  - id: 35
+    kind: call
+    name: tpp.updates.v1.Updates.ApplyUpdate
+    input: tpp.updates.v1.ApplyUpdateRequest
+    output: tpp.updates.v1.ApplyUpdateResponse
+    hash: 0a44c220
+    digest: 0082782e
+  - id: 36
+    kind: call
+    name: tpp.updates.v1.Updates.CancelUpdate
+    input: tpp.updates.v1.CancelUpdateRequest
+    output: tpp.updates.v1.CancelUpdateResponse
+    hash: b9e47982
+    digest: 70399024
+  - id: 37
+    kind: call
+    name: tpp.updates.v1.Updates.ConfirmUpdate
+    input: tpp.updates.v1.ConfirmUpdateRequest
+    output: tpp.updates.v1.ConfirmUpdateResponse
+    hash: ab9d5454
+    digest: 61f0bdba
+  - id: 38
+    kind: call
+    name: tpp.updates.v1.Updates.InspectUpdateStatus
+    input: tpp.updates.v1.InspectUpdateStatusRequest
+    output: tpp.updates.v1.InspectUpdateStatusResponse
+    hash: c11df12b
+    digest: 010ab7a8
+  - id: 39
+    kind: call
+    name: tpp.updates.v1.Updates.OfferUpdate
+    input: tpp.updates.v1.OfferUpdateRequest
+    output: tpp.updates.v1.OfferUpdateResponse
+    hash: f1377c0f
+    digest: 426faf00
+  - id: 40
+    kind: topic
+    name: tpp.updates.v1.Updates.PublishUpdateEvent
+    input: tpp.updates.v1.PublishUpdateEventRequest
+    output: tpp.updates.v1.PublishUpdateEventResponse
+    hash: 1584a60b
+    digest: 07a30496
+  - id: 41
+    kind: topic
+    name: tpp.updates.v1.Updates.PublishUpdateProgress
+    input: tpp.updates.v1.PublishUpdateProgressRequest
+    output: tpp.updates.v1.PublishUpdateProgressResponse
+    hash: 498155aa
+    digest: 2c82164a
+  - id: 42
+    kind: server_stream
+    name: tpp.updates.v1.Updates.ReplayUpdateAttempts
+    input: tpp.updates.v1.ReplayUpdateAttemptsRequest
+    output: tpp.updates.v1.ReplayUpdateAttemptsResponse
+    hash: a7505fc2
+    digest: 4c29517a
+  - id: 43
+    kind: call
+    name: tpp.updates.v1.Updates.RevertUpdate
+    input: tpp.updates.v1.RevertUpdateRequest
+    output: tpp.updates.v1.RevertUpdateResponse
+    hash: 99d1623e
+    digest: 1910bd80
+  - id: 44
+    kind: client_stream
+    name: tpp.updates.v1.Updates.UploadImage
+    input: tpp.updates.v1.UploadImageRequest
+    output: tpp.updates.v1.UploadImageResponse
+    hash: beaa1d9b
+    digest: 1d1d3c5e

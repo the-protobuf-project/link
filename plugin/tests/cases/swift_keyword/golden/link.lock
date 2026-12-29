@@ -1,0 +1,17 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.keyword.v1.Gauge.Default
+    input: acme.keyword.v1.Level
+    output: acme.keyword.v1.Level
+    hash: 0329b957
+    digest: 03415575
+  - id: 33
+    kind: topic
+    name: acme.keyword.v1.Gauge.Init
+    input: acme.keyword.v1.Level
+    output: google.protobuf.Empty
+    hash: 41650920
+    digest: b33a4004

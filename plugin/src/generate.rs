@@ -3,7 +3,7 @@
 use crate::config::{self, Config};
 use crate::emit::{
     Ctx, c_header, c_source, contract, cpp, cpp_service, go_service, kotlin, rust_service, table_c, table_cpp, table_go, table_kotlin,
-    table_rust,
+    table_rust, table_swift,
 };
 use crate::facts::{self, Facts};
 use crate::model;
@@ -73,6 +73,7 @@ fn table_unit(m: &model::Model, o: &opts::Opts) -> Vec<(String, String)> {
             "kotlin" => files.push((m.table_kotlin_path(), table_kotlin::file(m))),
             "go" => files.push((m.table_go_path(), table_go::file(m))),
             "rust" => files.push((m.table_rust_path(), table_rust::file(m))),
+            "swift" => files.push((crate::model::swift::table_path(m), table_swift::file(m))),
             _ => {}
         }
     }
@@ -110,6 +111,7 @@ fn run(req: &request::Request) -> Result<Done, Vec<String>> {
                 "kotlin" => files.push((crate::model::kotlin::path(s), kotlin::file(&ctx))),
                 "go" => files.push((crate::model::go::path(s), go_service::file(&ctx))),
                 "rust" => files.push((crate::model::rust::path(s), rust_service::file(&ctx))),
+                "swift" => files.push((crate::model::swift::path(s), crate::emit::swift::file(&ctx))),
                 "contract" if n == 0 => {
                     let name = if single { stem.clone() } else { "link".into() };
                     files.push((format!("{name}.link.json"), contract::contract(&ctx)));

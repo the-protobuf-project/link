@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-const CASES: &[&str] = &["starter", "updates", "bench", "two_services_one_package", "two_services_two_packages"];
+const CASES: &[&str] = &["starter", "updates", "bench", "starter_updates", "two_services_one_package", "two_services_two_packages"];
 
 fn golden(case: &str, path: &str) -> String {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/cases").join(case).join("golden").join(path);

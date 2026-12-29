@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package acme.keyword.v1;
+
+import "google/protobuf/empty.proto";
+
+// A gauge whose methods are named like Swift keywords.
+service Gauge {
+  // Sets the level.
+  rpc Default(Level) returns (Level);
+
+  // Announces the level.
+  rpc Init(Level) returns (google.protobuf.Empty);
+}
+
+// A level.
+message Level {
+  // The value.
+  int32 value = 1;
+}

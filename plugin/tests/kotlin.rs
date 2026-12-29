@@ -9,8 +9,9 @@ use std::{env, fs};
 /// The cases whose Kotlin golden files runtime-kotlin does not compile yet: a later package lists each in
 /// link/tests/generated/BUILD.bazel and takes it out of this list. The list only shrinks, but for a new case. It was empty after
 /// runtime-kotlin listed the Kotlin files of "updates" (link/LinkTable.kt and tpp/updates/v1/link/UpdatesLink.kt) there, in its commit 6ea3c23.
-/// The three cases of the bench service (examples/bench) wait for the same listing (link#1).
-const WAITING: &[&str] = &["bench", "kotlin_bench_device", "kotlin_bench_host"];
+/// The three cases of the bench service were listed there on 2026-12-28, and the three of the starter with updates in one run in its commit e15ffe7.
+/// The list is empty now. A case goes in when its Kotlin golden file exists here before runtime-kotlin lists it, and out when that package lists it (link#24).
+const WAITING: &[&str] = &[];
 
 fn tests() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests")

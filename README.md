@@ -1,131 +1,192 @@
-# link
-
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-
-**One small message link between a device and anything else, over whatever wire they share.**
-
-Describe the messages and calls in a `.proto`. The plugin writes typed code for
-the device and for the phone or server, and Link carries it over UDP, a serial
-line or Bluetooth. Link never looks inside a payload, and it adds only what the
-transport is missing: framing, a checksum, order, or retries.
-
 <p align="center">
-  <img src="docs/assets/pipeline.svg" alt="A .proto goes through protoc-gen-link into typed code for C, C++ or Kotlin, and link carries its messages over UDP, serial or Bluetooth." width="900">
+  <img src="docs/assets/logo.svg" alt="Link" width="140">
 </p>
 
-A `.proto` becomes typed C, C++ or Kotlin, and one link carries it over any of
-the transports.
+<h1 align="center">Link</h1>
 
-This repository is the source of truth: the specification, the test vectors every
-runtime must pass, and the plugin. The code that runs is in the runtimes.
+<p align="center">
+  Typed messages and calls between a device and anything else.<br>
+  One <code>.proto</code> in, any wire out.
+</p>
 
-> **Status: draft, version 1.** Nothing is released, names can still change, and
-> nothing has run on a real board or phone yet.
+<p align="center">
+  <a href="#link"><img src="https://img.shields.io/badge/status-in%20development-DB4236" alt="Status: in development"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/homebrew-with%20first%20release-FCC005" alt="Homebrew: with the first release"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/languages-C%20%7C%20C%2B%2B%20%7C%20Kotlin%20%7C%20Swift%20%7C%20Go%20%7C%20Rust-4186F5" alt="Languages: C, C++, Kotlin, Swift, Go, Rust"></a>
+  <a href="docs/guides/transports.md"><img src="https://img.shields.io/badge/wires-Bluetooth%20%7C%20USB%20%7C%20Wi--Fi%20%7C%20MQTT%20%7C%20CAN-0F9C58" alt="Wires: Bluetooth, USB, Wi-Fi, MQTT, CAN"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
+  <!-- Enable when the first release exists:
+  <a href="https://github.com/the-protobuf-project/link/releases"><img src="https://img.shields.io/github/v/release/the-protobuf-project/link" alt="Latest release"></a>
+  <a href="https://github.com/the-protobuf-project/link/actions/workflows/ci.yml"><img src="https://github.com/the-protobuf-project/link/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  -->
+</p>
 
-## What is here
+> [!WARNING]
+> **Link is under development.** Nothing is released yet, and names and formats can still change. Do not use it in a product.
 
-| Path | What it is |
-| --- | --- |
-| [`docs/spec.md`](docs/spec.md) | The wire protocol. Enough on its own to write a runtime. |
-| [`docs/api.md`](docs/api.md) | The C, C++ and Kotlin APIs, and how to add a transport. |
-| [`docs/generator.md`](docs/generator.md) | How `protoc-gen-link` maps a service to ids, channels and code. |
-| [`docs/vectors.md`](docs/vectors.md), [`vectors/`](vectors) | The test vectors and their format. |
-| [`docs/interop.md`](docs/interop.md) | The test that runs two runtimes against each other. |
-| [`docs/nanopb.md`](docs/nanopb.md) | From a proto to nanopb's messages and Link's codecs: the commands, the files, the builds and the sizes. |
-| [`docs/benchmarks.md`](docs/benchmarks.md) | What is measured to see how good the generated code is, on which transports and with which method: the bench service, the cases, the JSON result format, the board programs, the baselines outside Link (plain MQTT, gRPC, Connect) (seven files, `benchmarks-*.md`; the last one lists public numbers of other projects, apart from ours). A definition; nothing has been run. The tables of the README are written by `tools/bench_tables`. |
-| [`docs/tracing.md`](docs/tracing.md) | How a call or a publish is followed through both ends: one hook per runtime that receives typed events, how the records of the two ends are joined, what is never traced, the tests each runtime owes (six files, `tracing-*.md`); level 2, the trace context on the wire, is a proposal in `tracing-wire.md` that the user decides. A design; nothing has been built. |
-| [`docs/updates/`](docs/updates/README.md) | Design of a firmware update capability above Link: the service, the device state machine, the platform interfaces, rollout, threats, tests. Design; the proto is in `updates/`. |
-| [`updates/`](updates/README.md) | The proto, Link rules and lock of the firmware update service (`tpp.updates.v1.Updates`), and the vectors of its manifest, rollout and journal. No runtime code yet. |
-| [`plugin/`](plugin) | `protoc-gen-link`, in Rust. |
+Write a `.proto`. Link generates the code for both sides and carries the messages over Bluetooth, USB, Wi-Fi, MQTT or CAN.
 
-| Runtime | Transports |
-| --- | --- |
-| [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) (C and C++) | UDP, serial, in-memory, Bluetooth (the peripheral) |
-| [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) (Kotlin, Android) | UDP, in-memory, Bluetooth (the central) |
-| [runtime-go](https://github.com/the-protobuf-project/runtime-go) (Go, `link/`; backends on macOS and Linux) | UDP, serial, in-memory; Bluetooth and CAN are skeletons. It passes every vector but the 189 that need security, and the interop tests against the C peer in both roles |
+<p align="center"><img src="docs/assets/pipeline.svg" width="900" alt="A .proto becomes typed code for the device and for the app, and Link carries the messages between them."></p>
 
-## Get it
-
-The runtimes' tests look for this repository beside them, so clone them side by side:
+## Install
 
 ```sh
-mkdir embedded && cd embedded
-git clone https://github.com/the-protobuf-project/link.git
-git clone https://github.com/the-protobuf-project/runtime-cpp.git
-git clone https://github.com/the-protobuf-project/runtime-kotlin.git
+brew install protobuf
+brew install --cask the-protobuf-project/tap/protoc-gen-link
 ```
 
-## Generate code
+> [!NOTE]
+> The Homebrew package comes with the first release. Until then, [build it from source](docs/guides/install.md#build-from-source).
 
-You need a Rust toolchain and `protoc`. The plugin has no other dependencies.
+Then add the library for what you build. The paths point at checkouts beside your project ([all languages](docs/guides/install.md#libraries-from-a-checkout)).
+
+**A device in C or C++** ([guide](docs/guides/install.md#c-and-c))
+
+```cmake
+set(TPP_BUILD_TESTS OFF CACHE BOOL "")
+add_subdirectory(../runtime-cpp/link runtime-cpp-link)
+target_include_directories(device PRIVATE ../runtime-cpp)
+target_link_libraries(device PRIVATE tpp::link tpp::link_cpp tpp::link_udp tpp_link_os)
+```
+
+**An ESP32-S3** ([guide](docs/guides/esp32.md))
+
+```cmake
+list(APPEND EXTRA_COMPONENT_DIRS "../runtime-cpp/link/platforms/boards/esp32s3/tpp_link")  # before project()
+idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "." REQUIRES tpp_link)
+```
+
+**An Android or iPhone app** ([Android](docs/guides/install.md#kotlin), [iPhone](docs/guides/install.md#swift))
+
+```text
+Android, MODULE.bazel:  bazel_dep(name = "tpp_runtime_kotlin", version = "0.0.0")  plus a git_override
+iPhone, Package.swift:  .package(path: "../runtime-swift")
+```
+
+**A backend in Go, Rust or Kotlin** ([Go](docs/guides/install.md#go), [Rust](docs/guides/install.md#rust), [Kotlin](docs/guides/install.md#kotlin))
+
+```text
+Go, go.mod:       replace github.com/the-protobuf-project/runtime-go/link => ../runtime-go/link
+Rust, Cargo.toml: tpp-link = { path = "../runtime-rs/link", features = ["program", "udp", "protobuf"] }
+```
+
+## Quick start
+
+**1. Describe the service** in `proto/acme/lamp/v1/lamp.proto`:
+
+```proto
+// A lamp that a phone or a server can switch.
+service Lamp {
+  // The lamp reports how bright it is.
+  rpc PublishLevel(PublishLevelRequest) returns (google.protobuf.Empty);
+  // The app sets the brightness; the lamp answers with what it set.
+  rpc SetBrightness(SetBrightnessRequest) returns (SetBrightnessResponse);
+}
+```
+
+**2. Say what is a report and what is a call** in `link.yaml`:
+
+```yaml
+version: v1
+max_message: 64
+methods:
+  - match: "acme.lamp.v1.Lamp.PublishLevel"
+    kind: topic
+    direction: device_to_host
+  - match: "acme.lamp.v1.Lamp.SetBrightness"
+    kind: call
+    deadline_ms: 2000
+```
+
+**3. Generate the code** for the app side. `protoc-gen-go` writes the messages, `protoc-gen-link` the typed calls. Commit `link.lock`: it keeps the ids stable.
 
 ```sh
-cd link/plugin
-cargo build --release
-protoc --plugin=protoc-gen-link=target/release/protoc-gen-link \
-       -I proto --link_out=gen --link_opt=target=c+cpp,config=link.yaml,lock=link.lock \
-       proto/acme/thermo/v1/thermo.proto
+mkdir -p gen
+protoc -I proto --go_out=. --go_opt=module=example.test/lamp --link_out=gen \
+  --link_opt=target=go,api=service,role=host,config=link.yaml,lock=link.lock \
+  proto/acme/lamp/v1/lamp.proto
+cp gen/link.lock link.lock
 ```
 
-The targets are `c`, `cpp`, `kotlin` and `contract` (JSON). Commit `link.lock`: it
-keeps the ids stable as the service grows. [plugin/README.md](plugin/README.md)
-has every option and the kiln command.
+**4. Use it.** This is the app in Go:
 
-## What Link promises
+```go
+l, err := udp.Connect(ctx, "127.0.0.1:4000", table.Config(link.NewConfig()), udp.WithLocal("127.0.0.1:4001"))
+lamp := lamplink.UseLamp(l)
+_ = l.WaitOpen(ctx)
 
-- **Acknowledged messages** arrive in order, at most once in a session. The sender
-  learns the final status.
-- **Best-effort messages** arrive once or not at all.
-- **Calls** have a deadline, one reply and a status code, and can be cancelled.
-- **Streaming calls** (spec 7.7) work in the C core, the C++ layer, the Kotlin runtime and the Go runtime, tested
-  with the shared vectors and against each other (docs/interop.md section 8). The generator
-  accepts streaming methods and writes them in the service API below.
-- **Generated services** (`api=service`, docs/generator.md section 12): each service of a `.proto`
-  becomes a typed service object in C, C++ and Kotlin, and several services (a general device
-  service, your own, later an updates service) share one link, with one table written once for the
-  run. Two names of one service that would be one name are refused when the files are generated.
-  `api=flat` writes only the lower layer under them, and every generated name has a doc comment. A
-  reply that the core cannot take for the moment is kept and sent later, by the Link in Kotlin and
-  C++ and by the generated C service (built; generator.md 12.7, "Kept replies", and plugin/README.md, "The C service API").
-- **The starter** (`examples/starter`, docs/generator.md 12.14) runs on both ends: a C device for a
-  computer and as ESP32-S3 firmware (Bluetooth or UDP), and a Kotlin host and a Go host, tested against each other
-  over UDP on loopback and in memory. The code runs end to end in the tests of the plugin and of
-  both runtimes; the firmware has been compiled and never run on a board.
-- **A small C core.** The code of the C core is held to 24,576 bytes on Cortex-M4 (GCC `-Os`, streaming on; 21,495 measured on 2026-12-27 at commit ae96e81 of runtime-cpp), and its
-  stack to 576 bytes (532 measured). RISC-V code is larger, 28,545 bytes, with a proposed budget of 32,768. With the protected session the C core measures 25,705 bytes and 576 bytes of stack (2026-12-28); no budget is set for it (spec.md section 13).
-- **It is not security yet.** The checksum finds accidents, not attackers. The spec defines an
-  optional protected session (pre-shared key, Noise NNpsk0, section 10). The C, Kotlin, Go and Rust cores pass its
-  vectors, and the interop harness of runtime-cpp runs protected pairs of all four. Nothing has had an independent review, and the design needs one before a product relies on it. Without it, use a
-  transport that has security.
+levels, _ := lamp.PublishLevel.Subscribe(ctx)
+reply, err := lamp.SetBrightness.Call(ctx, &lampv1.SetBrightnessRequest{Percent: 80})
+```
+
+To use another wire, change the `Connect` line. The complete example, with the device, is in [Getting started](docs/guides/getting-started.md).
+
+The `.proto` and `link.yaml` are shared and each side generates its own code. If the two sides were generated from different files, the link still opens, and both sides are told that the names digest differs.
+
+## Runtimes
+
+| Language | Repository | Use it for | Wires |
+| --- | --- | --- | --- |
+| C, C++ | [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp) | A device | UDP, serial, Bluetooth (peripheral), MQTT, CAN, memory |
+| Kotlin | [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin) | An Android app, a backend | UDP, MQTT, memory, Bluetooth (central, Android) |
+| Swift | runtime-swift | An iPhone or Mac app | UDP, memory, Bluetooth (central) |
+| Go | [runtime-go](https://github.com/the-protobuf-project/runtime-go) | A backend, a tool | UDP, serial, MQTT, CAN, memory, Bluetooth (with your own client) |
+| Rust | [runtime-rs](https://github.com/the-protobuf-project/runtime-rs) | A backend, a tool | UDP, serial, MQTT, memory |
+
+## Protocols
+
+| Wire | Choose it when | You need | Tried on |
+| --- | --- | --- | --- |
+| Bluetooth | A phone talks to a device nearby | A Bluetooth LE radio on the device | A board with a phone; a computer with a fake radio |
+| USB and serial | A cable joins the device and a computer | A serial port or a USB socket | A board; a computer |
+| UDP over Wi-Fi | A few devices on one network | An IP network | A board on its own network; a computer |
+| MQTT | Many devices and a server | An MQTT 5 broker | A board with a test broker; a computer |
+| CAN | Devices share a CAN bus | A CAN adapter | Simulated: no bus yet |
+| Memory | Tests: both sides in one process | Nothing | A computer |
+
+## Backends
+
+A server talks to a device directly over UDP, or through an MQTT broker when there are many devices. This Go backend waits for a device on the broker and calls it:
+
+```go
+host, _ := mqtt.Listen(ctx, table.Config(link.NewConfig()), mqtt.WithBroker("tcp://127.0.0.1:1883"))
+l, id, _ := host.Accept(ctx) // the first device that speaks
+_ = l.WaitOpen(ctx)
+lamp := lamplink.UseLamp(l)
+reply, err := lamp.SetBrightness.Call(ctx, &lampv1.SetBrightnessRequest{Percent: 80})
+fmt.Println(id, reply.GetPercent(), err)
+```
+
+<p align="center"><img src="docs/assets/backends.svg" width="900" alt="Devices connect to an MQTT broker and a backend talks to all of them through it; the backend can also talk to one device directly over UDP, and an app talks to a device directly, for example over Bluetooth."></p>
+
+## Guides
+
+| Guide | What you do |
+| --- | --- |
+| [Install](docs/guides/install.md) | Build from source and add a library to your project |
+| [Getting started](docs/guides/getting-started.md) | Run a device and an app on one computer |
+| [Transports](docs/guides/transports.md) | Bluetooth, USB, Wi-Fi, MQTT and CAN, and what works in which language |
+| [Calls and streams](docs/guides/calls.md) | Publish, call, stream, and handle errors and reconnects |
+| [ESP32-S3](docs/guides/esp32.md) | Put it on a board |
+| [Encryption](docs/guides/encryption.md) | Protect a link with a shared key |
+| [Firmware updates](docs/guides/updates.md) | Send new firmware to a device |
+| [Tracing](docs/guides/tracing.md) | See where the time of a call goes |
+| [Troubleshooting](docs/guides/troubleshooting.md) | Common errors and their fixes |
+
+> [!CAUTION]
+> Encryption has had no independent security review. It is off by default.
 
 ## Benchmarks
 
-How good is the generated code, and what does a call cost on each transport? [`docs/benchmarks.md`](docs/benchmarks.md) defines what is measured: the same call through the generated layer, through the raw link and as plain protobuf, with plain MQTT, gRPC and Connect as baselines on the same machine. Public numbers of other projects are in [`docs/benchmarks-references.md`](docs/benchmarks-references.md), never beside ours: the boards and the methods differ.
-
-The tables between the two marker lines are written by `tools/bench_tables` from the result files in `bench/results/` (every runtime and transport): typical (p50), p99 and max of a call, throughput, the generated code against the hand-written baseline, code size, and the machine or board, date and commit in each heading. No number is typed by hand. CAN is labelled *simulated*, a Bluetooth port on a computer *fake radio*, and a board number appears only from a run delivered by the board's owner. A known stall stays listed until it is fixed (`bench/known_issues.json`).
-
-Run: `python3 -I -B tools/bench_tables README.md bench/results/*.json` writes the tables and the same line with `--check` fails when they differ from the JSON; the programs that make the JSON are in the runtimes, one command each ([`docs/benchmarks-run.md`](docs/benchmarks-run.md)).
-
 <!-- bench-tables:begin -->
-Generated by `tools/bench_tables` from the result JSON; edit the JSON and run it again, never this text.
-
-Known issues, open:
-- link#22, `mqtt`, devices c, cpp: about 1 % of the calls over MQTT took 200 to 400 ms with a C or C++ device; the fix is in progress, so the numbers of these cells show the stall: they are not filtered, averaged away or run again until they look better.
-
-No result file yet: nothing has been measured, and no number is given until a run is delivered (benchmarks.md, section 6).
-
-Board: no board run yet.
-
-Labels: host = real software on one computer; simulated = CAN frames in UDP datagrams, no bus; fake radio = a Bluetooth port that answers at once, no radio; board = a run on the board, delivered by its owner.
+No result file yet, and no board run yet. Known issue: link#22 (`mqtt`).
 <!-- bench-tables:end -->
 
-## Check it
+Results come with the first measured run. [How we measure](docs/benchmarks.md).
 
-```sh
-bazelisk test //...                                 # vectors, line limit, format, doc comments
-node docs/assets/kit/render.ts docs/assets --check  # diagrams match their sources
-cd plugin && cargo test                             # needs clang, protoc and runtime-cpp beside link
-```
+## Reference
+
+[Wire specification](docs/spec.md) · [What Link promises](docs/promises.md) · [API](docs/api.md) · [Generator](docs/generator.md) · [Test vectors](docs/vectors.md) · [Examples](examples)
 
 ## License
 

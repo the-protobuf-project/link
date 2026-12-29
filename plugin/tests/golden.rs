@@ -109,6 +109,10 @@ cases!(kotlin_acme, kotlin_acme_device, kotlin_acme_host, kotlin_stream, kotlin_
 cases!(topic_reply_message, topic_reply_error);
 cases!(starter, nanopb_options, starter_nanopb);
 cases!(updates, updates_device, updates_host, updates_nanopb);
+cases!(starter_updates, starter_updates_device, starter_updates_host, starter_updates_nanopb);
+cases!(kotlin_starter_updates_device, kotlin_starter_updates_host);
+cases!(go_starter_updates, go_starter_updates_device, go_starter_updates_host);
+cases!(rust_starter_updates, rust_starter_updates_device, rust_starter_updates_host);
 cases!(bench, bench_device, bench_host, bench_nanopb, kotlin_bench_device, kotlin_bench_host);
 cases!(go_bench, go_bench_device, go_bench_host, rust_bench, rust_bench_device, rust_bench_host);
 cases!(go_updates, go_updates_device, go_updates_host, rust_updates, rust_updates_device, rust_updates_host);
@@ -133,4 +137,15 @@ cases!(
     rust_paths
 );
 cases!(rust_names_clash, rust_package_clash, rust_bad_paths, rust_payload_clash);
+cases!(
+    swift_stream,
+    swift_starter_host,
+    swift_starter_device,
+    swift_topics,
+    swift_two_services,
+    swift_starter_updates_host,
+    swift_keyword,
+    swift_bench_host,
+    swift_names_clash
+);
 cases!(cpp_acme, cpp_acme_device, cpp_acme_host, cpp_stream, cpp_stream_device, cpp_stream_host, cpp_member_clash);

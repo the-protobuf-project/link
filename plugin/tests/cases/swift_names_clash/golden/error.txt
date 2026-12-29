@@ -1,0 +1,1 @@
+--link_out: acme.b.v1.Thermometer and acme.a.v1.Thermometer: both write the file ThermometerLink.swift; set services[].swift_name for one of them in link.yaml
