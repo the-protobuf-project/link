@@ -12,7 +12,7 @@ The updater sits above Link. The service is `tpp.updates.v1.Updates`, with ten m
 - **The device, in C.** `updates/` of [runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp/tree/HEAD/updates): the core, the glue that serves the service on a link (`tpp_updates_attach`), and a C++ face, `tpp::updates::Updates`. The platform (boot, slot, store) and the crypto are tables that you supply. The adaptors for ESP-IDF and Zephyr are source only.
 - **The host, in C.** The same folder: the procedure that offers, uploads, applies and confirms, and writes a record of the attempt.
 - **The host, in Kotlin.** `updates/` of [runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin/tree/HEAD/updates).
-- Go, Rust and Swift have no updater.
+- **The host, in Swift, Go and Rust.** `updates/` of runtime-swift, runtime-go and runtime-rs: the same procedure, the signing of a release, and the function that decides which devices are offered it first.
 
 ## Run a device and a host on one computer
 
@@ -55,6 +55,18 @@ val record = host.run(UpdateRelease(SignedManifest(body, keyId, signature), imag
 ```
 
 `link` is made with `LinkTable.config` of the generated code. The calls one by one are `status`, `offer`, `upload`, `apply`, `confirm`, `revert`, `cancel`, `history` and `sync`. The runtime-kotlin tests ran this host against the C device over UDP on 127.0.0.1: a plain update, a kill and a resume, a trial that rolled back, and the refusal of a bad signature, a repeated image and a downgrade. Not tried: Android. Ed25519 in the JCA is there from API 33, from memory and unchecked.
+
+## The Swift, Go and Rust hosts
+
+The README of the folder `updates` in each runtime shows how to send and to sign a release. Each has a program `updates_host` with the flags, the lines and the exit codes of the C host above, so it can take its place:
+
+| Runtime | Start it with |
+| --- | --- |
+| Swift | `swift run updates_host` |
+| Go | `go run ./updates/cmd/updates_host` |
+| Rust | `cargo run -p tpp-updates --example updates_host --` |
+
+All three went through `two_process_test` against the C device: kills of either side, a resume, a trial, a confirm and a revert.
 
 ## How an update goes
 

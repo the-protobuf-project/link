@@ -93,7 +93,7 @@ Two links in one process, for tests. The wire can drop, repeat, reorder and dela
 | Memory (tests) | yes | yes | yes | yes | yes | yes | Computer |
 | Streams | yes | yes | yes | yes | yes | yes | Computer |
 | Encryption | yes | yes | yes | yes | yes | yes | Computer |
-| Firmware updates | yes | yes | host only | no | no | no | Computer, fake flash. No board |
+| Firmware updates | yes | yes | host only | host only | host only | host only | Computer, fake flash. No board |
 | Call tracing | yes | yes | yes | yes | yes | yes | Computer |
 
 - **yes**: committed, with tests. **no**: not built.
@@ -101,7 +101,7 @@ Two links in one process, for tests. The wire can drop, repeat, reorder and dela
 - **Tried** says the furthest a wire went. *Board* is an ESP32-S3 run in the [record](https://github.com/the-protobuf-project/runtime-cpp/blob/HEAD/link/examples/esp32s3/README.md). *Computer* is a run on one Mac. *Simulated* is a bus or radio that is software.
 - C and C++ are the device side. Bluetooth there is the peripheral. In Kotlin and Swift it is the central: Kotlin on Android only, Swift for iOS and macOS.
 - The CAN driver has no C++ wrapper yet: C++ calls the C functions.
-- Kotlin updates are the host side only. The device side is C.
+- Firmware updates in Kotlin, Swift, Go and Rust are the host side: they send. The device side is C.
 - Go and Rust are for macOS, Linux and Windows, serial ports included (`COM3` on Windows). Their tests run on all three. A real serial port on Windows has not been tried.
 - Not tried by anyone: the other runtimes on Linux and Windows, an iPhone, a real CAN bus, TLS.
 

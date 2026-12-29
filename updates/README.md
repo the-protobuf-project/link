@@ -4,7 +4,7 @@ The service `tpp.updates.v1.Updates`: an updater offers a signed release to a de
 reverts or cancels it, over Link. This folder holds the proto and its Link rules only. The design is in
 [`docs/updates/`](../docs/updates/README.md) (the messages, the service, the transfer, the manifest, the states).
 
-Status: draft. The proto passes `kiln -D warnings` with no rule turned off, and the generator writes all five targets from it (below). Runtime code exists in two runtimes: the device in C, with a C++ face, and a host in C ([`updates/` of runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp/tree/main/updates)), and a host in Kotlin ([`updates/` of runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin/tree/main/updates)). A host has run against the device over UDP on 127.0.0.1, on a fake platform (flash and bootloader in a file); nothing has run on a board. Go, Rust and Swift have no updater. No production signing scheme is chosen. The names are working defaults: the folder `updates/`, the package `tpp.updates.v1`, the service `Updates`, the C prefix `updates_link`.
+Status: draft. The proto passes `kiln -D warnings` with no rule turned off, and the generator writes all five targets from it (below). Runtime code exists in five runtimes: the device in C, with a C++ face, and a host in C ([`updates/` of runtime-cpp](https://github.com/the-protobuf-project/runtime-cpp/tree/main/updates)), and a host in Kotlin ([`updates/` of runtime-kotlin](https://github.com/the-protobuf-project/runtime-kotlin/tree/main/updates)). A host has run against the device over UDP on 127.0.0.1, on a fake platform (flash and bootloader in a file); nothing has run on a board. Swift, Go and Rust have a host too, in the folder `updates/` of each runtime. No production signing scheme is chosen. The names are working defaults: the folder `updates/`, the package `tpp.updates.v1`, the service `Updates`, the C prefix `updates_link`.
 
 | File | What it is |
 | --- | --- |
@@ -17,7 +17,7 @@ Status: draft. The proto passes `kiln -D warnings` with no rule turned off, and 
 | `link.lock` | The ids of the ten methods, 32 to 41, appended by the generator (committed, never edited by hand) |
 | `updates.binpb` | The serialized descriptor set of the protos with their imports; `tools/check_updates_descriptor.sh` checks it, `--write` rewrites it |
 | `BUILD.bazel` | Exports `updates.binpb` as `@tpp_link//updates:updates.binpb` |
-| `vectors/` | The vectors of the manifest checks, the rollout policy function and the journal record (`manifest.vec`, `rollout.vec`, `journal.vec`), their generator and a cross-check by other tools; `tools/check_updates_vectors.sh` runs both. The C runners read `manifest.vec` and `journal.vec`, the Kotlin runners `manifest.vec` and `rollout.vec` |
+| `vectors/` | The vectors of the manifest checks, the rollout policy function and the journal record (`manifest.vec`, `rollout.vec`, `journal.vec`), their generator and a cross-check by other tools; `tools/check_updates_vectors.sh` runs both. The C runners read `manifest.vec` and `journal.vec`, the Kotlin, Swift, Go and Rust runners `manifest.vec` and `rollout.vec` |
 
 ## The service
 
