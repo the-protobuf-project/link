@@ -76,6 +76,27 @@ typedef struct tpp_updates_crypto_ops {
 
 The tests use Ed25519 with the published test keys of RFC 8032 section 7.1; no key of a product appears in the repository (signing.md). The host provider of Link's tests (Mbed TLS 3.6 files listed in its README) has no Ed25519 source, so the C tests need another provider: a question for the owner, since it is a download (plan.md, Q10).
 
+## 2b. Inflate, for a deflated image (optional)
+
+For manifest flags bit 1 (transfer.md section 9) the core inflates the stream as it writes the slot. It writes no decompression of its own: the application gives an inflater, as it gives the crypto (on the ESP32-S3 the miniz `tinfl` of the ROM, on a computer zlib). With none, `cfg.inflate` is NULL and a deflated image is refused with UNSUPPORTED_ALG.
+
+```c
+/** Answers of feed: the stream goes on, or its last block ended. */
+enum { TPP_UPDATES_INFLATE_MORE = 0, TPP_UPDATES_INFLATE_END = 1 };
+
+/** Where the inflater puts the bytes it made: in order, any number at a time. A negative return stops feed, which returns it. */
+typedef int32_t (*tpp_updates_inflate_out)(void *out_user, const uint8_t *data, uint32_t len);
+
+/** An inflater of raw deflate (RFC 1951). The application owns its state and its memory: the window (up to 32 KiB) and its tables. */
+typedef struct tpp_updates_inflate_ops {
+    void *user; /**< passed to each call */
+    /** Starts a new stream and forgets any earlier one. */
+    int32_t (*begin)(void *user);
+    /** Inflates len bytes of the stream, calling out for what they make. MORE while the stream goes on; END when its last block ended within these bytes (any byte after it is a damaged stream); a negative error for a damaged stream or a failed out. */
+    int32_t (*feed)(void *user, const uint8_t *in, uint32_t len, tpp_updates_inflate_out out, void *out_user);
+} tpp_updates_inflate_ops;
+```
+
 ## 3. The clock
 
 ```c
@@ -103,6 +124,7 @@ typedef struct tpp_updates_config {
     const tpp_updates_slot_ops *slot;   /**< section 4 of platform.md */
     const tpp_updates_store_ops *store; /**< section 5 of platform.md */
     const tpp_updates_crypto_ops *crypto; /**< section 2 above */
+    const tpp_updates_inflate_ops *inflate; /**< section 2b above, or NULL: no deflated image */
     const tpp_updates_clock_ops *clock; /**< section 3 above */
     const tpp_updates_hooks *hooks;     /**< section 1 above */
     uint8_t product_id[16];             /**< the build family; compared with the manifest */

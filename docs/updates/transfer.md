@@ -75,3 +75,16 @@ After DIGEST_MISMATCH the attempt is FAILED and the slot is not trusted; a new a
 ## 8. The end of the transfer
 
 END closes the request stream (spec.md 7.7); the REPLY carries stored_offset, which is size when all bytes are written. If the staging is not drained yet, the device replies after the last write, so the REPLY never promises more than the slot holds. The device then moves to VERIFYING, reads the slot back in blocks, hashes it, compares it with the manifest and moves to READY or FAILED. The updater learns the result from PublishUpdateEvent or InspectUpdateStatus. The digest of the image is not sent again: it is in the manifest, which was checked at the offer.
+
+## 9. A deflated image (manifest flags bit 1)
+
+The updater may send the image as one raw deflate stream (RFC 1951: no zlib or gzip header, a window of at most 32 KiB). It is measured in runtime-cpp#30: a 223,056-byte ESP32-S3 application takes about 61% of its size, which saves about 40% of the time over Bluetooth.
+
+| Rule | What it means |
+| --- | --- |
+| Offsets | Every offset of the transfer, the chunks' and stored_offset, counts bytes of the stream. The updater knows the stream's length; the device does not need it, since the stream ends itself. |
+| The slot | The device inflates as it writes: the bytes it writes to the slot are the image, from offset 0. image_size and image_digest (manifest.md section 2) are checked on them as for any image. |
+| The end | The image ends when the stream's last block ends. The device then has exactly image_size bytes, or the attempt is FAILED with DIGEST_MISMATCH; so is a damaged stream, one that gives more than image_size bytes, and bytes sent after its end. |
+| Chunks | Every chunk but the last of the stream is a multiple of 16, as in section 2. The device writes the inflated bytes to the slot in its own units. |
+| A restart of the device | The state of the inflater is in RAM, so a deflated image has no checkpoint: after a restart its stored offset is 0 and the slot is written again from the start (section 4). A lost session or a restarted updater resumes at the device's offset as for any image. |
+| The inflater | The application gives it (platform-app.md section 2b), as it gives the crypto; a device without one refuses DEFLATE with UNSUPPORTED_ALG. Its RAM is the window, up to 32 KiB, and its state. |
