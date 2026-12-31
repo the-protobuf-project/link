@@ -58,7 +58,7 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | ATTEMPT_ACTIVE | 3 | refusal | Another attempt has not ended; the response names it. |
 | TRIAL_PENDING | 4 | refusal | The running image is not confirmed; ESP-IDF itself refuses to begin then (esp_ota_ops.h, ESP_ERR_OTA_ROLLBACK_INVALID_STATE). |
 | TOO_MANY_FAILURES | 5 | refusal | Five attempts failed since the last restart (threats.md section 4). |
-| BAD_MANIFEST | 6 | refusal | Length, magic, layout, a nonzero reserved or flag bit, size zero. |
+| BAD_MANIFEST | 6 | refusal | Length, magic, layout, a nonzero reserved bit or a flag bit other than DEFLATE, size zero. |
 | BAD_SIGNATURE | 7 | refusal | The signature does not verify. |
 | UNKNOWN_KEY | 8 | refusal | The application has no key for key_id. |
 | WRONG_PRODUCT | 9 | refusal | product_id differs. |
@@ -69,11 +69,11 @@ An attempt_id is a nonzero 32-bit number that the updater picks at random for ea
 | DOWNGRADE | 14 | refusal | version is lower than the running version. |
 | SECURITY_VERSION_LOW | 15 | refusal | security_version is below security_floor. |
 | MIN_VERSION | 16 | refusal | The running version is below min_current_version. |
-| UNSUPPORTED_ALG | 17 | refusal | digest_alg or sig_alg is not supported by this device's crypto. |
+| UNSUPPORTED_ALG | 17 | refusal | digest_alg or sig_alg is not supported by this device's crypto, or flags has DEFLATE and the device has no inflater (manifest.md section 3). |
 | UNSUPPORTED_PLATFORM | 18 | refusal | The platform cannot boot a slot once on trial (capability bit 1 clear): an image taken could not be rolled back, so none is taken. |
 | SAME_IMAGE | 19 | refusal | The version equals the running version and the digest equals that of the last confirmed attempt, or the device has no such digest to compare (manifest.md section 3): a repeat would only wear the flash. |
 | CANCELLED | 20 | failure | CancelUpdate. |
-| DIGEST_MISMATCH | 21 | failure | The digest read back from the slot differs from the manifest. |
+| DIGEST_MISMATCH | 21 | failure | The digest read back from the slot differs from the manifest; or a deflated image's stream is damaged, gives more than image_size bytes, or ends before image_size (transfer.md section 9). |
 | SIGNATURE_RECHECK | 22 | failure | The signature failed again at apply (journal.md section 5). |
 | SLOT_ERROR | 23 | failure | A write, read or erase of the slot failed. |
 | PLATFORM_REJECTED | 24 | failure | The platform's own image check refused the slot (for example esp_ota_end, ESP_ERR_OTA_VALIDATE_FAILED). |

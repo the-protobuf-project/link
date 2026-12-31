@@ -55,7 +55,7 @@ The two protections are different things. Link's encryption says who may talk to
 | eFuse and OTP: anti-rollback counter, key digests, flash encryption keys, key revoke | The same. The software floor stands in, and its limit is stated in section 3. |
 | Provisioning of keys: the public keys in the firmware, a Link key per device | A factory and product process. The design takes the keys through the application's crypto and says what shape they must have (signing.md section 3). |
 | The bootloader, the partition table, the bootloader option of ESP-IDF that turns the trial boot on | They are changed by a cable, and the first code does not. The adaptor says when the option is missing (platform-map.md) and the device then refuses updates (UNSUPPORTED_PLATFORM). |
-| Image encryption, compressed or differential images | Not asked for; the manifest has a flags field to add them. |
+| Image encryption, differential images | Not asked for; the manifest has a flags field to add them. A compressed image is flags bit 1, DEFLATE (transfer.md section 9): it changes the bytes on the wire, not what is checked, since the digest is over the inflated image. A stream made to inflate into much more than image_size is cut at image_size and fails. |
 | A fleet service | Section 7 of rollout.md. |
 
 What follows from leaving out secure boot: a person with a cable can put any image on the board. The signature stops a person on the network or in radio range, which is what an update path can stop. The firmware design says the same in its own words.

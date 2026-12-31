@@ -21,13 +21,15 @@ Fixed-width integers are unsigned and little endian, as in spec.md section 1.
 | 68 | 4 | hw_mask | Bit n set means hardware revision n may take this image; 32 revisions. |
 | 72 | 16 | product_id | Must equal the device's product_id. |
 | 88 | 16 | audience | All zero: any device of the product. Otherwise it must equal the device's audience id (supplied by the application, for example a hash of its serial). For a release signed for one device or a test group by name. |
-| 104 | 4 | flags | 0 in v1. A set bit is BAD_MANIFEST, so a later bit cannot be ignored by an old device. Bit 0 is reserved for "block digests follow" (transfer.md section 6). |
+| 104 | 4 | flags | Bit 1, DEFLATE: the image travels as one raw deflate stream (transfer.md section 9). Any other set bit is BAD_MANIFEST, so a later bit cannot be ignored by an old device. Bit 0 is reserved for "block digests follow" (transfer.md section 6). |
 
 Total 108 bytes. The signature is over exactly these 108 bytes (Ed25519 signs the message as is, RFC 8032 section 5.1; for ECDSA the message is hashed with SHA-256 as the algorithm says). Nothing else is signed: not the attempt_id, not the chunk size, not the key_id, not the transport.
 
 ## 2. What the image is
 
 The image is the byte string that the platform writes to the slot, from offset 0, for image_size bytes. For MCUboot it is the whole signed image (header, payload, TLVs); for ESP-IDF it is the application binary. The digest is computed over that, not over a part, so the device can check it by reading the slot back and nothing else. The platform's own image checks (MCUboot's image signature, ESP-IDF's app signature block and image hash) are a second, separate layer and stay in force when the product turns them on (signing.md); this manifest does not replace them and does not depend on them.
+
+An image that travels deflated (flags bit 1) is the same byte string once inflated: image_size and image_digest are those of the bytes on the slot, never of the stream. The stream itself is not signed; what it gives is checked by the digest, as any image is.
 
 ## 3. What the device checks, in this order
 
@@ -36,8 +38,8 @@ Every step names its reason (messages.md section 2). The first failure refuses t
 | Step | Check | Reason on failure |
 | --- | --- | --- |
 | 1 | The attempt is allowed: no active attempt, the running image is confirmed, the failure counter is under its limit, the precheck hook says OK. | ATTEMPT_ACTIVE, TRIAL_PENDING, TOO_MANY_FAILURES, BUSY, BATTERY_LOW |
-| 2 | body is 108 bytes; magic and layout are as in section 1; no bit of flags is set; image_size is not 0. | BAD_MANIFEST |
-| 3 | digest_alg and sig_alg are supported by the application's crypto; target is 0; the platform can boot a slot once on trial. | UNSUPPORTED_ALG, UNSUPPORTED_TARGET, UNSUPPORTED_PLATFORM |
+| 2 | body is 108 bytes; magic and layout are as in section 1; no bit of flags is set but bit 1 (DEFLATE); image_size is not 0. | BAD_MANIFEST |
+| 3 | digest_alg and sig_alg are supported by the application's crypto, and DEFLATE only when the application gives an inflater (platform-app.md section 2b); target is 0; the platform can boot a slot once on trial. | UNSUPPORTED_ALG, UNSUPPORTED_TARGET, UNSUPPORTED_PLATFORM |
 | 4 | product_id equals the device's; bit hw_rev of hw_mask is set; audience is zero or the device's. | WRONG_PRODUCT, WRONG_HARDWARE, WRONG_AUDIENCE |
 | 5 | image_size is at most slot_capacity. | TOO_LARGE |
 | 6 | The application has a key for key_id; the signature over body verifies. | UNKNOWN_KEY, BAD_SIGNATURE |
